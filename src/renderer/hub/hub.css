@@ -1,0 +1,1703 @@
+/* 主窗口：左边一块玻璃侧栏，右边是首页或历史记录；设置是盖在上面的玻璃对话框。
+   版式照原版的主窗口（targets/typeless/_work/ui-reference 的截图）：红绿灯在侧栏左上角，数字 24px 起、
+   单位小一号，卡片圆角 16–20px。颜色、光晕、玻璃是自己的，底子在 shared/window.css。 */
+
+/* 标题栏藏起来了，窗口靠这两处拖动：侧栏的空白处、内容区最上面一条（.content::before） */
+.sidebar {
+  -webkit-app-region: drag;
+}
+
+.sidebar :is(button, a, nav),
+.content > * {
+  -webkit-app-region: no-drag;
+}
+
+.sprite {
+  display: none;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  height: 100vh;
+}
+
+/* ---------- 侧栏 ---------- */
+
+/* 浮在光晕上的一块玻璃：背后左上角那团光透过来，颜色被提亮一点 */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  margin: 0.5rem;
+  padding: 3.5rem 0.75rem 0.75rem;
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  border-radius: var(--radius-card);
+  box-shadow: var(--edge);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.5rem 1.25rem;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.brand img {
+  display: block;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-item,
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-block);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.nav-item .icon,
+.menu-item .icon {
+  color: var(--item-icon, var(--ink-2));
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.nav-item:hover,
+.menu-item:hover {
+  background: var(--fill-hover);
+}
+
+/* 选中的一项是一块实的小面，图标换成主题色 */
+.nav-item[aria-current="page"],
+.menu-item[aria-current="true"] {
+  --item-icon: var(--primary);
+  background: var(--surface-solid);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-selected);
+}
+
+.nav-item:focus-visible,
+.menu-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+/* 版本号：侧栏底下，设置、关于两个图标的右边 */
+.app-version {
+  margin: 0 0.5rem 0 auto;
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* ---------- 内容区 ---------- */
+
+.content {
+  position: relative;
+  overflow-y: auto;
+  padding: 3rem 3.5rem 3rem 3rem;
+}
+
+/* 内容区最上面一条留给拖窗口。往下滚了以后它变成一条玻璃，滚上去的字在它底下变模糊 */
+.content::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 13.5rem;
+  z-index: 1;
+  height: 2.75rem;
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: 0 1px 0 var(--line);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+  -webkit-app-region: drag;
+}
+
+.content[data-scrolled]::before {
+  opacity: 1;
+}
+
+.page {
+  max-width: 66rem;
+  margin: 0 auto;
+}
+
+.page-title {
+  margin: 0 0 1.75rem;
+  font-family: var(--font-display);
+  font-size: var(--text-page);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* 小圆点：正在用的实心主题色，已选定的空心，密钥已配置的绿色，还差什么的红色（引擎页、首页的识别方式） */
+.dot {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+}
+
+.dot[data-tone="live"] {
+  background: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 18%, transparent);
+}
+
+.dot[data-tone="standby"] {
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+
+.dot[data-tone="ok"] {
+  background: var(--ok);
+}
+
+.dot[data-tone="problem"] {
+  background: var(--problem);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--problem) 18%, transparent);
+}
+
+.dot[data-tone="none"] {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+/* 标题行：大标题（首页下面多一行热键），右侧是这一页的控件（首页的识别方式、引擎页的搜索、推荐组合和密钥） */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 1.75rem;
+}
+
+.page-head .page-title {
+  margin: 0;
+}
+
+/* 首页标题下面多一行：右边的控件对着标题那一行，不对着两行的中间（标题行高 28 × 1.2，控件 40px，往上提一点） */
+.page-head:has(> .page-heading) {
+  align-items: flex-start;
+}
+
+.page-head:has(> .page-heading) > .picker-trigger {
+  margin-top: calc((var(--text-page) * 1.2 - var(--control-lg)) / 2);
+}
+
+/* 标题行右侧的一组控件（引擎页、词典页）：窄到放不下时整组折到标题下面 */
+.page-tools {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* 词典页：右边一组按钮也对着标题那一行，在标题的行高里居中 */
+.page-head:has(> .page-heading) > .page-tools {
+  min-height: calc(var(--text-page) * 1.2);
+}
+
+/* 搜索框（引擎页、词典页）：搜索框不再往窄里挤，提示字会被截断 */
+.search {
+  position: relative;
+  display: flex;
+  flex: 0 1 18rem;
+  min-width: 15rem;
+  align-items: center;
+}
+
+.search > .icon {
+  position: absolute;
+  left: 0.875rem;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.search .input {
+  width: 100%;
+  height: var(--control-lg);
+  padding: 0 1rem 0 2.5rem;
+  background: var(--surface);
+  border: none;
+  border-radius: var(--radius-full);
+  box-shadow: var(--edge);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.search .input:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--primary),
+    0 0 0 4px color-mix(in oklch, var(--primary) 18%, transparent);
+}
+
+/* 列表上面的一条工具（词典页、历史页）：搜索、计数挨着，最后那个按钮靠右 */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  min-height: var(--control-md);
+  margin: 1.25rem 0 1.5rem;
+}
+
+.toolbar > :last-child {
+  margin-left: auto;
+}
+
+.toolbar-count {
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 数后面小一号的单位（首页的数、推荐组合的月成本） */
+.unit {
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+}
+
+/* 还差什么才能用：原版断网时顶上也是这样一条 */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 66rem;
+  margin: 0 auto 1.5rem;
+  padding: 0.6rem 0.7rem 0.6rem 1rem;
+  background: color-mix(in oklab, var(--problem) 12%, var(--surface));
+  border-radius: var(--radius-card);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--problem) 24%, transparent);
+}
+
+.banner > .icon {
+  color: var(--banner-icon, var(--problem));
+}
+
+.banner-text {
+  flex: 1;
+  font-weight: var(--weight-medium);
+}
+
+/* 能用、只是打了折扣：不用那么扎眼 */
+.banner[data-tone="soft"] {
+  --banner-icon: var(--ink-2);
+  background: var(--surface);
+  box-shadow: var(--edge);
+}
+
+/* ---------- 首页 ---------- */
+
+/* 标题下面一行：热键的键帽加"按一下说话"。键帽照实体键的样子画（浅底、细边、底下厚一点），不铺主题色 */
+.page-lede {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+  color: var(--ink-2);
+}
+
+/* 首页标题下：几个功能并排，每个是键帽加名字 */
+.home-actions {
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+}
+
+.home-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.insights {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+/* 浮在光晕上的面：半透明，上沿一道亮边 */
+.card {
+  padding: 1.1rem 1.25rem;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--edge), var(--lift);
+}
+
+/* 四个数在同一块面上，细线隔开；宽的时候排成一行 */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+}
+
+.stat {
+  padding: 1rem 1.25rem 0.95rem;
+}
+
+.stat:nth-child(even) {
+  border-left: 1px solid var(--line);
+}
+
+.stat:nth-child(n + 3) {
+  border-top: 1px solid var(--line);
+}
+
+@container (min-width: 34rem) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stat + .stat {
+    border-left: 1px solid var(--line);
+  }
+
+  .stat:nth-child(n + 3) {
+    border-top: none;
+  }
+}
+
+.stat-value {
+  font-family: var(--font-rounded);
+  font-size: var(--text-page);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-value .unit {
+  margin-left: 0.25rem;
+  font-family: var(--font);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+.stat-label {
+  margin-top: 0.3rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+/* 还没说过时数字是两道横线，淡一点 */
+.stat-value[data-empty] {
+  color: var(--ink-2);
+}
+
+.streaks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.streaks .stat-value {
+  font-size: var(--text-title);
+}
+
+/* 热力图：一列一周，周日在最上面。格子多少列由宽度定（hub/home.mjs）。
+   深浅只用 primary 一种颜色，越多越浓。在 oklab 里混：底色是纯白、纯黑时，oklch 会把色相拉偏 */
+.heatmap {
+  --cell: 0.875rem;
+  --gap: 0.375rem;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) 1.25rem;
+  grid-template-rows: auto auto;
+  column-gap: 0.25rem;
+  row-gap: 0.4rem;
+}
+
+.weekdays {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  row-gap: var(--gap);
+  font-size: var(--text-micro);
+  line-height: var(--cell);
+  color: var(--ink-2);
+}
+
+.cells {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-flow: column;
+  grid-auto-columns: var(--cell);
+  gap: var(--gap);
+  justify-content: space-between;
+}
+
+.cell {
+  display: block;
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 0.25rem;
+  background: var(--fill-hover);
+}
+
+.cell[data-level="1"] {
+  background: color-mix(in oklab, var(--primary) 22%, var(--bg));
+}
+
+.cell[data-level="2"] {
+  background: color-mix(in oklab, var(--primary) 46%, var(--bg));
+}
+
+.cell[data-level="3"] {
+  background: color-mix(in oklab, var(--primary) 72%, var(--bg));
+}
+
+.cell[data-level="4"] {
+  background: var(--primary);
+}
+
+/* 开始用之前的日子画斜线，今天以后的留白：和原版一样 */
+.cell[data-state="before"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--fill-hover) 0 2px,
+    color-mix(in oklch, var(--ink) 11%, transparent) 2px 3px
+  );
+}
+
+.cell[data-state="future"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.months {
+  grid-area: 2 / 2;
+  position: relative;
+  height: 1rem;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+.months span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.page-arrow {
+  grid-area: 2 / 1;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1rem;
+  padding: 0;
+  color: var(--ink-2);
+  background: none;
+  border: none;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.page-arrow .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.page-arrow.next {
+  grid-area: 2 / 3;
+}
+
+.next > .icon {
+  rotate: 180deg;
+}
+
+.page-arrow:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--fill-hover);
+}
+
+.page-arrow:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.page-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.legend {
+  --cell: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-top: 0.6rem;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+/* 两头是"少""多"两个字，和格子之间多空一点 */
+.legend > :first-child {
+  margin-right: 0.2rem;
+}
+
+.legend > :last-child {
+  margin-left: 0.2rem;
+}
+
+/* 花费（原版没有：它是包月的。放在原版"个性化"那张卡的位置）：上面是这段时间花了多少和选时段，
+   中间是花费随时间怎么走的柱子和趋势线，下面每个型号一条（hub/spend.mjs）。
+   只用 primary 一种颜色、分深浅：柱子是浅的底纹，趋势线是实的主角。型号靠图标和名字认，指着哪个型号，柱子里只加深它那一份 */
+.spend {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.spend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+/* 柱子那块多高、上面给最高那根的数留多少：趋势线照着同一块画 */
+.spend-chart {
+  --plot-height: 7.5rem;
+  --plot-headroom: 1rem;
+  /* 柱子的三档深浅：其余的那一份、平时、指着的。和底色混成实色，趋势线垫的边压上去是干净的 */
+  --bar-faint: color-mix(in oklab, var(--primary) 10%, var(--bg));
+  --bar: color-mix(in oklab, var(--primary) 24%, var(--bg));
+  --bar-strong: color-mix(in oklab, var(--primary) 55%, var(--bg));
+  position: relative;
+}
+
+/* 一格一列，列占满整格好指，柱子在列里居中、细一点，格子之间留出空。最高那根上面写数，留出一行的高度 */
+.spend-plot {
+  display: flex;
+  height: calc(var(--plot-height) + var(--plot-headroom));
+  padding-top: var(--plot-headroom);
+}
+
+.spend-col {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* 指着的那一格衬一道底，没花钱的日子也看得出指着哪天 */
+.spend-col[data-active]::before {
+  content: "";
+  position: absolute;
+  inset: 0 1px;
+  border-radius: calc(var(--radius-control) / 2);
+  background: var(--fill-hover);
+}
+
+/* 柱子：顶上圆角、贴着底的那头是方的。平时整根是 --bar；指着某个型号时它那一份（.spend-bar-part）加深，其余变得更淡 */
+.spend-bar {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: min(50%, 0.75rem);
+  min-width: 2px;
+  border-radius: calc(var(--radius-control) / 2) calc(var(--radius-control) / 2) 0 0;
+  background: var(--bar-faint);
+}
+
+.spend-bar-part {
+  position: absolute;
+  inset: auto 0 0;
+  height: 100%;
+  background: var(--bar);
+  transition:
+    height var(--dur-base) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.spend-plot[data-focus] .spend-bar-part {
+  background: var(--bar-strong);
+}
+
+/* 指着的那一根实色 */
+.spend-col[data-active] .spend-bar-part {
+  background: var(--primary);
+}
+
+/* 没花钱的那一格是贴底的一小截，连起来就是基线；还没到的格子更淡，看得出这段时间走到哪了 */
+.spend-col:is([data-zero], [data-future]) .spend-bar {
+  height: 2px;
+  border-radius: 0;
+  background: var(--line);
+}
+
+.spend-col[data-future] .spend-bar {
+  opacity: 0.5;
+}
+
+/* 趋势线：主题色的实线，下面垫一道底色的边，从浅色柱子上干净地压过去。拉伸的 viewBox 下线宽不跟着变 */
+.spend-trend {
+  position: absolute;
+  top: var(--plot-headroom);
+  left: 0;
+  width: 100%;
+  height: var(--plot-height);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.spend-trend[hidden] {
+  display: none;
+}
+
+.spend-trend path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: d var(--dur-base) var(--ease-out);
+}
+
+.spend-trend-halo {
+  stroke: var(--surface-solid);
+  stroke-width: 4px;
+}
+
+.spend-trend-line {
+  stroke: var(--primary);
+  stroke-width: 2px;
+}
+
+/* 线的末端：现在。实心小圆点，一圈底色隔开，外面一圈淡的主题色 */
+/* --x、--y 是这一点在柱子那块里横竖占几成，由页面写进来 */
+.spend-now {
+  --x: 0;
+  --y: 0;
+  position: absolute;
+  top: calc(var(--plot-headroom) + var(--y) * var(--plot-height));
+  left: calc(var(--x) * 100%);
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0 0 -0.25rem;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  box-shadow:
+    0 0 0 2.5px var(--surface-solid),
+    0 0 0 7px color-mix(in oklab, var(--primary) 16%, transparent);
+  pointer-events: none;
+  transition:
+    top var(--dur-base) var(--ease-out),
+    left var(--dur-base) var(--ease-out);
+}
+
+.spend-now[hidden] {
+  display: none;
+}
+
+/* 最高那根上面的数：在头一两格、最后一两格时贴着那一边，不出卡片 */
+.spend-peak {
+  flex: none;
+  margin-bottom: 0.25rem;
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.spend-peak[data-edge="start"] {
+  align-self: flex-start;
+}
+
+.spend-peak[data-edge="end"] {
+  align-self: flex-end;
+}
+
+.spend-plot[data-focus] .spend-peak {
+  opacity: 0;
+}
+
+/* 横轴：头一个靠左、最后一个靠右，别的对着它那根柱子的中间 */
+.spend-ticks {
+  position: relative;
+  height: 1rem;
+  margin-top: 0.5rem;
+  font-size: var(--text-micro);
+  line-height: 1rem;
+  color: var(--ink-2);
+}
+
+.spend-ticks > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.spend-ticks > [data-edge="start"] {
+  left: 0;
+  transform: none;
+}
+
+.spend-ticks > [data-edge="end"] {
+  right: 0;
+  transform: none;
+}
+
+/* 一分钱都没花时，柱子那块中间一行字 */
+.spend-blank {
+  position: absolute;
+  inset: 0 0 1.5rem;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+/* 型号一行一个：名字、占几成、多少钱，下面一道细线是占几成（几行加起来正好铺满）。指着哪一行，柱子里只亮它那一份 */
+.spend-models:empty {
+  display: none;
+}
+
+.spend-models {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0 -0.625rem;
+  padding: 0;
+  list-style: none;
+}
+
+.spend-item {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto 4.75rem;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.625rem 0.625rem;
+  border-radius: var(--radius-control);
+  outline: none;
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.spend-item:is(:hover, :focus-visible) {
+  background: var(--fill-hover);
+}
+
+.spend-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.spend-meter {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--line);
+}
+
+.spend-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+/* 名字：图标、哪家、型号；放不下时型号先省略 */
+.spend-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.spend-name-text {
+  font-weight: var(--weight-medium);
+}
+
+.spend-name-id {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+}
+
+/* 细数：平时藏着，指着这一行时露出来；放不下时省略 */
+.spend-detail {
+  overflow: hidden;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.spend-item:is(:hover, :focus-visible) .spend-detail {
+  opacity: 1;
+}
+
+.spend-share {
+  font-size: var(--text-micro);
+  min-width: 2.5rem;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.spend-cost {
+  font-weight: var(--weight-semibold);
+  text-align: right;
+}
+
+.spend-cost[data-free] {
+  font-weight: var(--weight-regular);
+  color: var(--ink-2);
+}
+
+.spend-note {
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+/* 浮出来的小卡：玻璃，数在前、名字在后 */
+.spend-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  min-width: 10rem;
+  max-width: 20rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-block);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--edge), var(--lift);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.spend-tip[hidden] {
+  display: none;
+}
+
+.spend-tip-head {
+  color: var(--ink-2);
+}
+
+.spend-tip-value {
+  margin-bottom: 0.15rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.spend-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--ink-2);
+}
+
+.spend-tip-num {
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+.spend-tip .provider-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* ---------- 历史记录 ---------- */
+
+.load-error {
+  margin-top: 1.5rem;
+}
+
+.empty-state {
+  padding: 4rem 0 2rem;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* 按天分组的标题：比一条记录的字重一档，和上一组空开 */
+.day-title {
+  margin: 2rem 0.25rem 0.6rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--edge), var(--lift);
+  overflow: hidden;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--line);
+}
+
+.entry:hover {
+  background: var(--fill-hover);
+}
+
+.entry-time {
+  padding-top: 0.15rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-text {
+  max-width: 48rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* 翻译的那几条：正文是译文，下面一行小标签（功能 · 目标语言）跟着原文，原文只占一行 */
+.entry-source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-top: 0.35rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.entry-source[hidden] {
+  display: none;
+}
+
+.entry-source .tag {
+  flex: none;
+}
+
+.entry-original {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+/* 失败了、没声音的：一句灰字说明 */
+.entry[data-kind="failed"] .entry-text,
+.entry[data-kind="silent"] .entry-text {
+  color: var(--ink-2);
+}
+
+/* "失败 · "按界面语言写，由 history.mjs 放进 data-prefix */
+.entry[data-kind="failed"] .entry-text::before {
+  content: attr(data-prefix);
+  color: var(--problem);
+}
+
+.entry-actions {
+  display: flex;
+  gap: 0.15rem;
+  margin: -0.3rem -0.4rem -0.3rem 0;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.entry:hover .entry-actions,
+.entry:focus-within .entry-actions {
+  opacity: 1;
+}
+
+.copy[data-done] {
+  color: var(--ok);
+}
+
+.details {
+  cursor: help;
+}
+
+/* 正在放的那一条：按钮一直显示，播放键亮着 */
+.entry:has(.play[data-playing]) .entry-actions {
+  opacity: 1;
+}
+
+.play[data-playing] {
+  color: var(--primary);
+}
+
+/* 这一条没有的按钮（划词没有录音，失败的没有可复制的）只占着位置：各行的按钮竖着对齐 */
+.entry-actions > [data-absent] {
+  visibility: hidden;
+}
+
+/* ---------- 对话框：词典的删除、导入确认，历史的重跑 ---------- */
+
+.dialog {
+  width: min(26rem, 100vw - 4rem);
+  padding: 0;
+  color: var(--ink);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-filter);
+  border: none;
+  border-radius: var(--radius-card);
+  box-shadow: var(--edge), var(--shadow-dialog);
+  -webkit-app-region: no-drag;
+}
+
+.dialog[open] {
+  animation: dialog-in var(--dur-slow) var(--ease-out);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+  animation: fade-in var(--dur-slow) var(--ease-out);
+}
+
+.dialog-form {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.5rem 1.5rem 1.25rem;
+}
+
+.dialog-title {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+}
+
+.dialog-text,
+.dialog-problem {
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+/* 对话框里的分段控件（重跑选识别方式）照本身的宽度，不撑满 */
+.dialog-form > .segmented {
+  justify-self: start;
+}
+
+/* ---------- 一路经过的模型（route-view.mjs）：引擎页的推荐组合用 ---------- */
+
+/* 图标加名字，后一个带着前面的箭头一起折行（箭头不会落单在行尾）；不截断 */
+.hops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.375rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}
+
+.hop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.hop .provider-icon,
+.hop > .icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.hop-name {
+  overflow-wrap: anywhere;
+}
+
+.hop-arrow {
+  color: var(--ink-2);
+}
+
+/* ---------- 操作结果的提示：窗口底部一闪而过（toast.mjs） ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  padding: 0.55rem 1rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-filter);
+  border-radius: var(--radius-full);
+  box-shadow: var(--edge), var(--lift);
+  translate: -50% 0;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    translate var(--dur-base) var(--ease-out);
+}
+
+.toast[data-hidden] {
+  opacity: 0;
+  translate: -50% 0.5rem;
+  pointer-events: none;
+}
+
+/* ---------- 设置对话框 ---------- */
+
+/* 一块实一些的玻璃：后面的首页先整体模糊一层，对话框自己再透一点 */
+.settings {
+  width: min(52rem, 100vw - 4rem);
+  height: min(38rem, 100vh - 4rem);
+  padding: 0;
+  color: var(--ink);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-filter);
+  border: none;
+  border-radius: var(--radius-card);
+  box-shadow: var(--edge), var(--shadow-dialog);
+  overflow: hidden;
+  /* 它盖在侧栏的拖动区上面。拖动区只认 app-region，不管上面盖着什么：不写这一句，左栏菜单有一截点下去是在拖窗口 */
+  -webkit-app-region: no-drag;
+}
+
+.settings[open] {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  animation: dialog-in var(--dur-slow) var(--ease-out);
+}
+
+/* 英文的分栏名长（Selection translation、On-device models）：左栏宽一些，名字不折行 */
+:root:lang(en) .settings[open] {
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+
+.settings-menu .menu-item {
+  white-space: nowrap;
+}
+
+.settings::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+  animation: fade-in var(--dur-slow) var(--ease-out);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .settings::backdrop,
+  .dialog::backdrop {
+    backdrop-filter: none;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.settings-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 1.25rem 0.75rem;
+  background: color-mix(in oklch, var(--ink) 3%, transparent);
+  box-shadow: 1px 0 0 var(--line);
+}
+
+.menu-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: auto;
+  background: var(--problem);
+  border-radius: 50%;
+}
+
+.settings-body {
+  position: relative;
+  overflow-y: auto;
+  padding: 1.75rem 2rem 2rem;
+}
+
+.settings-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+
+.pane-title {
+  margin: 0 0 1rem;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setting-title {
+  display: block;
+  font-weight: var(--weight-medium);
+}
+
+/* 权限：一项一行，名字 · 状态 · 按钮 */
+.permissions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.permissions li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.recheck-row {
+  margin-top: 1rem;
+}
+
+/* 软件更新那一行：左边标题和一行状态，右边一个按钮（检查、更新、重试，进行中不给按） */
+.setting-text {
+  display: grid;
+  flex: 1;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.update-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.update-status .icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.1em;
+}
+
+.update-status:not([data-icon]) .icon {
+  display: none;
+}
+
+.update-status[data-tone="ok"] .icon {
+  color: var(--ok);
+}
+
+.update-status[data-tone="new"] {
+  color: var(--ink);
+}
+
+.update-status[data-tone="new"] .icon {
+  color: var(--primary);
+}
+
+.update-status[data-tone="problem"] {
+  color: var(--problem);
+}
+
+/* 存储位置那一行：标题下面一行路径，和更新那一行同样的摆法 */
+.storage-path {
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* 有新版本：侧栏的设置图标、设置里"通用"上各一个小点，颜色是主题色；上一次没更新成是红点 */
+.sidebar-foot .icon-button {
+  position: relative;
+}
+
+.icon-dot {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  background: var(--primary);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface-solid);
+}
+
+.menu-dot[data-tone="new"] {
+  background: var(--primary);
+}
+
+.icon-dot[data-tone="problem"] {
+  background: var(--problem);
+}
+
+/* 一页里分两段时每段的小标题（翻译一页：语音翻译、划词翻译） */
+.pane-section {
+  margin: 1.5rem 0 0.25rem;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.pane-title + .pane-section {
+  margin-top: 0;
+}
+
+/* 设置 › 翻译 › 语音翻译：一行一种语言，第一行是默认；别的行悬停时出现"设为默认"和 ×，底下一个"添加" */
+.setting-label {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.language-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.language-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.language-default {
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.language-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.language-row:is(:hover, :focus-within) .language-actions {
+  opacity: 1;
+}
+
+.language-add {
+  padding-top: 0.75rem;
+}
+
+/* "添加"是个下拉框，外形和小号胶囊按钮一样：前面一个加号，没有箭头 */
+.select.add-language {
+  height: var(--control-sm);
+  padding: 0 0.625rem;
+}
+
+.select.add-language .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.setting-note {
+  margin-top: 0.5rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.setting-note[data-tone="problem"] {
+  color: var(--problem);
+}
+
+.setting-note[data-tone="ok"] {
+  color: var(--ok);
+}
+
+.setting-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.memory-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-2);
+  background: var(--fill-thin);
+  border-radius: var(--radius-block);
+  box-shadow: var(--ring);
+}
+
+.memory-block {
+  align-items: flex-start;
+  padding-top: 0;
+  border-top: none;
+}
+
+.memory-embed-api {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.memory-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.memory-field .input {
+  width: 100%;
+}
+
+.memory-embed-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.memory-embed-summary-text {
+  font-size: var(--text-body);
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.setting-desc {
+  margin: 0;
+  font-size: var(--text-micro);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.memory-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-folder-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.375rem 0.625rem;
+  background: var(--fill-thin);
+  border-radius: var(--radius-block);
+  box-shadow: var(--ring);
+}
+
+.memory-folder-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--ink);
+}
+
+.memory-folder-empty {
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+.memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 0.25rem;
+}
+
+.memory-test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+.memory-test-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.memory-test-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.memory-test-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-test-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--fill-thin);
+  border-radius: var(--radius-block);
+  box-shadow: var(--ring);
+}
+
+.memory-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.memory-test-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-body);
+  color: var(--ink);
+}
+
+.memory-test-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-test-score {
+  flex-shrink: 0;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+.memory-test-score[data-pass="true"] {
+  color: var(--ok);
+}
+
+.memory-test-snippet {
+  margin: 0;
+  font-size: var(--text-micro);
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item,
+  .menu-item,
+  .nav-item .icon,
+  .menu-item .icon,
+  .content::before,
+  .entry,
+  .entry-actions,
+  .spend-bar-part,
+  .spend-peak,
+  .spend-fill,
+  .spend-item,
+  .spend-detail,
+  .spend-trend path,
+  .spend-now {
+    transition: none;
+  }
+
+  .settings[open],
+  .settings::backdrop,
+  .dialog[open],
+  .dialog::backdrop {
+    animation: none;
+  }
+
+  .toast,
+  .search .input {
+    transition: none;
+  }
+}

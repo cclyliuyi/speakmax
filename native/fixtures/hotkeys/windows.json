@@ -1,0 +1,123 @@
+{
+  "cases": [
+    {
+      "name": "AltGr 布局：按右 Alt 时系统先补一个假的左 Ctrl（扫描码 0x21D），不算别的键",
+      "platforms": ["win32"],
+      "bindings": [{ "id": "dictate#0", "chord": "AltRight" }],
+      "steps": [
+        { "key": "ControlLeft", "down": true, "scan": 541 },
+        { "key": "AltRight", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "ControlLeft", "down": false, "scan": 541 },
+        { "key": "AltRight", "down": false, "events": [{ "up": "dictate#0" }], "mask": true }
+      ]
+    },
+    {
+      "name": "NumLock 开着时按着 Shift 按小键盘：驱动补的假 Shift 松开、按下（扫描码 0x236）不算，补回来的那下不会凑成组合",
+      "platforms": ["win32"],
+      "bindings": [{ "id": "x#0", "chord": "ControlRight+ShiftRight" }],
+      "steps": [
+        { "key": "ShiftRight", "down": true },
+        { "key": "ShiftRight", "down": false, "scan": 566 },
+        { "key": "Home", "down": true, "scan": 71 },
+        { "key": "ControlRight", "down": true },
+        { "key": "Home", "down": false, "scan": 71 },
+        { "key": "ShiftRight", "down": true, "scan": 566 },
+        { "key": "ControlRight", "down": false },
+        { "key": "ShiftRight", "down": false }
+      ]
+    },
+    {
+      "name": "掩码：被吞的键在 Win 按着时松开也要插（先按 F13、再按 Win，系统只看到 Win 的按下松开，会开开始菜单）",
+      "platforms": ["win32"],
+      "bindings": [{ "id": "f#0", "chord": "F13" }],
+      "steps": [
+        { "key": "F13", "down": true, "events": [{ "down": "f#0" }], "swallow": true },
+        { "key": "MetaLeft", "down": true, "events": [{ "interrupted": "f#0" }] },
+        { "key": "F13", "down": false, "swallow": true, "mask": true },
+        { "key": "MetaLeft", "down": false }
+      ]
+    },
+    {
+      "name": "掩码：截着时按着左 Alt 按 esc，esc 被吞，插一下；一次按住只插一次，再按一次 Win 再插",
+      "platforms": ["win32"],
+      "bindings": [
+        { "id": "dictate#0", "chord": "MetaLeft" },
+        { "id": "cancel#0", "chord": "Escape", "when": "capturing" }
+      ],
+      "steps": [
+        { "capture": true },
+        { "key": "AltLeft", "down": true },
+        { "key": "Escape", "down": true, "events": [{ "down": "cancel#0" }], "swallow": true, "mask": true },
+        { "key": "Escape", "down": false, "events": [{ "up": "cancel#0" }], "swallow": true },
+        { "key": "Escape", "down": true, "events": [{ "down": "cancel#0" }], "swallow": true },
+        { "key": "Escape", "down": false, "events": [{ "up": "cancel#0" }], "swallow": true },
+        { "key": "AltLeft", "down": false },
+        { "capture": false },
+        { "key": "MetaLeft", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "MetaLeft", "down": false, "events": [{ "up": "dictate#0" }], "mask": true },
+        { "key": "MetaLeft", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "MetaLeft", "down": false, "events": [{ "up": "dictate#0" }], "mask": true }
+      ]
+    },
+    {
+      "name": "修饰键的松开丢了也核对：Alt+Tab 切进管理员窗口，Alt 和 Tab 的松开都被挡掉，回来按右 Alt 听写照常（Mac 从标志位重读，不用）",
+      "platforms": ["win32"],
+      "bindings": [{ "id": "dictate#0", "chord": "AltRight" }],
+      "steps": [
+        { "key": "AltLeft", "down": true },
+        { "key": "Tab", "down": true },
+        { "lostUp": "Tab" },
+        { "lostUp": "AltLeft" },
+        { "key": "AltRight", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "AltRight", "down": false, "events": [{ "up": "dictate#0" }], "mask": true }
+      ]
+    },
+    {
+      "name": "Win+L 锁屏后 Win 的松开到不了：解锁时从头认，修饰键也问一遍系统，再按 Win 是新的一下",
+      "platforms": ["win32"],
+      "bindings": [{ "id": "dictate#0", "chord": "MetaLeft" }],
+      "steps": [
+        { "key": "MetaLeft", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "KeyL", "down": true, "events": [{ "interrupted": "dictate#0" }], "mask": true },
+        { "lostUp": "KeyL" },
+        { "lostUp": "MetaLeft" },
+        { "reset": true },
+        { "key": "MetaLeft", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "MetaLeft", "down": false, "events": [{ "up": "dictate#0" }], "mask": true }
+      ]
+    },
+    {
+      "name": "掩码只在 Alt 或 Win 按着时插：右 Ctrl 加 F13 不插，左 Alt 加 K 插",
+      "platforms": ["win32"],
+      "bindings": [
+        { "id": "x#0", "chord": "ControlRight+F13" },
+        { "id": "y#0", "chord": "AltLeft+KeyK" }
+      ],
+      "steps": [
+        { "key": "ControlRight", "down": true },
+        { "key": "F13", "down": true, "events": [{ "down": "x#0" }], "swallow": true },
+        { "key": "F13", "down": false, "swallow": true },
+        { "key": "ControlRight", "down": false, "events": [{ "up": "x#0" }] },
+        { "key": "AltLeft", "down": true },
+        { "key": "KeyK", "down": true, "events": [{ "down": "y#0" }], "swallow": true, "mask": true },
+        { "key": "KeyK", "down": false, "swallow": true },
+        { "key": "AltLeft", "down": false, "events": [{ "up": "y#0" }] }
+      ]
+    },
+    {
+      "name": "掩码不插在 Alt、Win 自己按下的那一下（自动重复也算）：在它的回调里插，掩码排到它前面，系统照样当成单按了一下（Windows 11 记事本实测选中菜单栏），等下一个键事件再插。右 Alt 再补空格升级成语音翻译：插在空格上",
+      "platforms": ["win32"],
+      "bindings": [
+        { "id": "dictate#0", "chord": "AltRight" },
+        { "id": "x#0", "chord": "AltRight+Space" }
+      ],
+      "steps": [
+        { "key": "AltRight", "down": true, "events": [{ "down": "dictate#0" }] },
+        { "key": "AltRight", "down": true },
+        { "key": "Space", "down": true, "events": [{ "interrupted": "dictate#0", "to": "x#0" }, { "down": "x#0" }], "swallow": true, "mask": true },
+        { "key": "Space", "down": false, "swallow": true },
+        { "key": "AltRight", "down": false, "events": [{ "up": "x#0" }] }
+      ]
+    }
+  ]
+}

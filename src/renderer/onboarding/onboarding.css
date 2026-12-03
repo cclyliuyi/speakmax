@@ -1,0 +1,581 @@
+/* 首次引导。和主窗口一样大、一样藏起标题栏。标题前半句淡一点，照原版（"<0>现在，</0>开始语音输入"那种写法）。
+   不套框：列表不装卡片，一行一行用细线分开；图标不垫方块；结论是带勾的字，不垫底色。
+   页面上的框只剩按钮、键帽，和演示画面里那一个窗口（scene.css）。字号、圆角、颜色只用 token。 */
+
+/* 图标表只供 <use> 引用，不占位置 */
+.sprite {
+  display: none;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+}
+
+/* ---------- 顶上几段：进度条加名字，都能点；开屏不出 ---------- */
+
+/* 标题栏藏起来了：最上面这一条用来拖窗口，按钮本身不拖 */
+.steps {
+  display: flex;
+  justify-content: center;
+  padding: 1.1rem 2rem 0;
+  -webkit-app-region: drag;
+}
+
+body[data-step="splash"] .steps {
+  visibility: hidden;
+}
+
+.step-groups {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-groups button {
+  position: relative;
+  min-width: 6.5rem;
+  padding: 0.6rem 0 0.2rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+/* 灰的底条上盖一条主题色，走到哪段亮到哪段 */
+.step-groups button::before,
+.step-groups button::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--fill-selected);
+}
+
+.step-groups button::after {
+  background: var(--gradient);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.step-groups button:is([data-state="done"], [data-state="current"])::after {
+  opacity: 1;
+}
+
+.step-groups button[data-state="current"],
+.step-groups button:hover {
+  color: var(--ink);
+}
+
+.step-groups button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+/* ---------- 每一步 ---------- */
+
+.stage {
+  overflow-y: auto;
+  padding: 2rem 3.5rem;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100%;
+  margin: 0 auto;
+  animation: step-in var(--dur-slow) var(--ease-out);
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+.step-title {
+  margin: 0 0 1rem;
+  /* 中文标题只在标点和空格处换行 */
+  word-break: keep-all;
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.soft {
+  color: var(--ink-2);
+}
+
+/* 开屏的"开始"、引擎页的"前往引擎"：大一号，宽一些 */
+.button.big {
+  min-width: 13rem;
+  height: var(--control-lg);
+}
+
+/* 结论：一个勾加一句，不垫底色 */
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+.done .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.5;
+}
+
+.hint-text {
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+/* 键帽按下去（演示里按快捷键的那一下、真按着的键）：换成实色主题色，往下沉一点 */
+.keycap {
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    translate var(--dur-fast) var(--ease-out);
+}
+
+.key-test[data-pressed] .keycap,
+.keycap[data-down],
+.press[data-tested] .keycap {
+  color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: none;
+}
+
+.key-test[data-pressed] .keycap,
+.keycap[data-down] {
+  translate: 0 1px;
+}
+
+/* 等人按：键帽一明一暗 */
+.key-rows [data-await] .keycap:not([data-down]),
+.press[data-await] .keycap:not([data-down]) {
+  animation: await 1.6s ease-in-out infinite;
+}
+
+@keyframes await {
+  50% {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklch, var(--primary) 70%, transparent),
+      0 0 0 3px color-mix(in oklch, var(--primary) 16%, transparent);
+  }
+}
+
+/* ---------- 开屏：图标、名字、口号、一行介绍、开始 ---------- */
+
+.step.splash {
+  align-items: center;
+  text-align: center;
+  animation: none;
+}
+
+/* 依次浮上来：图标先到，字跟着，按钮最后 */
+.splash > * {
+  animation: rise-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.splash > :nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.splash > :nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.splash > :nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.splash > :nth-child(5) {
+  animation-delay: 260ms;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+.splash-icon {
+  width: 112px;
+  height: 112px;
+  margin-bottom: 1.25rem;
+  filter: drop-shadow(0 20px 32px color-mix(in oklch, var(--primary) 26%, transparent));
+}
+
+.splash-name {
+  margin: 0 0 0.75rem;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-2);
+}
+
+.splash .step-title {
+  margin-bottom: 0.75rem;
+}
+
+.splash-line {
+  margin: 0 0 2.25rem;
+  color: var(--ink-2);
+}
+
+/* ---------- 功能：标题、演示、底下三个功能一排 ---------- */
+
+/* 标题和演示左边对齐：引导里只有开屏居中，其余几步都靠左（Windows、苹果的设置流程都是这样） */
+.step.stacked {
+  width: min(100%, 55rem);
+}
+
+.stacked .step-title {
+  margin-bottom: 0.75rem;
+}
+
+/* 三个功能一排：上沿一条线跟着正在放的那一遍走完；名字，下面写着它的键（只是告诉人，按了没反应） */
+.key-tests {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key-test {
+  /* 放一遍多久：正在放的那一项由页面按时间线写上（scene.mjs 的 PLAY_MS） */
+  --dur: 8s;
+  position: relative;
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.85rem 0.25rem 0.25rem;
+  cursor: pointer;
+}
+
+.key-test-line {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  overflow: hidden;
+  background: var(--fill-selected);
+  border-radius: var(--radius-full);
+}
+
+.key-test-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--gradient);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.key-test[data-playing] .key-test-line::after {
+  animation: progress var(--dur) linear forwards;
+}
+
+@keyframes progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.key-test-name {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  color: var(--ink-2);
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+.key-test:hover .key-test-name,
+.key-test[aria-current="true"] .key-test-name {
+  color: var(--ink);
+}
+
+/* ---------- 一栏的几步：快捷键、权限 ---------- */
+
+.step.single {
+  width: min(100%, 30rem);
+}
+
+.step.single.keys-wide {
+  width: min(100%, 36rem);
+}
+
+/* 快捷键：一行一个功能。名字 · 键帽（大一号） · 状态 · 更换，四列用 subgrid 对齐；重录被拒的原因写在这一行下面 */
+.key-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--col-status) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key-rows li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-height: 4rem;
+  padding: 0.5rem 0;
+}
+
+.key-row-name {
+  font-weight: var(--weight-semibold);
+}
+
+.keycaps.big {
+  gap: 0.375rem;
+}
+
+.keycaps.big .keycap {
+  min-width: 2.5rem;
+  padding: 0.3rem 0.75rem 0.4rem;
+  font-size: var(--text-body);
+}
+
+.key-row-state {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.key-row-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--problem);
+}
+
+/* 重录：键帽换成一句提示，底下一道一明一暗的主题色线 */
+.chord-prompt {
+  justify-self: start;
+  padding: 0.125rem 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  color: var(--primary);
+  border-bottom: 2px solid var(--primary);
+  animation: breathe-line 1.4s ease-in-out infinite;
+}
+
+@keyframes breathe-line {
+  50% {
+    border-bottom-color: color-mix(in oklch, var(--primary) 25%, transparent);
+  }
+}
+
+/* 权限：一行一项；麦克风那一行多一排电平，输入监控那一行多一句"按一下"和键帽 */
+.grants {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grants li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto var(--col-status);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0;
+}
+
+/* 行首的图标：不垫方块，淡一点 */
+.row-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--ink-2);
+}
+
+.grant-primary {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.grants .button {
+  justify-self: stretch;
+}
+
+.grants .done,
+.grants .hint-text {
+  justify-self: end;
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 1.25rem;
+}
+
+.level i {
+  width: 3px;
+  height: calc(var(--h, 0.18) * 1.25rem);
+  background: var(--gradient);
+  border-radius: var(--radius-full);
+  transition: height 80ms linear;
+}
+
+.press {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+/* 三条隐私说明：一个图标一句话 */
+.privacy {
+  display: grid;
+  gap: 0.5rem;
+  margin: 2.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.privacy .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------- 引擎：哪些齐了，去引擎页 ---------- */
+
+.summary {
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.summary li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0;
+}
+
+.summary-name {
+  font-weight: var(--weight-semibold);
+}
+
+.summary .link {
+  color: var(--problem);
+  text-decoration-color: color-mix(in oklch, var(--problem) 40%, transparent);
+}
+
+/* 未配置：一个小圆点加字 */
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  color: var(--problem);
+}
+
+.status-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.engine-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* 快捷键、权限、引擎三张列表：行与行之间一道细线，不装卡片 */
+.key-rows > li + li,
+.grants > li + li,
+.summary > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- 底下：返回、角落一行、跳过引导、继续 ---------- */
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 2rem 1.5rem;
+}
+
+/* 一样宽：「继续」和英文最长的 Set up later 换来换去时，旁边的「跳过引导」不挪位置 */
+.nav > .button {
+  min-width: 7rem;
+}
+
+/* 这一步配的东西在主窗口哪里随时能改 */
+.where {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 auto 0 0.5rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.where-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+.where-path .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-groups button,
+  .step-groups button::after,
+  .keycap {
+    transition: none;
+  }
+
+  .step,
+  .splash > *,
+  .key-rows [data-await] .keycap,
+  .press[data-await] .keycap,
+  .chord-prompt {
+    animation: none;
+  }
+
+  .key-test[data-playing] .key-test-line::after {
+    animation: none;
+    transform: scaleX(1);
+  }
+}

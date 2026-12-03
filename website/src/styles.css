@@ -1,0 +1,424 @@
+@import "tailwindcss";
+
+/* 设计 token（颜色、字体、字号、字距、行高、圆角、阴影、留白）都在 tokens.css：从 src/design/site.mjs 生成，别在这里另写 */
+@import "./tokens.css";
+
+/* 固定深色的那一段（隐私）：颜色在 tokens.css 的 .tone-ink 里换，这里只铺底、让表单控件也按深色画 */
+.tone-ink {
+  background: var(--color-canvas);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    /* 锚点跳过去时让出吸顶导航的高度，正好一样高：多让的话导航下面会露出上一段的一条边。窄屏的导航多一行锚点 */
+    scroll-padding-top: calc(var(--spacing-nav) + var(--spacing-nav-anchors));
+
+    @variant md {
+      scroll-padding-top: var(--spacing-nav);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* 没写字号的字都是它：要读的句子，17px */
+    font-size: var(--text-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* 段落各行尽量一样长，末行不剩一两个字。写在这里管全站，不逐个元素加；
+     太长的段落浏览器会退回普通折行，不会多出行 */
+  main :is(p, dd) {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--color-selection);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 3px;
+    border-radius: var(--radius-small);
+  }
+}
+
+/* README 那批截图（Shot.jsx）：图四周留着给阴影的边往外撑，图本身的左右边和这一栏对齐；窄屏换成裁得更紧的那张，比例跟着换。
+   百分比的外边距都按这一栏的宽算，上下也一样 */
+.shot {
+  width: calc(100% * var(--shot-scale));
+  margin-inline: calc(-100% * var(--shot-edge));
+
+  &[data-flush] {
+    margin-block: calc(-100% * var(--shot-edge));
+  }
+
+  @variant max-md {
+    width: calc(100% * var(--shot-scale-sm));
+    margin-inline: calc(-100% * var(--shot-edge-sm));
+
+    &[data-flush] {
+      margin-block: calc(-100% * var(--shot-edge-sm));
+    }
+  }
+}
+
+/* 大标题：英文收紧字距；中文字距本来就匀，收紧了挤 */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  text-wrap: balance;
+
+  &:lang(zh-CN) {
+    letter-spacing: var(--tracking-display-zh);
+    line-height: var(--leading-display-zh);
+  }
+}
+
+/* ---------- 动效 ---------- */
+
+/* 首屏进场：字从模糊里浮上来，一行接一行（--d 是每一样的延迟） */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(10px);
+  }
+}
+
+.rise {
+  animation: rise-in 1s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* 往下滚到哪段，哪段浮上来。浏览器不支持滚动驱动的动画时什么都不做，内容照常显示 */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+}
+
+/* 悬浮条的声波：从中间往两边传开（和 App 里一样中间先起） */
+@keyframes talk {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* 整理中：一道匀速滚过去的波 */
+@keyframes think {
+  50% {
+    transform: scaleY(0.78);
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 成本的数字：每位是一条竖条，只露一格，停在 --d 那一格。归零（data-roll="ready"）后再放开，就从 0 转到位，
+   靠后的位停得晚一点（--p 是第几个字符）。什么时候归零、什么时候放开见 Cost.jsx 的 useRollOnce。
+   一格比字高一些（--roll-cell，和那行字的行高一样）：上下留出的空让相邻的数露不出来，边缘淡出也碰不到停稳的数 */
+.roll {
+  --roll-cell: 1.25em;
+  position: relative;
+  display: inline-block;
+  height: var(--roll-cell);
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+
+.roll-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(calc(var(--d) * -1 * var(--roll-cell)));
+  transition: transform 1.4s var(--ease-out) calc(var(--p) * 50ms);
+}
+
+.roll-strip > span {
+  height: var(--roll-cell);
+}
+
+[data-roll="ready"] .roll-strip {
+  transform: translateY(0);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .reveal {
+    animation: none;
+  }
+
+  .roll-strip {
+    transition: none;
+  }
+}
+
+/* ---------- 模型：厂商标志的轮播 ---------- */
+
+/* 同一排排两份，整条往左走一半正好接上；两头淡出。鼠标停上去就停，方便看清 */
+.logo-loop {
+  overflow: clip;
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+}
+
+.logo-loop-track {
+  display: flex;
+  width: max-content;
+  animation: logo-loop 48s linear infinite;
+}
+
+.logo-loop:hover .logo-loop-track {
+  animation-play-state: paused;
+}
+
+.logo-loop-list {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-logo-gap);
+  padding-right: var(--spacing-logo-gap);
+}
+
+@keyframes logo-loop {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- 性能：长录音的波形 ---------- */
+
+/* 两层一样的波形叠在一起：底下一层是暗的，上面一层亮的从左往右露出来（data-play 后开始走），走到头表示整段成文 */
+.long-take {
+  position: relative;
+  height: 3.75rem;
+}
+
+.long-take-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.long-take-bars > i {
+  flex: 1;
+  min-height: 3px;
+  /* token-exempt: 声波竖条两头圆，和 rounded-full 一样 */
+  border-radius: 999px;
+  background: var(--color-line);
+}
+
+.long-take-bars + .long-take-bars > i {
+  background: var(--color-ink);
+}
+
+.long-take-bars + .long-take-bars {
+  clip-path: inset(0 100% 0 0);
+}
+
+.long-take[data-play] .long-take-bars + .long-take-bars {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 3.2s var(--ease-sweep) 0.3s;
+}
+
+/* ---------- 性能：支持的硬件 ---------- */
+
+/* 进场：先退回暗着的样子（data-stage="ready"），滚到时（play）一格接一格亮起来、扫过一道光、打上勾，
+   像在逐个认出这台电脑的硬件。--i 是第几格 */
+.hardware-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-raised);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hardware-cell > * {
+  transition:
+    opacity 0.7s var(--ease-out),
+    filter 0.7s var(--ease-out);
+  transition-delay: calc(var(--i) * 110ms + 150ms);
+}
+
+.hardware-cell > .hardware-check {
+  transition:
+    opacity 0.4s var(--ease-out),
+    scale 0.5s var(--ease-out-expo);
+  transition-delay: calc(var(--i) * 110ms + 380ms);
+}
+
+.hardware[data-stage="ready"] .hardware-cell > * {
+  opacity: 0.22;
+  filter: blur(3px);
+  transition: none;
+}
+
+.hardware[data-stage="ready"] .hardware-cell > .hardware-check {
+  opacity: 0;
+  scale: 0.3;
+  filter: none;
+}
+
+.hardware[data-stage="play"] .hardware-cell::before {
+  animation: hardware-scan 1.1s var(--ease-out) calc(var(--i) * 110ms + 100ms) both;
+}
+
+@keyframes hardware-scan {
+  35% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hardware-cell > *,
+  .hardware-cell > .hardware-check {
+    transition: none;
+  }
+
+  .hardware[data-stage="play"] .hardware-cell::before {
+    animation: none;
+  }
+}
+
+/* ---------- 开发者：会自己敲命令的终端 ---------- */
+
+/* 光标一闪一闪：亮一半、灭一半，不渐变 */
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.terminal-caret {
+  animation: caret-blink 1.05s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-caret {
+    animation: none;
+  }
+}
+
+/* 横着滑的一排（首次引导）：不露滚动条，靠箭头、触控板和手指 */
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-loop {
+    mask-image: none;
+  }
+
+  /* 不走：只留一份，排成能换行的一排 */
+  .logo-loop-track {
+    width: auto;
+    animation: none;
+    justify-content: center;
+  }
+
+  .logo-loop-list {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 1.5rem;
+    padding-right: 0;
+  }
+
+  .logo-loop-list[aria-hidden] {
+    display: none;
+  }
+
+  .long-take-bars + .long-take-bars {
+    clip-path: none;
+  }
+}
+
+/* ---------- 识别方式：路线图 ---------- */
+
+/* 一站：圆心落在给的坐标上，名字挂在圆下面 */
+.route-stop {
+  transform: translate(-50%, -50%);
+}
+
+/* 进场：先退回起点（data-stage="ready"），滚到时（play）走线一段接一段长出来，各站依次亮起，最后写出带走了什么 */
+/* 居中用的是 Tailwind 的 translate 属性，和这里的 transform 互不覆盖 */
+.route-map[data-stage="ready"] .route-segment[data-axis="x"] {
+  transform: scaleX(0);
+}
+
+.route-map[data-stage="ready"] .route-segment[data-axis="y"] {
+  transform: scaleY(0);
+}
+
+.route-map .route-segment {
+  transform-origin: var(--origin);
+}
+
+.route-map[data-stage="play"] .route-segment {
+  transition: transform 0.42s var(--ease-out) calc(0.25s + var(--i) * 0.3s);
+}
+
+.route-map[data-stage="ready"] .route-stop {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.8);
+}
+
+.route-map[data-stage="play"] .route-stop {
+  transition:
+    opacity 0.5s var(--ease-out),
+    transform 0.6s var(--ease-out);
+  transition-delay: calc(0.1s + var(--i) * 0.42s);
+}
+
+.route-map[data-stage="ready"] .route-carry {
+  opacity: 0;
+}
+
+.route-map[data-stage="play"] .route-carry {
+  transition: opacity 0.6s var(--ease-out) 1.1s;
+}

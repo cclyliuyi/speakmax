@@ -1,0 +1,102 @@
+{
+  "home-light-ink.en": {
+    "path": "shots/home-light-ink.en.be517a6d.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-dark-ink.en": {
+    "path": "shots/home-dark-ink.en.07fdc0c7.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-light-cinnabar.en": {
+    "path": "shots/home-light-cinnabar.en.284cdcdd.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-dark-cinnabar.en": {
+    "path": "shots/home-dark-cinnabar.en.544245d7.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-light-indigo.en": {
+    "path": "shots/home-light-indigo.en.5644cefe.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-dark-indigo.en": {
+    "path": "shots/home-dark-indigo.en.2aea4599.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "history-light-cinnabar.en": {
+    "path": "shots/history-light-cinnabar.en.d5634ca0.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "bar-ink.en": {
+    "path": "shots/bar-ink.en.ab7ae761.webp",
+    "width": 246,
+    "height": 108
+  },
+  "bar-cinnabar.en": {
+    "path": "shots/bar-cinnabar.en.ac387daf.webp",
+    "width": 246,
+    "height": 108
+  },
+  "bar-indigo.en": {
+    "path": "shots/bar-indigo.en.98ee9b83.webp",
+    "width": 246,
+    "height": 108
+  },
+  "home-light-ink.zh-CN": {
+    "path": "shots/home-light-ink.zh-CN.a12f656c.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-dark-ink.zh-CN": {
+    "path": "shots/home-dark-ink.zh-CN.920658c1.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-light-cinnabar.zh-CN": {
+    "path": "shots/home-light-cinnabar.zh-CN.e52d974e.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-dark-cinnabar.zh-CN": {
+    "path": "shots/home-dark-cinnabar.zh-CN.bba4c80d.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-light-indigo.zh-CN": {
+    "path": "shots/home-light-indigo.zh-CN.cd895921.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "home-dark-indigo.zh-CN": {
+    "path": "shots/home-dark-indigo.zh-CN.61ec4817.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "history-light-cinnabar.zh-CN": {
+    "path": "shots/history-light-cinnabar.zh-CN.1ed384b7.webp",
+    "width": 1080,
+    "height": 750
+  },
+  "bar-ink.zh-CN": {
+    "path": "shots/bar-ink.zh-CN.56441e79.webp",
+    "width": 211,
+    "height": 108
+  },
+  "bar-cinnabar.zh-CN": {
+    "path": "shots/bar-cinnabar.zh-CN.cdaba48b.webp",
+    "width": 211,
+    "height": 108
+  },
+  "bar-indigo.zh-CN": {
+    "path": "shots/bar-indigo.zh-CN.abd37195.webp",
+    "width": 211,
+    "height": 108
+  }
+}

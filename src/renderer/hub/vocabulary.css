@@ -1,0 +1,443 @@
+/* 侧栏"词典"一页（vocabulary.mjs）。结构照原版的词典页：一个词一格，几列铺开，鼠标移上去才出现编辑、删除和多选的勾。
+   原版没有的两处：标题下面一行写词典只存在本机；搜索那一行的右边是"支持的模型"浮层。
+   整页只靠字和细线分层：不给图标垫色块，词前面不放图标，状态用字的颜色说。
+   按钮、标签、搜索框、浮层都是规范里的那几样（shared/window.css、hub.css、picker.css），这里只排版。 */
+
+#vocabulary-support-trigger {
+  anchor-name: --vocabulary-support;
+}
+
+#vocabulary-support {
+  position-anchor: --vocabulary-support;
+}
+
+/* 浮层一屏放不下时只滚模型那一段：高度跟着按钮下面还剩多少走（锚点定位时 100% 是按钮下面那一块），标题不跟着滚。
+   只在打开时设 display，关着时要留给 popover 自己的 display: none */
+#vocabulary-support:popover-open {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 1rem);
+}
+
+/* ---------- 标题下面那一行：锁加"仅保存在本机 · …"，悬停看文件在哪 ---------- */
+
+#vocabulary-local {
+  font-size: var(--text-body);
+  cursor: help;
+}
+
+.vocab-local-icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: -0.25rem;
+}
+
+/* ---------- 支持的模型（浮层） ---------- */
+
+.vocab-support {
+  display: grid;
+  gap: 0.25rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0.25rem 0.25rem;
+}
+
+.vocab-support-title {
+  margin: 0.5rem 0.5rem 0.25rem;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-2);
+}
+
+.vocab-support-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 一行：厂商标志、名字、收多少、做法。后两列各行对齐；原生识别、润色那一行"全部模型"不带标志 */
+.vocab-support-row {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 6.5rem 4.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--control-md);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-control);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.vocab-support-row:hover {
+  background: var(--fill-hover);
+}
+
+.vocab-support-row > .provider-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.vocab-support-row > .tag {
+  justify-self: end;
+}
+
+.vocab-support-name {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.vocab-support-row[data-off] .vocab-support-name {
+  color: var(--ink-2);
+}
+
+.vocab-support-limit {
+  justify-self: end;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 新词：就地输入的那一行 ---------- */
+
+.vocab-composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  margin: -0.5rem 0 1rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.5rem;
+  background: var(--surface-solid);
+  border-radius: var(--radius-block);
+  box-shadow:
+    0 0 0 1px var(--primary),
+    0 0 0 4px color-mix(in oklch, var(--primary) 16%, transparent),
+    var(--lift);
+  animation: vocab-rise var(--dur-base) var(--ease-out);
+}
+
+.vocab-composer[data-problem] {
+  box-shadow:
+    0 0 0 1px var(--problem),
+    0 0 0 4px color-mix(in oklch, var(--problem) 14%, transparent),
+    var(--lift);
+}
+
+.vocab-composer-icon {
+  flex: none;
+  margin-left: 0.375rem;
+  color: var(--ink-2);
+}
+
+.vocab-composer-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-body);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.vocab-composer-input::placeholder {
+  color: var(--ink-2);
+}
+
+.vocab-composer-problem {
+  flex-basis: 100%;
+  padding: 0.25rem 0 0.25rem 2.125rem;
+  font-size: var(--text-body);
+}
+
+/* ---------- 多选的那一条 ---------- */
+
+.vocab-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.5rem 0 1rem;
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  background: color-mix(in oklch, var(--primary) 9%, var(--surface-solid));
+  border-radius: var(--radius-block);
+  box-shadow: var(--edge);
+  animation: vocab-rise var(--dur-base) var(--ease-out);
+}
+
+.vocab-selection-count {
+  flex: 1;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 空的时候 ---------- */
+
+.vocab-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 5rem 1rem 3rem;
+  text-align: center;
+}
+
+.vocab-empty-title {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.vocab-empty-text {
+  color: var(--ink-2);
+}
+
+.vocab-empty-add {
+  margin-top: 1.25rem;
+}
+
+/* 搜不到时只有一句 */
+.vocab-empty[data-kind="search"] {
+  padding-top: 2.5rem;
+}
+
+.vocab-empty[data-kind="search"] .vocab-empty-title {
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+}
+
+/* ---------- 词：像词典的索引，几列铺开、每个词下面一道细线，不套卡片；窄了自动少几列，长词换行不截断 ---------- */
+
+.vocab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  column-gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vocab-term {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-lg);
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+/* 底下的细线从字的左边起，和字对齐 */
+.vocab-term::after {
+  position: absolute;
+  inset: auto 0.625rem 0;
+  height: 1px;
+  content: "";
+  background: var(--line);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+/* 悬停、选上、正在改：铺一层底色，细线让位 */
+.vocab-term:is(:hover, [data-selected], [data-editing])::after {
+  opacity: 0;
+}
+
+.vocab-term:hover {
+  background: var(--fill-hover);
+}
+
+.vocab-term[data-selected] {
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+}
+
+/* 刚加进来、刚改过的那一个亮一下 */
+.vocab-term[data-fresh] {
+  animation: vocab-fresh 1.2s var(--ease-out);
+}
+
+.vocab-term-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* 多选时勾一直在右边：字给它让出地方 */
+.vocab-grid[data-selecting] .vocab-term-text {
+  padding-right: 1.5rem;
+  cursor: pointer;
+}
+
+/* 编辑、删除、勾：浮在格子右边，平时不占地方（长词不会因为它们被挤短）。出来时长词的右边淡出去让位，
+   不给按钮垫底色：格子底下是带光晕的窗口底，垫什么颜色都对不上 */
+.vocab-term-tools {
+  position: absolute;
+  inset: 0.25rem 0.375rem 0.25rem auto;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.vocab-grid:not([data-selecting]) .vocab-term:is(:hover, :focus-within) .vocab-term-text {
+  mask-image: linear-gradient(to left, transparent 5.25rem, currentColor 6.5rem);
+}
+
+.vocab-term:is(:hover, :focus-within) .vocab-term-tools,
+.vocab-grid[data-selecting] .vocab-term-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.vocab-term-tools .icon-button {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+
+/* 已经在多选时只留勾 */
+.vocab-grid[data-selecting] .vocab-term-tools > .icon-button {
+  display: none;
+}
+
+.vocab-term-tools .icon-button[data-focus^="delete:"]:hover {
+  color: var(--problem);
+  background: color-mix(in oklch, var(--problem) 10%, transparent);
+}
+
+/* 多选的勾：小方框，勾上实心主题色 */
+.vocab-check {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0.375rem 0 0.25rem;
+  padding: 0;
+  color: var(--on-primary);
+  background: var(--surface-solid);
+  border: none;
+  border-radius: calc(var(--radius-control) / 2);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  cursor: pointer;
+}
+
+/* 勾本身只有 16px：点击范围往外扩一圈 */
+.vocab-check::before {
+  position: absolute;
+  inset: -0.375rem;
+  content: "";
+}
+
+.vocab-check .icon {
+  width: 0.625rem;
+  height: 0.625rem;
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.vocab-check[aria-checked="true"] {
+  background: var(--primary);
+  box-shadow: none;
+}
+
+.vocab-check[aria-checked="true"] .icon {
+  opacity: 1;
+}
+
+.vocab-check:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 就地编辑：格子描主题色的边，里面是一个没有框的输入框 */
+.vocab-term[data-editing] {
+  background: var(--surface-solid);
+  box-shadow:
+    0 0 0 1px var(--primary),
+    0 0 0 4px color-mix(in oklch, var(--primary) 16%, transparent);
+}
+
+.vocab-term[data-editing][data-problem] {
+  box-shadow:
+    0 0 0 1px var(--problem),
+    0 0 0 4px color-mix(in oklch, var(--problem) 14%, transparent);
+}
+
+.vocab-term-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  line-height: 1.4;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+/* ---------- 删除、导入的确认框（外壳是 hub.css 的 .dialog） ---------- */
+
+.vocab-dialog-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  max-height: 7.5rem;
+  margin: 0.25rem 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.vocab-dialog-more {
+  align-self: center;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+.vocab-dialog-note {
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  white-space: pre-line;
+}
+
+/* ---------- 动效：出现时从下面浮上来一点；刚加的词底色亮一下再退回去 ---------- */
+
+@keyframes vocab-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.25rem;
+  }
+}
+
+@keyframes vocab-fresh {
+  from {
+    background: color-mix(in oklch, var(--primary) 18%, var(--surface-solid));
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vocab-composer,
+  .vocab-selection,
+  .vocab-term[data-fresh] {
+    animation: none;
+  }
+
+  .vocab-term,
+  .vocab-term-tools,
+  .vocab-support-row {
+    transition: none;
+  }
+}

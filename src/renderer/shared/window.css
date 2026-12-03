@@ -1,0 +1,979 @@
+/* 普通窗口（主窗口、首次引导）的底子：光晕、玻璃、字体，和界面规范 v1 的全部控件（按钮、输入框、状态、
+   选择控件、列表）。跟随系统的深浅色。
+   颜色由主题给（src/themes 里"窗口"那一组，浅深各一份），字号、圆角、动效在 tokens.css。
+   结构照原版，观感是自己的：窗口背后有主题色的两团光（aura、aura2），侧栏、对话框是透出光的玻璃，
+   主按钮和口述卡是从 primary 走到 glow 的渐变。灰阶照原版的做法，从正文色叠一层半透明调出来
+   （targets/typeless 的 fill.none.hover 7%、selected 15%、container.thin 5%、border.thin 7%）。 */
+
+:root {
+  color-scheme: light dark;
+  --fill-thin: color-mix(in oklab, var(--ink) 4%, var(--bg));
+  --fill-hover: color-mix(in oklch, var(--ink) 6%, transparent);
+  --fill-selected: color-mix(in oklch, var(--ink) 10%, transparent);
+  /* 次要按钮一类悬停、按下时：比 selected 再深一点 */
+  --fill-strong: color-mix(in oklch, var(--ink) 14%, transparent);
+  --line: color-mix(in oklch, var(--ink) 8%, transparent);
+
+  /* 主题的渐变：口述卡、进度、电平（按钮不用，见下面的胶囊） */
+  --gradient: linear-gradient(135deg, var(--primary), var(--glow));
+  /* 窗口背后的两团光，一直不动：玻璃透出来的就是它 */
+  --aura-layer:
+    radial-gradient(56rem 38rem at -8% -12%, var(--aura), transparent 72%),
+    radial-gradient(48rem 34rem at 108% 112%, var(--aura-2), transparent 72%);
+  /* 浮在光上的面：卡片、列表。半透明，透出一点光的颜色 */
+  --surface: color-mix(in oklch, var(--bg) 74%, transparent);
+  /* 选中的那一项：比面再实一点 */
+  --surface-solid: var(--bg);
+  /* 玻璃：更透，背后的东西模糊、颜色提一点 */
+  --glass: color-mix(in oklch, var(--bg) 46%, transparent);
+  --glass-filter: blur(28px) saturate(1.7);
+  /* 对话框那种要读一整页字的玻璃：实一些 */
+  --glass-strong: color-mix(in oklch, var(--bg) 82%, transparent);
+  /* 面的上沿一道亮边：浅色下是底色（白），深色下是淡淡的正文色 */
+  --sheen: color-mix(in oklch, var(--bg) 90%, transparent);
+  --edge: 0 0 0 1px var(--line), inset 0 1px 0 var(--sheen);
+  /* 控件的描边：静止时一圈细线，悬停加深 */
+  --ring: 0 0 0 1px var(--border);
+  --ring-strong: 0 0 0 1px color-mix(in oklch, var(--ink) 24%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: color-mix(in oklch, var(--raised) 46%, transparent);
+    --surface-solid: var(--raised);
+    --glass: color-mix(in oklch, var(--bg) 52%, transparent);
+    --glass-strong: color-mix(in oklch, var(--bg) 78%, transparent);
+    --sheen: color-mix(in oklch, var(--ink) 9%, transparent);
+  }
+}
+
+/* 系统里打开了"降低透明度"：玻璃换成实底 */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface: var(--surface-solid);
+    --glass: var(--fill-thin);
+    --glass-strong: var(--bg);
+    --glass-filter: none;
+  }
+
+  /* 平时悬停是从半透明换成实底，这里两者一样：叠一层淡的墨色，悬停才看得出来（引擎页的节点同理，见 engine.css） */
+  :where(.button, .select, .picker-trigger, .node, .leaf):hover:not(:disabled) {
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* 设了 display 的元素，hidden 属性会被盖掉：统一让 hidden 说了算 */
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: 只有这样才压得住后面各处的 display，hidden 本来就该最优先 */
+  display: none !important;
+}
+
+/* 按钮先去掉浏览器自带的外观（灰底、凸起的边框、系统字体）：哪个按钮的样式漏写了、或者样式被删了，
+   退回去的是一段平的字，不是一个灰色的系统按钮。:where 不占优先级，规范里的各种按钮照样盖得住 */
+:where(button) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--aura-layer), var(--bg);
+  font: var(--text-body) / 1.6 var(--font);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 小圆角的标签：模型的特点、型号的量化档、"本机"这类。比说明再小一档，靠底色和说明分开 */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.45rem;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+  color: var(--ink-2);
+  white-space: nowrap;
+  background: var(--fill-hover);
+  border-radius: var(--radius-full);
+}
+
+/* 带一个小圆点的状态：就绪、正在用、出错。圆点和字同色 */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.status[data-tone="ok"] {
+  color: var(--ok);
+}
+
+.status[data-tone="problem"] {
+  color: var(--problem);
+}
+
+.status[data-tone]::before {
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+p {
+  margin: 0;
+}
+
+.problem {
+  color: var(--problem);
+}
+
+.icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 各家模型的图标（shared/provider-icons.mjs）：实心的，跟着文字的颜色 */
+.provider-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  fill: currentColor;
+}
+
+/* ---------- 胶囊：按钮、下拉框、标题行的胶囊按钮（hub/picker.css）共用一个外形 ----------
+   照苹果的做法：全圆、无描边、不浮起，一层淡灰底，字加粗；悬停时深一点。主要按钮是实色的主题色，不用渐变、不发光；
+   幽灵按钮没有底；按钮里不放箭头。2026-10-23 他说渐变加光晕的胶囊"有点 AI slop"，改成这样。
+   用 :where 写、不占优先级，各自的样式（主要、幽灵、置灰、展开着）照常盖过它。
+   以后加按钮一类的东西都用这个外形，别再写圆角矩形（测试守着：按钮一类的圆角只能是全圆） */
+
+:where(.button, .select, .picker-trigger) {
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+  background: var(--fill-selected);
+  border: none;
+  border-radius: var(--radius-full);
+  box-shadow: none;
+}
+
+:where(.button, .select, .picker-trigger):hover {
+  background: var(--fill-strong);
+}
+
+/* ---------- 按钮：次要（默认）、主要、幽灵、小号；撑满列宽用 .block ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: var(--control-md);
+  padding: 0 0.875rem;
+  font-size: var(--text-body);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+
+.button .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+.button:disabled {
+  color: var(--ink-2);
+  cursor: default;
+  background: var(--fill-hover);
+}
+
+.button.primary {
+  font-weight: var(--weight-semibold);
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.button.primary:hover {
+  filter: brightness(1.08);
+}
+
+.button.ghost {
+  color: var(--ink-2);
+  background: transparent;
+  box-shadow: none;
+}
+
+.button.ghost:hover {
+  color: var(--ink);
+  background: var(--fill-hover);
+}
+
+.button.small {
+  height: var(--control-sm);
+  padding: 0 0.625rem;
+}
+
+.button.block {
+  width: 100%;
+}
+
+.button.primary:disabled {
+  color: var(--ink-2);
+  background: var(--fill-hover);
+  box-shadow: none;
+  filter: none;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  color: var(--ink-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.icon-button:hover {
+  color: var(--ink);
+  background: var(--fill-hover);
+}
+
+/* 键帽：一个键一块（首页的"按 右⌥ 说话"、快捷键编辑里的组合）。键帽之间不写加号（docs/hotkey-research.md 5.7） */
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  padding: 0.0625rem 0.5rem 0.125rem;
+  font: var(--weight-semibold) var(--text-body) / 1.5 var(--font-rounded);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--surface-solid);
+  border-radius: var(--radius-control);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 0 -2px 0 var(--line),
+    var(--shadow-control);
+}
+
+/* 一个组合的一排键帽，和几个组合之间的"或"（shared/keycaps.mjs） */
+.keycaps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.keycaps-or {
+  margin: 0 0.25rem;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+
+.link {
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-body);
+  color: var(--ink);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.25em;
+}
+
+.link:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+
+/* 等别的事回话时不让点：置灰，悬停也不加深 */
+.link:disabled {
+  color: var(--ink-2);
+  cursor: default;
+}
+
+:is(.button, .icon-button, .link, .input, .select, .switch):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.input {
+  height: var(--control-md);
+  min-width: 0;
+  padding: 0.35rem 0.7rem;
+  font: inherit;
+  font-size: var(--text-body);
+  color: var(--ink);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.input::placeholder {
+  color: var(--ink-2);
+}
+
+/* ---------- 下拉框：外形是上面的胶囊，右边一个箭头。
+   用 appearance: base-select 画，打开后的单子是锚在下面的玻璃浮层，和"支持的模型"那种浮层一样，
+   Mac、Windows 一个样子。里面的按钮、箭头由 dom.mjs 的 fillSelect 放进去 ---------- */
+
+.select,
+.select::picker(select) {
+  appearance: base-select;
+}
+
+.select {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-md);
+  min-width: 0;
+  padding: 0 0.625rem 0 0.875rem;
+  font-size: var(--text-body);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.select:open {
+  background: var(--fill-strong);
+}
+
+/* 箭头用自己的（和胶囊按钮同一个），不要自带的 */
+.select::picker-icon {
+  display: none;
+}
+
+.select > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.select > button > .chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--ink-2);
+  rotate: -90deg;
+  transition: rotate var(--dur-base) var(--ease-out);
+}
+
+.select:open > button > .chevron {
+  rotate: 90deg;
+}
+
+/* 打开后的单子：右边和下拉框对齐、往左展开，至少和它一样宽；下面放不下翻到上面，左边放不下改成往右展开 */
+.select::picker(select) {
+  position-area: block-end span-inline-start;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  min-width: anchor-size(width);
+  margin: 0.375rem 0;
+  padding: 0.3125rem;
+  color: var(--ink);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-filter);
+  border: none;
+  border-radius: var(--radius-block);
+  box-shadow: var(--edge), var(--shadow-popover);
+  /* 收起时淡出：收起的样子写在这里，打开的写在 :open 上；进场从 @starting-style 淡入 */
+  opacity: 0;
+  translate: 0 -0.25rem;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    translate var(--dur-fast) var(--ease-out),
+    display var(--dur-fast) allow-discrete,
+    overlay var(--dur-fast) allow-discrete;
+}
+
+.select:open::picker(select) {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  .select:open::picker(select) {
+    opacity: 0;
+    translate: 0 -0.25rem;
+  }
+}
+
+/* 一项一行：选中的字加粗、右边一个主题色的勾 */
+.select option {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: var(--control-md);
+  padding: 0 0.625rem 0 0.75rem;
+  font-size: var(--text-body);
+  white-space: nowrap;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.select option:is(:hover, :focus-visible) {
+  background: var(--fill-hover);
+  outline: none;
+}
+
+.select option:checked {
+  font-weight: var(--weight-semibold);
+}
+
+.select option::checkmark {
+  order: 1;
+  margin-left: auto;
+  font-weight: var(--weight-semibold);
+  color: var(--primary);
+}
+
+/* 开关：原版的布尔设置都是这种 */
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  margin: 0;
+  background: var(--fill-selected);
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  background: var(--bg);
+  border-radius: 50%;
+  box-shadow: var(--shadow-knob);
+  transition: translate var(--dur-base) var(--ease-out);
+}
+
+.switch:checked {
+  background: var(--gradient);
+}
+
+.switch:checked::before {
+  translate: 1rem 0;
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- 下面是界面规范 v1 的控件：状态框、检测徽标、标签的语气、单选标记、计数、分段控件、
+   品牌图标的底座。规范见 docs/desktop-ui-spec.md ---------- */
+
+/* 占着按钮位置、但不能点的状态框："使用中""已选定"。和按钮同高同圆角 */
+.state-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: var(--control-md);
+  padding: 0 0.75rem;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  color: var(--ink-2);
+  white-space: nowrap;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.state-box .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.5;
+}
+
+.state-box[data-tone="accent"] {
+  color: color-mix(in oklch, var(--primary) 84%, var(--ink));
+  background: color-mix(in oklch, var(--primary) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 26%, transparent);
+}
+
+.state-box[data-tone="standby"] {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--border);
+  outline-offset: -1px;
+}
+
+.state-box.block {
+  width: 100%;
+}
+
+/* ---------- 状态徽标：检测的结果、下载进度。胶囊、带图标，淡底同色字 ---------- */
+
+.badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: var(--control-sm);
+  padding: 0 0.625rem;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  color: var(--ink-2);
+  white-space: nowrap;
+  background: var(--fill-hover);
+  border: none;
+  border-radius: var(--radius-full);
+  isolation: isolate;
+}
+
+.badge .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.25;
+}
+
+.badge.block {
+  width: 100%;
+}
+
+.badge[data-tone="ok"] {
+  color: var(--ok);
+  background: color-mix(in oklch, var(--ok) 13%, transparent);
+}
+
+.badge[data-tone="problem"] {
+  color: var(--problem);
+  background: color-mix(in oklch, var(--problem) 15%, transparent);
+}
+
+/* 下载到哪了（--p，0 到 1）由页面写进来 */
+.badge[data-tone="progress"] {
+  --p: 0;
+  color: var(--ink);
+}
+
+/* 下载进度：底色从左往右铺满 */
+.badge[data-tone="progress"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: calc(var(--p, 0) * 100%);
+  background: color-mix(in oklch, var(--primary) 16%, transparent);
+  transition: width var(--dur-base) linear;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* 检测通过时对勾画出来 */
+.badge[data-fresh] .icon path {
+  stroke-dasharray: 24;
+  animation: draw var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 结果徽标本身是按钮：悬停换成"重新检测" */
+button.badge {
+  cursor: pointer;
+}
+
+.badge-face {
+  display: contents;
+}
+
+button.badge .badge-hover {
+  display: none;
+}
+
+button.badge:is(:hover, :focus-visible) .badge-face {
+  display: none;
+}
+
+button.badge:is(:hover, :focus-visible) .badge-hover {
+  display: contents;
+}
+
+button.badge:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 还没检测：描边的胶囊按钮，和结果徽标同尺寸 */
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: var(--control-sm);
+  padding: 0 0.625rem;
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.check .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--ink-2);
+}
+
+.check:hover {
+  background: var(--fill-hover);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 24%, transparent);
+}
+
+.check:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.check.block {
+  width: 100%;
+}
+
+/* 失败说明：在出问题的那一行下面，淡底、图标、粗体的结论，原始报错用等宽字 */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--ink);
+  background: color-mix(in oklch, var(--problem) 9%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.callout > .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.19rem;
+  color: var(--problem);
+}
+
+.callout b {
+  font-weight: var(--weight-semibold);
+  color: var(--problem);
+}
+
+.callout code {
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+}
+
+/* ---------- 标签：只有四种语气，外加"Metal 版"这类描边的做法标签 ---------- */
+
+.tag[data-tone="accent"] {
+  color: color-mix(in oklch, var(--primary) 82%, var(--ink));
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+}
+
+.tag[data-tone="ok"] {
+  color: var(--ok);
+  background: color-mix(in oklch, var(--ok) 12%, transparent);
+}
+
+.tag[data-tone="problem"] {
+  color: var(--problem);
+  background: color-mix(in oklch, var(--problem) 14%, transparent);
+}
+
+.tag[data-tone="outline"] {
+  color: var(--ink);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* ---------- 单选标记：卡片式单选的右上角 ---------- */
+
+.radio-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.radio-mark .icon {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  color: var(--on-primary);
+  stroke-width: 3.5;
+  scale: 0;
+  transition: scale var(--dur-base) var(--ease-out);
+}
+
+:where([aria-checked="true"]) > .radio-mark {
+  background: var(--gradient);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 15%, transparent);
+}
+
+:where([aria-checked="true"]) > .radio-mark .icon {
+  scale: 1;
+}
+
+/* ---------- 计数：名字后面的一个小数（引擎页标题行的密钥） ---------- */
+
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.125rem;
+  padding: 0 0.375rem;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  background: var(--fill-hover);
+  border-radius: var(--radius-full);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+/* 滑块的位置和宽度（--x、--w）由页面按选中的那一项写进来 */
+.indicator {
+  --x: 0px;
+  --w: 0px;
+  position: absolute;
+  left: 0;
+  width: var(--w, 0);
+  translate: var(--x, 0) 0;
+  pointer-events: none;
+  transition:
+    translate var(--dur-slide) var(--ease-out),
+    width var(--dur-slide) var(--ease-out);
+}
+
+/* ---------- 分段控件：二到四个互斥的选项，滑块跟着走。外形和按钮一样是胶囊：槽、每一段、滑块都全圆 ---------- */
+
+.segmented {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  height: var(--control-md);
+  padding: 3px;
+  background: var(--fill-hover);
+  border-radius: var(--radius-full);
+}
+
+.segment {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  color: var(--ink-2);
+  white-space: nowrap;
+  background: none;
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.segment:hover,
+.segment[aria-checked="true"] {
+  color: var(--ink);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.segment .provider-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.segment .key-mark {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--ok);
+  stroke-width: 3;
+}
+
+.segmented > .indicator {
+  top: 3px;
+  bottom: 3px;
+  background: var(--surface-solid);
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-selected);
+}
+
+/* 只有一个选项时：同样的外形，不能点 */
+.segmented[data-single] .segment {
+  cursor: default;
+}
+
+/* 这一项现在选不了（历史里重跑时做不了这个功能的识别方式）：淡下去，悬停说原因 */
+.segment:disabled {
+  color: var(--ink-2);
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- 品牌图标的底座：引擎页的节点、详情、密钥面板 ---------- */
+
+.logo-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--ink);
+  background: var(--surface-solid);
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-control);
+}
+
+.logo-tile > :is(.provider-icon, .icon) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* 同组最佳的那一项：名目前面一个绿点（引擎页详情里的规格） */
+.best-dot {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  background: var(--ok);
+  border-radius: 50%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .icon-button,
+  .switch,
+  .switch::before,
+  .check,
+  .count,
+  .segment,
+  .indicator,
+  .radio-mark,
+  .radio-mark .icon,
+  .badge[data-tone="progress"]::before,
+  .select,
+  .select > button > .chevron,
+  .select::picker(select) {
+    transition: none;
+  }
+
+  .button:active:not(:disabled) {
+    scale: none;
+  }
+
+  .spin {
+    animation-duration: 2.4s;
+  }
+
+  .badge[data-fresh] .icon path {
+    animation: none;
+  }
+}
+
+/* Windows 没有"输入监控""辅助功能"这两项权限（小帮手装上钩子就能听键、贴字），首次引导和设置里都不列 */
+:root[data-platform="win32"] :is([data-permission="listen"], [data-permission="trusted"]) {
+  display: none;
+}

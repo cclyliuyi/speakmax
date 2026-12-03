@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:" />
+    <title>SpeakMore</title>
+    <link rel="stylesheet" href="../shared/tokens.css" />
+    <link rel="stylesheet" href="../shared/window.css" />
+    <link rel="stylesheet" href="../shared/hotkey-editor.css" />
+    <link rel="stylesheet" href="hub.css" />
+    <link rel="stylesheet" href="engine.css" />
+    <link rel="stylesheet" href="picker.css" />
+    <link rel="stylesheet" href="vocabulary.css" />
+  </head>
+  <body>
+    <!-- 图标：lucide（ISC 许可），线宽 2，跟着字的颜色走 -->
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+        <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      </symbol>
+      <symbol id="i-history" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5m4-1v5l4 2" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <path
+          d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0a2.34 2.34 0 0 0 3.319 1.915a2.34 2.34 0 0 1 2.33 4.033a2.34 2.34 0 0 0 0 3.831a2.34 2.34 0 0 1-2.33 4.033a2.34 2.34 0 0 0-3.319 1.915a2.34 2.34 0 0 1-4.659 0a2.34 2.34 0 0 0-3.32-1.915a2.34 2.34 0 0 1-2.33-4.033a2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path d="M10 5H3m9 14H3M14 3v4m2 10v4m5-9h-9m9 7h-5m5-14h-7m-6 5v4m0-2H3" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12l2 2l4-4" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4m0-4h.01" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 8v4m0 4h.01" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" /></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 18l-6-6l6-6" /></symbol>
+      <!-- 引擎一页用的几个，同样出自 lucide -->
+      <symbol id="i-workflow" viewBox="0 0 24 24"><g><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></g></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><g><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2" /><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10" /></symbol>
+      <symbol id="i-languages" viewBox="0 0 24 24"><path d="m5 8 6 6m-7 0 6-6 2-3M2 5h12M7 2h1m14 20-5-10-5 10m2-4h6"/></symbol>
+      <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2zm2.054 10.987H3.946"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><g><path d="M12 19v3m7-12v2a7 7 0 0 1-14 0v-2"/><rect width="6" height="13" x="9" y="2" rx="3"/></g></symbol>
+      <symbol id="i-letter-text" viewBox="0 0 24 24"><path d="M15 12h6m-6-6h6M3 13l3.553-7.724a.5.5 0 0 1 .894 0L11 13m-8 5h18M3.92 11h6.16"/></symbol>
+      <symbol id="i-key-round" viewBox="0 0 24 24"><g><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></g></symbol>
+      <symbol id="i-shield-check" viewBox="0 0 24 24"><g><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12l2 2l4-4"/></g></symbol>
+      <symbol id="i-cloud-upload" viewBox="0 0 24 24"><g><path d="M12 13v8m-8-6.101A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17l4-4l4 4"/></g></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+      <symbol id="i-rotate-cw" viewBox="0 0 24 24"><g><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+      <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+      <symbol id="i-loader-circle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><g><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10l5 5l5-5"/></g></symbol>
+      <symbol id="i-circle-alert" viewBox="0 0 24 24"><g><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></g></symbol>
+      <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6m-11 5L21 3m-3 10v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><g><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></g></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+      <!-- 词典一页用的几个，同样出自 lucide -->
+      <symbol id="i-book" viewBox="0 0 24 24"><g><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m8 13l4-7l4 7m-6.9-2h5.7"/></g></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+      <symbol id="i-file-up" viewBox="0 0 24 24"><g><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5m-8 4v6m3-3l-3-3l-3 3"/></g></symbol>
+      <symbol id="i-file-down" viewBox="0 0 24 24"><g><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5m-8 4v6m3-3l-3 3l-3-3"/></g></symbol>
+    </svg>
+
+    <div class="app">
+      <aside class="sidebar">
+        <p class="brand"><img src="../../../assets/icon.svg" alt="" width="22" height="22" />SpeakMore</p>
+        <nav data-i18n-aria-label="hub.pages">
+          <ul class="nav">
+            <li>
+              <button type="button" class="nav-item" data-route="home">
+                <svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span data-i18n="hub.home">Home</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-route="models">
+                <svg class="icon" aria-hidden="true"><use href="#i-workflow" /></svg><span data-i18n="hub.models">Engine</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-route="history">
+                <svg class="icon" aria-hidden="true"><use href="#i-history" /></svg><span data-i18n="hub.history">History</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-route="vocabulary">
+                <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg><span data-i18n="hub.vocabulary">Dictionary</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+        <div class="sidebar-foot">
+          <button type="button" class="icon-button" id="open-settings" data-i18n-aria-label="hub.settings" data-i18n-title="hub.settings">
+            <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg><span class="icon-dot" id="settings-dot" hidden></span>
+          </button>
+          <button type="button" class="icon-button" id="open-about" data-i18n-aria-label="hub.about" data-i18n-title="hub.about">
+            <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+          </button>
+          <p class="app-version" id="app-version"></p>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div class="banner" id="banner" role="status" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>
+          <p class="banner-text" id="banner-text"></p>
+          <button type="button" class="button" id="banner-switch" data-i18n="hub.switchWay" hidden>Switch mode</button>
+          <button type="button" class="button" id="banner-action" data-i18n="hub.fix">Settings</button>
+        </div>
+
+        <!-- 首页：标题下面一行是功能和它的键，标题右边写着正在用哪种识别方式，点一下去引擎页换（mode-chip.mjs）；
+             下面是原版"洞察"那一列，加上我们的花费，占满整宽 -->
+        <section class="page" data-route="home" aria-labelledby="home-title">
+          <header class="page-head">
+            <div class="page-heading">
+              <h1 class="page-title" id="home-title" data-i18n="home.title">Home</h1>
+              <!-- 每个功能一组：键帽和名字（语音输入、语音翻译、划词翻译），按动作目录画（home.mjs） -->
+              <p class="page-lede home-actions" id="home-actions"></p>
+            </div>
+            <button type="button" class="picker-trigger" id="mode-chip"></button>
+          </header>
+          <div class="insights">
+            <div class="card stats">
+              <div class="stat">
+                <p class="stat-value" id="stat-words"></p>
+                <p class="stat-label" data-i18n="home.words">Words</p>
+              </div>
+              <div class="stat">
+                <p class="stat-value" id="stat-saved"></p>
+                <p class="stat-label" data-i18n="home.saved">Time saved</p>
+              </div>
+              <div class="stat">
+                <p class="stat-value" id="stat-speed"></p>
+                <p class="stat-label" data-i18n="home.speed">Speed</p>
+              </div>
+              <div class="stat">
+                <p class="stat-value" id="stat-time"></p>
+                <p class="stat-label" data-i18n="home.time">Dictation time</p>
+              </div>
+            </div>
+
+            <div class="card activity">
+              <div class="streaks">
+                <div>
+                  <p class="stat-value" id="stat-active"></p>
+                  <p class="stat-label" data-i18n="home.active">Active</p>
+                </div>
+                <div>
+                  <p class="stat-value" id="stat-current"></p>
+                  <p class="stat-label" data-i18n="home.streak">Streak</p>
+                </div>
+                <div>
+                  <p class="stat-value" id="stat-longest"></p>
+                  <p class="stat-label" data-i18n="home.longest">Longest</p>
+                </div>
+              </div>
+              <div class="heatmap" id="heatmap">
+                <!-- 星期几的简写由 home.mjs 按界面语言填 -->
+                <div class="weekdays" id="heatmap-weekdays" aria-hidden="true"></div>
+                <div class="cells" id="heatmap-cells" role="img" data-i18n-aria-label="home.activity"></div>
+                <button type="button" class="page-arrow" id="heatmap-back" data-i18n-aria-label="home.earlier">
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </button>
+                <div class="months" id="heatmap-months" aria-hidden="true"></div>
+                <button type="button" class="page-arrow next" id="heatmap-next" data-i18n-aria-label="home.later">
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </button>
+              </div>
+              <p class="legend" aria-hidden="true">
+                <span data-i18n="home.less">Less</span><span class="cell" data-level="1"></span
+                ><span class="cell" data-level="2"></span><span class="cell" data-level="3"></span
+                ><span class="cell" data-level="4"></span><span data-i18n="home.more">More</span>
+              </p>
+            </div>
+
+            <!-- 花费：选一段时间；柱子加一条趋势线看花费怎么走，下面每个型号一行占几成（spend.mjs） -->
+            <div class="card spend" id="spend" hidden>
+              <div class="spend-head">
+                <div>
+                  <p class="stat-value" id="spend-total"></p>
+                  <p class="stat-label" id="spend-label"></p>
+                </div>
+                <div class="segmented" id="spend-periods" role="radiogroup" data-indicator="spend-periods" data-i18n-aria-label="home.spendPeriods">
+                  <span class="indicator" aria-hidden="true"></span>
+                  <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
+                  <button type="button" class="segment" role="radio" aria-checked="false" data-period="today" data-i18n="periods.today">Today</button>
+                  <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
+                  <button type="button" class="segment" role="radio" aria-checked="false" data-period="month" data-i18n="periods.month">This month</button>
+                  <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
+                  <button type="button" class="segment" role="radio" aria-checked="false" data-period="total" data-i18n="periods.total">All time</button>
+                </div>
+              </div>
+              <!-- 柱子、线、刻度只能看不能读（细数在下面的型号行里）；一分钱没花时那一句读屏要读到 -->
+              <div class="spend-chart">
+                <div class="spend-plot" id="spend-plot" aria-hidden="true"></div>
+                <svg class="spend-trend" id="spend-trend" preserveAspectRatio="none" aria-hidden="true" hidden><path class="spend-trend-halo"></path><path class="spend-trend-line"></path></svg>
+                <span class="spend-now" id="spend-now" aria-hidden="true" hidden></span>
+                <div class="spend-ticks" id="spend-ticks" aria-hidden="true"></div>
+                <p class="spend-blank" id="spend-blank" hidden></p>
+              </div>
+              <ul class="spend-models" id="spend-models"></ul>
+              <p class="spend-note" id="spend-note"></p>
+              <div class="spend-tip" id="spend-tip" aria-hidden="true" hidden></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 引擎（路由名还是 models）：一棵从左往右长的树，识别方式 → 环节 → 厂商 → 型号，点型号在右边出详情；
+             树排在一块可拖动、可缩放的画布上（engine/page.mjs）。标题行右边是搜索、推荐组合、密钥 -->
+        <section class="page" data-route="models" aria-labelledby="models-title" hidden>
+          <header class="page-head">
+            <!-- 标题旁分语音、划词两段：语音是下面的树，划词只有厂商、型号两列（engine/lookup.mjs） -->
+            <div class="title-row">
+              <h1 class="page-title" id="models-title" data-i18n="plaza.title">Engine</h1>
+              <div class="segmented" id="engine-segments" role="radiogroup" data-indicator="engine-segments" data-i18n-aria-label="plaza.segments.label">
+                <span class="indicator" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="page-tools">
+              <search class="search">
+                <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+                <input class="input" id="plaza-search" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" data-i18n-placeholder="plaza.search" data-i18n-aria-label="plaza.search" />
+                <div class="search-results" id="search-results" role="listbox" data-i18n-aria-label="plaza.search" hidden></div>
+              </search>
+              <!-- 推荐组合：一列选项，点一个就启用，月成本按每天 100 次估（preset-picker.mjs、models/presets.mjs） -->
+              <button type="button" class="picker-trigger" id="preset-trigger" popovertarget="preset-picker" aria-haspopup="dialog" aria-expanded="false" hidden></button>
+              <button type="button" class="picker-trigger" id="keys-trigger" aria-haspopup="dialog"></button>
+            </div>
+          </header>
+          <div class="picker wide" id="preset-picker" popover role="dialog" aria-labelledby="preset-picker-title">
+            <header class="picker-head">
+              <h2 class="picker-title" id="preset-picker-title" data-i18n="presets.title">Recommended setups</h2>
+            </header>
+            <div class="picker-options" id="preset-options"></div>
+          </div>
+
+          <!-- 划词那一段：厂商 → 型号两列，点型号在右边出详情；只有两列、放得下，不上画布 -->
+          <div class="lookup-engine" id="lookup-engine" hidden>
+            <div class="lookup-stage" id="lookup-stage">
+              <div class="tree lookup-tree" id="lookup-tree">
+                <svg class="tree-links" id="lookup-links" aria-hidden="true"></svg>
+                <p class="col-label" data-col="1" data-i18n="plaza.columns.makers">Maker</p>
+                <p class="col-label" data-col="2" data-i18n="plaza.columns.models">Model</p>
+                <div class="tree-col" data-level="maker" id="lookup-makers"></div>
+                <div class="tree-col" data-level="model" id="lookup-models"></div>
+              </div>
+            </div>
+            <svg class="canvas-links" id="lookup-dock-links" aria-hidden="true"></svg>
+            <div class="detail-dock" id="lookup-detail"></div>
+          </div>
+
+          <!-- 画布：不带框、铺到窗口边。world 整块平移、缩放；详情、图例、缩放条浮在上面，不跟着动 -->
+          <div class="canvas" id="engine-canvas">
+            <div class="world" id="engine-world">
+              <div class="tree" id="engine-tree">
+                <svg class="tree-links" id="engine-links" aria-hidden="true"></svg>
+                <p class="col-label" data-col="1" data-i18n="plaza.columns.modes">Mode</p>
+                <p class="col-label" data-col="2" data-i18n="plaza.columns.roles">Step</p>
+                <p class="col-label" data-col="3" data-i18n="plaza.columns.makers">Maker</p>
+                <p class="col-label" data-col="4" data-i18n="plaza.columns.models">Model</p>
+                <div class="tree-col" data-level="mode" id="engine-modes" role="radiogroup" data-i18n-aria-label="plaza.columns.modes"></div>
+                <div class="tree-col" data-level="role" id="engine-roles"></div>
+                <div class="tree-col" data-level="maker" id="engine-makers"></div>
+                <div class="tree-col" data-level="model" id="engine-models"></div>
+              </div>
+            </div>
+            <svg class="canvas-links" id="engine-canvas-links" aria-hidden="true"></svg>
+            <div class="detail-dock" id="engine-detail"></div>
+            <p class="canvas-legend" id="engine-legend" aria-hidden="true"></p>
+            <div class="zoom" data-i18n-title="plaza.zoom.hint">
+              <button type="button" class="icon-button" id="zoom-out" data-i18n-aria-label="plaza.zoom.out" data-i18n-title="plaza.zoom.out">
+                <svg class="icon" aria-hidden="true"><use href="#i-minus" /></svg>
+              </button>
+              <button type="button" class="zoom-value" id="zoom-reset" data-i18n-title="plaza.zoom.reset"></button>
+              <button type="button" class="icon-button" id="zoom-in" data-i18n-aria-label="plaza.zoom.in" data-i18n-title="plaza.zoom.in">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+              </button>
+              <button type="button" class="icon-button" id="zoom-fit" data-i18n-aria-label="plaza.zoom.fit" data-i18n-title="plaza.zoom.fit">
+                <svg class="icon" aria-hidden="true"><use href="#i-scan" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 密钥：配置项不进树，单独一张从窗口右边滑出的面板（engine/keys.mjs） -->
+          <dialog class="sheet" id="keys-sheet" aria-labelledby="keys-title">
+            <header class="sheet-head">
+              <h2 class="sheet-title" id="keys-title" data-i18n="plaza.keys.title">Keys</h2>
+              <p class="sheet-meta" id="keys-meta"></p>
+              <button type="button" class="icon-button sheet-close" id="keys-close" data-i18n-aria-label="common.close" data-i18n-title="common.close">
+                <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+              </button>
+            </header>
+            <div class="sheet-body" id="keys-list"></div>
+            <p class="sheet-foot"><svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg><span id="keys-home"></span></p>
+          </dialog>
+        </section>
+
+        <!-- 历史记录：按天分组，一行一条；标题右边按功能筛（全部、语音输入、语音翻译、划词翻译，按动作目录画，history.mjs） -->
+        <section class="page" data-route="history" aria-labelledby="history-title" hidden>
+          <header class="page-head">
+            <h1 class="page-title" id="history-title" data-i18n="history.title">History</h1>
+            <div class="segmented" id="history-filter" role="radiogroup" data-indicator="history-filter" data-i18n-aria-label="history.filter">
+              <span class="indicator" aria-hidden="true"></span>
+            </div>
+          </header>
+          <p class="problem load-error" id="history-error" role="alert" hidden></p>
+          <!-- 搜索；右边是导出，导出的是搜索、筛选出来的全部（history.mjs） -->
+          <div class="toolbar">
+            <search class="search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+              <input class="input" id="history-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="history.search" data-i18n-aria-label="history.search" />
+            </search>
+            <button type="button" class="button" id="history-export">
+              <svg class="icon" aria-hidden="true"><use href="#i-file-down" /></svg><span data-i18n="history.export">Export</span>
+            </button>
+          </div>
+          <p class="empty-state" id="history-empty" hidden></p>
+          <div id="history-days"></div>
+        </section>
+
+        <!-- 词典：版式照原版的词典页，标题右边是导入和新词，下面一格一个词（vocabulary.mjs 画）。
+             标题下面一行写明词典只存在本机；搜索那一行的右边是"支持的模型"，各模型怎么收词典点开看 -->
+        <section class="page" data-route="vocabulary" aria-labelledby="vocabulary-title" hidden>
+          <header class="page-head">
+            <div class="page-heading">
+              <h1 class="page-title" id="vocabulary-title" data-i18n="vocabulary.title">Dictionary</h1>
+              <p class="page-lede" id="vocabulary-local"><svg class="icon vocab-local-icon" aria-hidden="true"><use href="#i-lock" /></svg><span id="vocabulary-local-text"></span></p>
+            </div>
+            <div class="page-tools">
+              <button type="button" class="button" id="vocabulary-import">
+                <svg class="icon" aria-hidden="true"><use href="#i-file-up" /></svg><span data-i18n="vocabulary.import">Import</span>
+              </button>
+              <button type="button" class="button primary" id="vocabulary-add">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg><span data-i18n="vocabulary.add">New word</span>
+              </button>
+            </div>
+          </header>
+          <div class="picker wide" id="vocabulary-support" popover role="dialog" aria-labelledby="vocabulary-support-title">
+            <header class="picker-head">
+              <h2 class="picker-title" id="vocabulary-support-title" data-i18n="vocabulary.support.title">Supported models</h2>
+            </header>
+            <div class="vocab-support" id="vocabulary-support-list"></div>
+          </div>
+          <p class="problem load-error" id="vocabulary-error" role="alert" hidden></p>
+          <!-- 搜索、个数；右边是全部模型的浮层 -->
+          <div class="toolbar">
+            <search class="search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+              <input class="input" id="vocabulary-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="vocabulary.search" data-i18n-aria-label="vocabulary.search" />
+            </search>
+            <p class="toolbar-count" id="vocabulary-count"></p>
+            <button type="button" class="picker-trigger" id="vocabulary-support-trigger" popovertarget="vocabulary-support" aria-haspopup="dialog" aria-expanded="false">
+              <span data-i18n="vocabulary.supportTrigger">Supported models</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </button>
+          </div>
+          <!-- 新词：就地输入，回车加一个、接着输下一个，Esc 收起（同时只开一个，不弹对话框） -->
+          <form class="vocab-composer" id="vocabulary-composer" novalidate hidden>
+            <svg class="icon vocab-composer-icon" aria-hidden="true"><use href="#i-plus" /></svg>
+            <input class="vocab-composer-input" id="vocabulary-composer-input" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="vocabulary.composer.placeholder" data-i18n-aria-label="vocabulary.composer.placeholder" />
+            <button type="button" class="icon-button" id="vocabulary-composer-close" data-i18n-title="vocabulary.composer.close" data-i18n-aria-label="vocabulary.composer.close">
+              <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+            </button>
+            <p class="problem vocab-composer-problem" id="vocabulary-composer-problem" role="alert" hidden></p>
+          </form>
+          <div class="vocab-selection" id="vocabulary-selection" hidden>
+            <p class="vocab-selection-count" id="vocabulary-selection-count"></p>
+            <button type="button" class="button ghost small" id="vocabulary-select-all" data-i18n="vocabulary.selection.all">Select all</button>
+            <button type="button" class="button ghost small" id="vocabulary-select-clear" data-i18n="vocabulary.selection.clear">Clear selection</button>
+            <button type="button" class="button small" id="vocabulary-select-delete">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash" /></svg><span data-i18n="vocabulary.selection.delete">Delete</span>
+            </button>
+          </div>
+          <!-- 空的时候一个标题、一句说明、一个"新词"（导入在标题行，不再摆第二份）；搜不到时只有一句 -->
+          <div class="vocab-empty" id="vocabulary-empty" hidden>
+            <p class="vocab-empty-title" id="vocabulary-empty-title"></p>
+            <p class="vocab-empty-text" id="vocabulary-empty-text" data-i18n="vocabulary.empty.text">Names and terms, spelled as listed</p>
+            <button type="button" class="button primary vocab-empty-add" id="vocabulary-empty-add">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg><span data-i18n="vocabulary.add">New word</span>
+            </button>
+          </div>
+          <ul class="vocab-grid" id="vocabulary-grid" data-i18n-aria-label="vocabulary.title"></ul>
+        </section>
+      </main>
+    </div>
+
+    <template id="history-day">
+      <section class="day">
+        <h2 class="day-title">Today</h2>
+        <ol class="entries"></ol>
+      </section>
+    </template>
+    <template id="history-row">
+      <li class="entry">
+        <time class="entry-time"></time>
+        <div class="entry-body">
+          <p class="entry-text"></p>
+          <!-- 小标签（重跑的、翻译的功能和目标语言），翻译的后面是原文 -->
+          <p class="entry-source" hidden><span class="tag"></span><span class="entry-original"></span></p>
+        </div>
+        <div class="entry-actions">
+          <button type="button" class="icon-button play" data-i18n-aria-label="history.play" data-i18n-title="history.play">
+            <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>
+          </button>
+          <button type="button" class="icon-button copy" data-i18n-aria-label="history.copy" data-i18n-title="history.copy">
+            <svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg>
+          </button>
+          <button type="button" class="icon-button rerun" data-i18n-aria-label="history.rerun" data-i18n-title="history.rerun">
+            <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
+          </button>
+          <button type="button" class="icon-button details">
+            <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+          </button>
+        </div>
+      </li>
+    </template>
+
+    <!-- 设置：原版的"设置中心"是盖在主窗口上的对话框，左边一列菜单 -->
+    <dialog class="settings" id="settings" aria-labelledby="settings-heading">
+      <h2 class="visually-hidden" id="settings-heading" data-i18n="preferences.title">Settings</h2>
+      <nav class="settings-menu" data-i18n-aria-label="preferences.sections">
+        <button type="button" class="menu-item" data-pane="general">
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders" /></svg><span data-i18n="preferences.general">General</span><span class="menu-dot" data-for="general" hidden></span>
+        </button>
+        <button type="button" class="menu-item" data-pane="hotkeys">
+          <svg class="icon" aria-hidden="true"><use href="#i-keyboard" /></svg><span data-i18n="preferences.hotkey">Shortcuts</span><span class="menu-dot" data-for="hotkeys" hidden></span>
+        </button>
+        <button type="button" class="menu-item" data-pane="translation">
+          <svg class="icon" aria-hidden="true"><use href="#i-languages" /></svg><span data-i18n="preferences.translation">Translation</span>
+        </button>
+        <button type="button" class="menu-item" data-pane="local-models">
+          <svg class="icon" aria-hidden="true"><use href="#i-laptop" /></svg><span data-i18n="preferences.localModels">On-device models</span>
+        </button>
+        <button type="button" class="menu-item" data-pane="permissions">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg><span data-i18n="preferences.permissions">Permissions</span><span class="menu-dot" data-for="permissions" hidden></span>
+        </button>
+      </nav>
+      <div class="settings-body">
+        <button type="button" class="icon-button settings-close" id="settings-close" data-i18n-aria-label="common.close">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+
+        <section class="pane" data-pane="general">
+          <h3 class="pane-title" data-i18n="preferences.general">General</h3>
+          <div class="setting">
+            <label class="setting-title" for="theme" data-i18n="preferences.theme">Theme</label>
+            <select class="select" id="theme"></select>
+          </div>
+          <p class="setting-note" id="theme-note" role="status" hidden></p>
+          <div class="setting">
+            <label class="setting-title" for="language" data-i18n="preferences.language">Interface language</label>
+            <select class="select" id="language"></select>
+          </div>
+          <p class="setting-note" id="language-note" role="status" hidden></p>
+          <!-- 听写成品的中文字形：原生和整理两步的提示词要求写简体，繁体在成品交出去那一步转（server/tasks/dictate） -->
+          <div class="setting">
+            <label class="setting-title" for="output-script" data-i18n="preferences.outputScript">Output script</label>
+            <select class="select" id="output-script"></select>
+          </div>
+          <p class="setting-note" id="output-script-note" role="status" hidden></p>
+          <!-- 录音时在悬浮条上预览暂定文字：只有本机识别能做，云端要每隔几秒再传一次录音，不做 -->
+          <div class="setting">
+            <label class="setting-title" for="live-preview" data-i18n="preferences.livePreview">Preview words on the voice bar while speaking</label>
+            <input type="checkbox" class="switch" id="live-preview" />
+          </div>
+          <p class="setting-note" id="live-preview-note" role="status" hidden></p>
+          <div class="setting">
+            <label class="setting-title" for="context-aware" data-i18n="preferences.contextAware">Read text around cursor for context</label>
+            <input type="checkbox" class="switch" id="context-aware" />
+          </div>
+          <p class="setting-note" id="context-aware-note" role="status" hidden></p>
+          <div class="setting">
+            <label class="setting-title" for="auto-learn" data-i18n="preferences.autoLearn">Auto-learn edits into dictionary</label>
+            <input type="checkbox" class="switch" id="auto-learn" />
+          </div>
+          <p class="setting-note" id="auto-learn-note" role="status" hidden></p>
+          <div class="setting">
+            <div class="setting-title-row">
+              <label class="setting-title" for="memory-resurfacing" data-i18n="preferences.memoryResurfacing">Ambient memory resurfacing</label>
+              <span class="tag" data-i18n="preferences.memory.experimental">Experimental</span>
+            </div>
+            <input type="checkbox" class="switch" id="memory-resurfacing" />
+          </div>
+          <p class="setting-note" id="memory-resurfacing-note" role="status" hidden></p>
+          <div class="memory-panel" id="memory-config-panel" hidden>
+            <div class="setting memory-block" id="memory-folders-block">
+              <div class="setting-text">
+                <p class="setting-title" data-i18n="preferences.memory.title">Authorized note folders</p>
+                <p class="setting-desc" data-i18n="preferences.memory.safetyNote">Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMore's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.</p>
+                <p class="setting-desc" id="memory-stats"></p>
+                <ul class="memory-folders" id="memory-folders"></ul>
+                <div class="memory-actions">
+                  <button type="button" class="button small" id="memory-add-folder" data-i18n="preferences.memory.addFolder">Authorize folder…</button>
+                  <button type="button" class="button small" id="memory-rescan" data-i18n="preferences.memory.rescan">Rebuild index</button>
+                  <button type="button" class="button small" id="memory-clear" data-i18n="preferences.memory.clear">Clear index</button>
+                </div>
+                <p class="setting-note" id="memory-note" role="status" hidden></p>
+              </div>
+            </div>
+            <div class="setting">
+              <label class="setting-title" for="memory-embed-mode" data-i18n="preferences.memory.embedMode">Embedding method</label>
+              <select class="select" id="memory-embed-mode"></select>
+            </div>
+            <p class="setting-desc" id="memory-embed-local-note" data-i18n="preferences.memory.embedLocalNote">Offline lightweight model: zero downloads and zero network calls, matching by semantic features and term coverage.</p>
+            <div class="memory-embed-summary" id="memory-embed-api-summary" hidden>
+              <span class="memory-embed-summary-text" id="memory-embed-summary-text"></span>
+              <div class="memory-actions">
+                <button type="button" class="button small" id="memory-embed-edit" data-i18n="preferences.memory.embedEdit">Edit</button>
+                <button type="button" class="button small" id="memory-embed-summary-test" data-i18n="preferences.memory.embedTest">Test connection</button>
+              </div>
+            </div>
+            <div class="memory-embed-api" id="memory-embed-api-fields" hidden>
+              <div class="memory-field">
+                <label class="setting-label" for="memory-embed-url" data-i18n="preferences.memory.embedUrl">API Base URL</label>
+                <input type="url" class="input" id="memory-embed-url" placeholder="https://api.siliconflow.cn/v1" spellcheck="false" />
+              </div>
+              <div class="memory-field">
+                <label class="setting-label" for="memory-embed-model" data-i18n="preferences.memory.embedModel">Embedding model</label>
+                <input type="text" class="input" id="memory-embed-model" placeholder="BAAI/bge-m3" spellcheck="false" />
+              </div>
+              <div class="memory-field">
+                <label class="setting-label" for="memory-embed-key" data-i18n="preferences.memory.embedKey">API Key</label>
+                <input type="password" class="input" id="memory-embed-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+                <p class="setting-desc" id="memory-embed-key-hint" hidden></p>
+              </div>
+              <div class="memory-actions">
+                <button type="button" class="button small primary" id="memory-embed-save" data-i18n="preferences.memory.embedSave">Save settings</button>
+                <button type="button" class="button small" id="memory-embed-test" data-i18n="preferences.memory.embedTest">Test connection</button>
+              </div>
+            </div>
+            <p class="setting-note" id="memory-embed-note" role="status" hidden></p>
+            <div class="setting">
+              <label class="setting-title" for="memory-threshold" data-i18n="preferences.memory.threshold">Match threshold</label>
+              <select class="select" id="memory-threshold"></select>
+            </div>
+            <p class="setting-desc" id="memory-threshold-desc"></p>
+            <div class="memory-test">
+              <label class="setting-label" for="memory-test-query" data-i18n="preferences.memory.testQueryLabel">Test retrieval</label>
+              <div class="memory-test-row">
+                <input type="text" class="input" id="memory-test-query" data-i18n-placeholder="preferences.memory.testQueryPlaceholder" spellcheck="false" />
+                <button type="button" class="button small" id="memory-test-run" data-i18n="preferences.memory.testQueryRun">Test search</button>
+              </div>
+              <p class="setting-note" id="memory-test-meta" role="status" hidden></p>
+              <ul class="memory-test-results" id="memory-test-results" hidden></ul>
+            </div>
+          </div>
+          <!-- 从终端启动时登记不了开机启动，整行不显示 -->
+          <div class="setting" id="open-at-login-row">
+            <label class="setting-title" for="open-at-login" data-i18n="preferences.openAtLogin">Launch at login</label>
+            <input type="checkbox" class="switch" id="open-at-login" />
+          </div>
+          <!-- 程序坞里显示不显示：只有 Mac 有程序坞，别处整行不显示 -->
+          <div class="setting" id="dock-icon-row">
+            <label class="setting-title" for="dock-icon" data-i18n="preferences.dockIcon">Show in Dock</label>
+            <input type="checkbox" class="switch" id="dock-icon" />
+          </div>
+          <p class="setting-note" id="dock-icon-note" role="status" hidden></p>
+          <!-- 存储位置：程序、本机模型、录音和设置所在的那一个文件夹。更改走搬家（src/move），和命令行的 speakmore move 同一套 -->
+          <div class="setting update-setting" id="storage-row">
+            <div class="setting-text">
+              <p class="setting-title" data-i18n="preferences.storage.title">Storage location</p>
+              <code class="storage-path" id="storage-path"></code>
+            </div>
+            <button type="button" class="button" id="storage-change" data-i18n="preferences.storage.change">Change…</button>
+          </div>
+          <p class="setting-note" id="storage-note" role="alert" hidden></p>
+          <!-- 软件更新：查和换都是内核的事（src/update），命令行的 speakmore update 走的是同一套、看的是同一份记录 -->
+          <div class="setting update-setting" id="update-row">
+            <div class="setting-text">
+              <p class="setting-title" data-i18n="preferences.update.title">Software update</p>
+              <p class="update-status" id="update-status" role="status" aria-live="polite">
+                <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><span id="update-status-text"></span>
+              </p>
+            </div>
+            <button type="button" class="button" id="update-action"></button>
+          </div>
+          <!-- 原来"关于"一页的：版本写在软件更新那一行（查不到更新时侧栏底下也有），这里只留源代码 -->
+          <div class="setting">
+            <p class="setting-title" data-i18n="preferences.source">Source code</p>
+            <button type="button" class="button" id="open-homepage">GitHub</button>
+          </div>
+          <p class="setting-note" id="general-problem" role="alert" hidden></p>
+        </section>
+
+        <!-- 快捷键：动作目录里每个动作一行（shared/hotkey-editor.mjs），下面是悬浮条上的按键提示 -->
+        <section class="pane" data-pane="hotkeys" hidden>
+          <h3 class="pane-title" data-i18n="preferences.hotkey">Shortcuts</h3>
+          <div id="hotkey-editor"></div>
+          <!-- 悬浮条上方那行"再按一下 … 完成 · esc 取消"：熟练了可以关掉（GitHub issue #3） -->
+          <div class="setting">
+            <label class="setting-title" for="bar-hint" data-i18n="preferences.barHint">Show key hints on the voice bar</label>
+            <input type="checkbox" class="switch" id="bar-hint" />
+          </div>
+          <p class="setting-note" id="bar-hint-note" role="status" hidden></p>
+          <p class="setting-note" id="hotkeys-problem" role="alert" hidden></p>
+        </section>
+
+        <!-- 翻译：语音翻译、划词翻译两段。划词翻译只有一行，单占一页太空，和语音翻译放在一起 -->
+        <section class="pane" data-pane="translation" hidden>
+          <h3 class="pane-title" data-i18n="preferences.translation">Translation</h3>
+          <!-- 语音翻译：译成哪几种，一行一种，第一行是默认（translate-pane.mjs）；悬浮条上能临时换成别的几种 -->
+          <h4 class="pane-section" data-i18n="actions.translate.name">Voice translation</h4>
+          <p class="setting-label" data-i18n="preferences.translateTo">Translate into</p>
+          <ul class="language-list" id="translate-targets"></ul>
+          <p class="setting-note" id="translate-note" role="status" hidden></p>
+          <p class="setting-note" id="voice-translate-problem" role="alert" hidden></p>
+          <!-- 划词翻译：只有译成哪一种；卡片上能临时换成别的（只管那一次）。交给哪个模型在引擎页"划词"那一段 -->
+          <h4 class="pane-section" data-i18n="actions.lookup.name">Selection translation</h4>
+          <div class="setting">
+            <label class="setting-title" for="lookup-to" data-i18n="preferences.translateTo">Translate into</label>
+            <select class="select" id="lookup-to"></select>
+          </div>
+          <p class="setting-note" id="lookup-note" role="status" hidden></p>
+          <p class="setting-note" id="lookup-problem" role="alert" hidden></p>
+        </section>
+
+        <!-- 本机模型：下载源、加速、内存。栏名写了"本机模型"，每项的名字就短 -->
+        <section class="pane" data-pane="local-models" hidden>
+          <h3 class="pane-title" data-i18n="preferences.localModels">On-device models</h3>
+          <!-- 本机模型没下载过时先从哪下；选的那个下不动会换另一个，只影响快慢 -->
+          <div class="setting">
+            <label class="setting-title" for="model-source" data-i18n="preferences.modelSource">Download source</label>
+            <select class="select" id="model-source"></select>
+          </div>
+          <p class="setting-note" id="source-note" role="status" hidden></p>
+          <!-- 本机模型用不用显卡：显卡驱动有问题、或者想把显卡让给别的程序时选只用 CPU -->
+          <div class="setting">
+            <label class="setting-title" for="acceleration" data-i18n="preferences.acceleration">Acceleration</label>
+            <select class="select" id="acceleration"></select>
+          </div>
+          <p class="setting-note" id="acceleration-note" role="status" hidden></p>
+          <!-- 内存紧的电脑可以让本机转文字的模型空闲后释放，开口时再装（GitHub PR #14） -->
+          <div class="setting">
+            <label class="setting-title" for="local-model-memory" data-i18n="preferences.localModelMemory">Memory</label>
+            <select class="select" id="local-model-memory"></select>
+          </div>
+          <p class="setting-note" id="local-model-memory-note" role="status" hidden></p>
+          <p class="setting-note" id="local-models-problem" role="alert" hidden></p>
+        </section>
+
+        <section class="pane" data-pane="permissions" hidden>
+          <h3 class="pane-title" data-i18n="preferences.permissions">Permissions</h3>
+          <ul class="permissions">
+            <li data-permission="microphone">
+              <p class="setting-title" data-i18n="permissions.microphone">Microphone</p>
+              <span class="granted status"></span>
+              <button type="button" class="button"></button>
+            </li>
+            <li data-permission="listen">
+              <p class="setting-title" data-i18n="permissions.listen">Input Monitoring</p>
+              <span class="granted status"></span>
+              <button type="button" class="button"></button>
+            </li>
+            <li data-permission="trusted">
+              <p class="setting-title" data-i18n="permissions.trusted">Accessibility</p>
+              <span class="granted status"></span>
+              <button type="button" class="button"></button>
+            </li>
+          </ul>
+          <p class="recheck-row"><button type="button" class="button" id="recheck" data-i18n="preferences.recheck">Check again</button></p>
+        </section>
+
+      </div>
+    </dialog>
+
+    <!-- 词典的添加、编辑、删除、导入共用一个对话框（vocabulary.mjs 按要做的事填字） -->
+    <dialog class="dialog" id="vocabulary-dialog" aria-labelledby="vocabulary-dialog-title" aria-describedby="vocabulary-dialog-text vocabulary-dialog-problem">
+      <form method="dialog" class="dialog-form" id="vocabulary-dialog-form">
+        <h2 class="dialog-title" id="vocabulary-dialog-title" data-i18n="vocabulary.title">Dictionary</h2>
+        <p class="dialog-text" id="vocabulary-dialog-text"></p>
+        <ul class="vocab-dialog-preview" id="vocabulary-dialog-preview" hidden></ul>
+        <p class="vocab-dialog-note" id="vocabulary-dialog-note"></p>
+        <p class="problem dialog-problem" id="vocabulary-dialog-problem" role="alert" hidden></p>
+        <footer class="dialog-foot">
+          <button type="button" class="button ghost" id="vocabulary-dialog-cancel" data-i18n="vocabulary.dialogs.cancel">Cancel</button>
+          <button type="submit" class="button primary" id="vocabulary-dialog-confirm"></button>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- 重跑：拿这条录音换个模型再跑一次，结果另存一条（history-rerun.mjs）。上面选识别方式，下面一行一项能换的模型 -->
+    <dialog class="dialog" id="history-rerun" aria-labelledby="history-rerun-title">
+      <form method="dialog" class="dialog-form" id="history-rerun-form">
+        <h2 class="dialog-title" id="history-rerun-title" data-i18n="history.rerun">Rerun</h2>
+        <div class="segmented" id="history-rerun-modes" role="radiogroup" data-indicator="history-rerun-modes" data-i18n-aria-label="plaza.columns.modes">
+          <span class="indicator" aria-hidden="true"></span>
+        </div>
+        <div id="history-rerun-settings"></div>
+        <p class="dialog-text" id="history-rerun-needs" hidden></p>
+        <footer class="dialog-foot">
+          <button type="button" class="button ghost" id="history-rerun-cancel" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" class="button primary" id="history-rerun-run" data-i18n="history.rerun">Rerun</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <p class="toast" id="toast" role="status" data-hidden></p>
+
+    <script type="module" src="hub.mjs"></script>
+  </body>
+</html>
