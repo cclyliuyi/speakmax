@@ -38,7 +38,12 @@ Built on a fast, local-first voice input core, **SpeakMax** introduces major upg
   - **SiliconFlow Free Cloud Embedding (`api`, Recommended)**: For larger Obsidian / Markdown vaults and noticeably higher semantic recall accuracy across paraphrased expressions, switch to Cloud Embedding API under **Settings › Intelligence & Context › Memory Resonance**, set the endpoint to `https://api.siliconflow.cn/v1`, and use SiliconFlow's free OpenAI-compatible `/embeddings` models (such as `BAAI/bge-m3`, `BAAI/bge-large-zh-v1.5`, or `Qwen/Qwen3-Embedding-8B`).
 
 ### 2. Voice-Command Note Lookup
-- Speak a trigger phrase to surface the Top 5 relevant memory cards straight from your notes and history without false triggers on regular dictation.
+- Press the dictation hotkey and speak one of the built-in Chinese trigger patterns below to query your local notes and voice history directly. Matched commands **do not paste into the active text box**—SpeakMax strips filler phrases (such as `有没有 / 关于 / 一下`), verifies at least 2 meaningful characters remain, and pops up the Top 5 memory cards (regular sentences merely mentioning notes will not trigger lookup):
+  - **Location-first pattern**: `[filler/请/帮我] + 去 / 到 / 在 + [我的 / 我] + [本地] + 笔记本 / 笔记库 / 笔记 / 知识库 / 历史记录 / 语音记录 / 记录 + [里面 / 里 / 中] + [帮我] + 找 / 查 / 搜 / 找一下 / 查一下 / 搜一下 / 搜索一下 / 检索一下 / 翻一下 / 看看 / 找找 / 查查 / 搜搜 + <query>`
+    - Examples: `去笔记里找一下……`, `帮我到知识库里查一下……`, `在历史记录里搜一下……`
+  - **Verb-first pattern**: `[filler/请/帮我] + 找 / 查 / 搜 / 找一下 / 查一下 / 搜一下 / 搜索一下 / 检索一下 / 翻一下 / 找找 / 查查 / 搜搜 + [我 / 我的] + [本地] + 笔记本 / 笔记库 / 笔记 / 知识库 / 历史记录 / 语音记录 / 之前记的 / 之前说的 / 以前记的 / 以前说的 + [里面 / 里 / 中] + <query>`
+    - Examples: `查一下我笔记里关于……`, `帮我搜一下之前记的……`, `找找以前说的……`
+  - Optional leading fillers supported: `哎 / 嗯 / 那个 / 然后 / 对了`, plus polite prefixes: `请 / 麻烦 / 劳驾 / 帮我 / 帮忙 / 你帮我 / 给我 / 先`.
 
 ### 3. Cursor Context Awareness, Dynamic Hotword Injection & Auto-Learning Dictionary
 - **Live Cursor & Window Context**: Reads surrounding text and the active window title at dictation start to disambiguate names, acronyms, and bilingual terminology (automatically bypassed in Private mode).
