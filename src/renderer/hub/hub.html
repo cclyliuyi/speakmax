@@ -84,6 +84,8 @@
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
       <symbol id="i-file-up" viewBox="0 0 24 24"><g><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5m-8 4v6m3-3l-3-3l-3 3"/></g></symbol>
       <symbol id="i-file-down" viewBox="0 0 24 24"><g><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5m-8 4v6m3-3l-3 3l-3-3"/></g></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20a10 9 0 0 1 10 9a5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/></symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4m2-2h-4M4 17v2m1-1H3"/></symbol>
     </svg>
 
     <div class="app">
@@ -163,68 +165,107 @@
               </div>
             </div>
 
-            <div class="card activity">
-              <div class="streaks">
-                <div>
-                  <p class="stat-value" id="stat-active"></p>
-                  <p class="stat-label" data-i18n="home.active">Active</p>
+            <div class="bento-mid">
+              <div class="card activity">
+                <div class="streaks">
+                  <div>
+                    <p class="stat-value" id="stat-active"></p>
+                    <p class="stat-label" data-i18n="home.active">Active</p>
+                  </div>
+                  <div>
+                    <p class="stat-value" id="stat-current"></p>
+                    <p class="stat-label" data-i18n="home.streak">Streak</p>
+                  </div>
+                  <div>
+                    <p class="stat-value" id="stat-longest"></p>
+                    <p class="stat-label" data-i18n="home.longest">Longest</p>
+                  </div>
                 </div>
-                <div>
-                  <p class="stat-value" id="stat-current"></p>
-                  <p class="stat-label" data-i18n="home.streak">Streak</p>
+                <div class="heatmap" id="heatmap">
+                  <!-- 星期几的简写由 home.mjs 按界面语言填 -->
+                  <div class="weekdays" id="heatmap-weekdays" aria-hidden="true"></div>
+                  <div class="cells" id="heatmap-cells" role="img" data-i18n-aria-label="home.activity"></div>
+                  <button type="button" class="page-arrow" id="heatmap-back" data-i18n-aria-label="home.earlier">
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                  </button>
+                  <div class="months" id="heatmap-months" aria-hidden="true"></div>
+                  <button type="button" class="page-arrow next" id="heatmap-next" data-i18n-aria-label="home.later">
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                  </button>
                 </div>
-                <div>
-                  <p class="stat-value" id="stat-longest"></p>
-                  <p class="stat-label" data-i18n="home.longest">Longest</p>
+                <p class="legend" aria-hidden="true">
+                  <span data-i18n="home.less">Less</span><span class="cell" data-level="1"></span
+                  ><span class="cell" data-level="2"></span><span class="cell" data-level="3"></span
+                  ><span class="cell" data-level="4"></span><span data-i18n="home.more">More</span>
+                </p>
+              </div>
+
+              <div class="card intelligence-card" id="home-intelligence">
+                <div class="bento-card-head">
+                  <h2 class="bento-card-title">
+                    <svg class="icon" aria-hidden="true"><use href="#i-sparkles" /></svg>
+                    <span data-i18n="home.intelligenceTitle">Intelligence &amp; Memory</span>
+                  </h2>
+                </div>
+                <div class="bento-feature">
+                  <div class="bento-feature-main">
+                    <p class="bento-feature-status">
+                      <span class="dot" id="home-memory-dot" data-tone="standby"></span>
+                      <span id="home-memory-status"></span>
+                    </p>
+                    <p class="bento-feature-desc" id="home-memory-summary"></p>
+                  </div>
+                  <button type="button" class="button small" id="home-open-memory" data-i18n="home.configureMemory">Configure</button>
+                </div>
+                <div class="bento-feature">
+                  <div class="bento-feature-main">
+                    <p class="bento-feature-status" data-i18n="home.vocabTitle">Personal dictionary</p>
+                    <p class="bento-feature-desc" id="home-vocab-count"></p>
+                  </div>
+                  <button type="button" class="button small" id="home-open-vocab" data-i18n="home.openDictionary">Dictionary</button>
                 </div>
               </div>
-              <div class="heatmap" id="heatmap">
-                <!-- 星期几的简写由 home.mjs 按界面语言填 -->
-                <div class="weekdays" id="heatmap-weekdays" aria-hidden="true"></div>
-                <div class="cells" id="heatmap-cells" role="img" data-i18n-aria-label="home.activity"></div>
-                <button type="button" class="page-arrow" id="heatmap-back" data-i18n-aria-label="home.earlier">
-                  <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
-                </button>
-                <div class="months" id="heatmap-months" aria-hidden="true"></div>
-                <button type="button" class="page-arrow next" id="heatmap-next" data-i18n-aria-label="home.later">
-                  <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
-                </button>
-              </div>
-              <p class="legend" aria-hidden="true">
-                <span data-i18n="home.less">Less</span><span class="cell" data-level="1"></span
-                ><span class="cell" data-level="2"></span><span class="cell" data-level="3"></span
-                ><span class="cell" data-level="4"></span><span data-i18n="home.more">More</span>
-              </p>
             </div>
 
-            <!-- 花费：选一段时间；柱子加一条趋势线看花费怎么走，下面每个型号一行占几成（spend.mjs） -->
-            <div class="card spend" id="spend" hidden>
-              <div class="spend-head">
-                <div>
-                  <p class="stat-value" id="spend-total"></p>
-                  <p class="stat-label" id="spend-label"></p>
+            <div class="bento-bottom">
+              <!-- 花费：选一段时间；柱子加一条趋势线看花费怎么走，下面每个型号一行占几成（spend.mjs） -->
+              <div class="card spend" id="spend" hidden>
+                <div class="spend-head">
+                  <div>
+                    <p class="stat-value" id="spend-total"></p>
+                    <p class="stat-label" id="spend-label"></p>
+                  </div>
+                  <div class="segmented" id="spend-periods" role="radiogroup" data-indicator="spend-periods" data-i18n-aria-label="home.spendPeriods">
+                    <span class="indicator" aria-hidden="true"></span>
+                    <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
+                    <button type="button" class="segment" role="radio" aria-checked="false" data-period="today" data-i18n="periods.today">Today</button>
+                    <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
+                    <button type="button" class="segment" role="radio" aria-checked="false" data-period="month" data-i18n="periods.month">This month</button>
+                    <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
+                    <button type="button" class="segment" role="radio" aria-checked="false" data-period="total" data-i18n="periods.total">All time</button>
+                  </div>
                 </div>
-                <div class="segmented" id="spend-periods" role="radiogroup" data-indicator="spend-periods" data-i18n-aria-label="home.spendPeriods">
-                  <span class="indicator" aria-hidden="true"></span>
-                  <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
-                  <button type="button" class="segment" role="radio" aria-checked="false" data-period="today" data-i18n="periods.today">Today</button>
-                  <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
-                  <button type="button" class="segment" role="radio" aria-checked="false" data-period="month" data-i18n="periods.month">This month</button>
-                  <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented），和模型页的渠道切换同一套 -->
-                  <button type="button" class="segment" role="radio" aria-checked="false" data-period="total" data-i18n="periods.total">All time</button>
+                <!-- 柱子、线、刻度只能看不能读（细数在下面的型号行里）；一分钱没花时那一句读屏要读到 -->
+                <div class="spend-chart">
+                  <div class="spend-plot" id="spend-plot" aria-hidden="true"></div>
+                  <svg class="spend-trend" id="spend-trend" preserveAspectRatio="none" aria-hidden="true" hidden><path class="spend-trend-halo"></path><path class="spend-trend-line"></path></svg>
+                  <span class="spend-now" id="spend-now" aria-hidden="true" hidden></span>
+                  <div class="spend-ticks" id="spend-ticks" aria-hidden="true"></div>
+                  <p class="spend-blank" id="spend-blank" hidden></p>
                 </div>
+                <ul class="spend-models" id="spend-models"></ul>
+                <p class="spend-note" id="spend-note"></p>
+                <div class="spend-tip" id="spend-tip" aria-hidden="true" hidden></div>
               </div>
-              <!-- 柱子、线、刻度只能看不能读（细数在下面的型号行里）；一分钱没花时那一句读屏要读到 -->
-              <div class="spend-chart">
-                <div class="spend-plot" id="spend-plot" aria-hidden="true"></div>
-                <svg class="spend-trend" id="spend-trend" preserveAspectRatio="none" aria-hidden="true" hidden><path class="spend-trend-halo"></path><path class="spend-trend-line"></path></svg>
-                <span class="spend-now" id="spend-now" aria-hidden="true" hidden></span>
-                <div class="spend-ticks" id="spend-ticks" aria-hidden="true"></div>
-                <p class="spend-blank" id="spend-blank" hidden></p>
+
+              <div class="card recent-card" id="home-recent-card">
+                <div class="bento-card-head">
+                  <h2 class="bento-card-title" data-i18n="home.recentTitle">Recent dictations</h2>
+                  <button type="button" class="button small ghost" id="home-recent-all" data-i18n="home.viewAll">View all</button>
+                </div>
+                <ul class="recent-list" id="home-recent-list"></ul>
+                <p class="recent-empty" id="home-recent-empty" data-i18n="home.recentEmpty" hidden>Press a hotkey and speak — recent dictations appear here</p>
               </div>
-              <ul class="spend-models" id="spend-models"></ul>
-              <p class="spend-note" id="spend-note"></p>
-              <div class="spend-tip" id="spend-tip" aria-hidden="true" hidden></div>
             </div>
           </div>
         </section>
@@ -439,12 +480,18 @@
       </li>
     </template>
 
-    <!-- 设置：原版的"设置中心"是盖在主窗口上的对话框，左边一列菜单 -->
+    <!-- 设置：左侧分组导航 + 顶部搜索 + 右侧分组卡片 -->
     <dialog class="settings" id="settings" aria-labelledby="settings-heading">
       <h2 class="visually-hidden" id="settings-heading" data-i18n="preferences.title">Settings</h2>
       <nav class="settings-menu" data-i18n-aria-label="preferences.sections">
         <button type="button" class="menu-item" data-pane="general">
           <svg class="icon" aria-hidden="true"><use href="#i-sliders" /></svg><span data-i18n="preferences.general">General</span><span class="menu-dot" data-for="general" hidden></span>
+        </button>
+        <button type="button" class="menu-item" data-pane="appearance">
+          <svg class="icon" aria-hidden="true"><use href="#i-palette" /></svg><span data-i18n="preferences.appearance">Appearance</span>
+        </button>
+        <button type="button" class="menu-item" data-pane="intelligence">
+          <svg class="icon" aria-hidden="true"><use href="#i-sparkles" /></svg><span data-i18n="preferences.intelligence">Intelligence</span>
         </button>
         <button type="button" class="menu-item" data-pane="hotkeys">
           <svg class="icon" aria-hidden="true"><use href="#i-keyboard" /></svg><span data-i18n="preferences.hotkey">Shortcuts</span><span class="menu-dot" data-for="hotkeys" hidden></span>
@@ -460,228 +507,273 @@
         </button>
       </nav>
       <div class="settings-body">
-        <button type="button" class="icon-button settings-close" id="settings-close" data-i18n-aria-label="common.close">
-          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
-        </button>
+        <div class="settings-topbar">
+          <search class="search settings-search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+            <input class="input" id="settings-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="preferences.search" data-i18n-aria-label="preferences.search" />
+          </search>
+          <button type="button" class="icon-button settings-close" id="settings-close" data-i18n-aria-label="common.close">
+            <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <p class="settings-search-empty" id="settings-search-empty" data-i18n="preferences.searchEmpty" hidden>No matching settings</p>
 
         <section class="pane" data-pane="general">
           <h3 class="pane-title" data-i18n="preferences.general">General</h3>
-          <div class="setting">
-            <label class="setting-title" for="theme" data-i18n="preferences.theme">Theme</label>
-            <select class="select" id="theme"></select>
-          </div>
-          <p class="setting-note" id="theme-note" role="status" hidden></p>
-          <div class="setting">
-            <label class="setting-title" for="language" data-i18n="preferences.language">Interface language</label>
-            <select class="select" id="language"></select>
-          </div>
-          <p class="setting-note" id="language-note" role="status" hidden></p>
-          <!-- 听写成品的中文字形：原生和整理两步的提示词要求写简体，繁体在成品交出去那一步转（server/tasks/dictate） -->
-          <div class="setting">
-            <label class="setting-title" for="output-script" data-i18n="preferences.outputScript">Output script</label>
-            <select class="select" id="output-script"></select>
-          </div>
-          <p class="setting-note" id="output-script-note" role="status" hidden></p>
-          <!-- 录音时在悬浮条上预览暂定文字：只有本机识别能做，云端要每隔几秒再传一次录音，不做 -->
-          <div class="setting">
-            <label class="setting-title" for="live-preview" data-i18n="preferences.livePreview">Preview words on the voice bar while speaking</label>
-            <input type="checkbox" class="switch" id="live-preview" />
-          </div>
-          <p class="setting-note" id="live-preview-note" role="status" hidden></p>
-          <div class="setting">
-            <label class="setting-title" for="context-aware" data-i18n="preferences.contextAware">Read text around cursor for context</label>
-            <input type="checkbox" class="switch" id="context-aware" />
-          </div>
-          <p class="setting-note" id="context-aware-note" role="status" hidden></p>
-          <div class="setting">
-            <label class="setting-title" for="auto-learn" data-i18n="preferences.autoLearn">Auto-learn edits into dictionary</label>
-            <input type="checkbox" class="switch" id="auto-learn" />
-          </div>
-          <p class="setting-note" id="auto-learn-note" role="status" hidden></p>
-          <div class="setting">
-            <div class="setting-title-row">
-              <label class="setting-title" for="memory-resurfacing" data-i18n="preferences.memoryResurfacing">Ambient memory resurfacing</label>
-              <span class="tag" data-i18n="preferences.memory.experimental">Experimental</span>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.system">Language &amp; System</p>
+            <div class="setting">
+              <label class="setting-title" for="language" data-i18n="preferences.language">Interface language</label>
+              <select class="select" id="language"></select>
             </div>
-            <input type="checkbox" class="switch" id="memory-resurfacing" />
+            <p class="setting-note" id="language-note" role="status" hidden></p>
+            <!-- 听写成品的中文字形：原生和整理两步的提示词要求写简体，繁体在成品交出去那一步转（server/tasks/dictate） -->
+            <div class="setting">
+              <label class="setting-title" for="output-script" data-i18n="preferences.outputScript">Output script</label>
+              <select class="select" id="output-script"></select>
+            </div>
+            <p class="setting-note" id="output-script-note" role="status" hidden></p>
+            <!-- 从终端启动时登记不了开机启动，整行不显示 -->
+            <div class="setting" id="open-at-login-row">
+              <label class="setting-title" for="open-at-login" data-i18n="preferences.openAtLogin">Launch at login</label>
+              <input type="checkbox" class="switch" id="open-at-login" />
+            </div>
+            <!-- 程序坞里显示不显示：只有 Mac 有程序坞，别处整行不显示 -->
+            <div class="setting" id="dock-icon-row">
+              <label class="setting-title" for="dock-icon" data-i18n="preferences.dockIcon">Show in Dock</label>
+              <input type="checkbox" class="switch" id="dock-icon" />
+            </div>
+            <p class="setting-note" id="dock-icon-note" role="status" hidden></p>
           </div>
-          <p class="setting-note" id="memory-resurfacing-note" role="status" hidden></p>
-          <div class="memory-panel" id="memory-config-panel" hidden>
-            <div class="setting memory-block" id="memory-folders-block">
+
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.app">Storage, Updates &amp; Source</p>
+            <!-- 存储位置：程序、本机模型、录音和设置所在的那一个文件夹。更改走搬家（src/move），和命令行的 speakmax move 同一套 -->
+            <div class="setting update-setting" id="storage-row">
               <div class="setting-text">
-                <p class="setting-title" data-i18n="preferences.memory.title">Authorized note folders</p>
-                <p class="setting-desc" data-i18n="preferences.memory.safetyNote">Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMax's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.</p>
-                <p class="setting-desc" id="memory-stats"></p>
-                <ul class="memory-folders" id="memory-folders"></ul>
-                <div class="memory-actions">
-                  <button type="button" class="button small" id="memory-add-folder" data-i18n="preferences.memory.addFolder">Authorize folder…</button>
-                  <button type="button" class="button small" id="memory-rescan" data-i18n="preferences.memory.rescan">Rebuild index</button>
-                  <button type="button" class="button small" id="memory-clear" data-i18n="preferences.memory.clear">Clear index</button>
-                </div>
-                <p class="setting-note" id="memory-note" role="status" hidden></p>
+                <p class="setting-title" data-i18n="preferences.storage.title">Storage location</p>
+                <code class="storage-path" id="storage-path"></code>
               </div>
+              <button type="button" class="button" id="storage-change" data-i18n="preferences.storage.change">Change…</button>
             </div>
+            <p class="setting-note" id="storage-note" role="alert" hidden></p>
+            <!-- 软件更新：查和换都是内核的事（src/update），命令行的 speakmax update 走的是同一套、看的是同一份记录 -->
+            <div class="setting update-setting" id="update-row">
+              <div class="setting-text">
+                <p class="setting-title" data-i18n="preferences.update.title">Software update</p>
+                <p class="update-status" id="update-status" role="status" aria-live="polite">
+                  <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><span id="update-status-text"></span>
+                </p>
+              </div>
+              <button type="button" class="button" id="update-action"></button>
+            </div>
+            <!-- 原来"关于"一页的：版本写在软件更新那一行（查不到更新时侧栏底下也有），这里只留源代码 -->
             <div class="setting">
-              <label class="setting-title" for="memory-embed-mode" data-i18n="preferences.memory.embedMode">Embedding method</label>
-              <select class="select" id="memory-embed-mode"></select>
+              <p class="setting-title" data-i18n="preferences.source">Source code</p>
+              <button type="button" class="button" id="open-homepage">GitHub</button>
             </div>
-            <p class="setting-desc" id="memory-embed-local-note" data-i18n="preferences.memory.embedLocalNote">Offline lightweight model: zero downloads and zero network calls, matching by semantic features and term coverage.</p>
-            <div class="memory-embed-summary" id="memory-embed-api-summary" hidden>
-              <span class="memory-embed-summary-text" id="memory-embed-summary-text"></span>
-              <div class="memory-actions">
-                <button type="button" class="button small" id="memory-embed-edit" data-i18n="preferences.memory.embedEdit">Edit</button>
-                <button type="button" class="button small" id="memory-embed-summary-test" data-i18n="preferences.memory.embedTest">Test connection</button>
-              </div>
-            </div>
-            <div class="memory-embed-api" id="memory-embed-api-fields" hidden>
-              <div class="memory-field">
-                <label class="setting-label" for="memory-embed-url" data-i18n="preferences.memory.embedUrl">API Base URL</label>
-                <input type="url" class="input" id="memory-embed-url" placeholder="https://api.siliconflow.cn/v1" spellcheck="false" />
-              </div>
-              <div class="memory-field">
-                <label class="setting-label" for="memory-embed-model" data-i18n="preferences.memory.embedModel">Embedding model</label>
-                <input type="text" class="input" id="memory-embed-model" placeholder="BAAI/bge-m3" spellcheck="false" />
-              </div>
-              <div class="memory-field">
-                <label class="setting-label" for="memory-embed-key" data-i18n="preferences.memory.embedKey">API Key</label>
-                <input type="password" class="input" id="memory-embed-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
-                <p class="setting-desc" id="memory-embed-key-hint" hidden></p>
-              </div>
-              <div class="memory-actions">
-                <button type="button" class="button small primary" id="memory-embed-save" data-i18n="preferences.memory.embedSave">Save settings</button>
-                <button type="button" class="button small" id="memory-embed-test" data-i18n="preferences.memory.embedTest">Test connection</button>
-              </div>
-            </div>
-            <p class="setting-note" id="memory-embed-note" role="status" hidden></p>
-            <div class="setting">
-              <label class="setting-title" for="memory-threshold" data-i18n="preferences.memory.threshold">Match threshold</label>
-              <select class="select" id="memory-threshold"></select>
-            </div>
-            <p class="setting-desc" id="memory-threshold-desc"></p>
-            <div class="memory-test">
-              <label class="setting-label" for="memory-test-query" data-i18n="preferences.memory.testQueryLabel">Test retrieval</label>
-              <div class="memory-test-row">
-                <input type="text" class="input" id="memory-test-query" data-i18n-placeholder="preferences.memory.testQueryPlaceholder" spellcheck="false" />
-                <button type="button" class="button small" id="memory-test-run" data-i18n="preferences.memory.testQueryRun">Test search</button>
-              </div>
-              <p class="setting-note" id="memory-test-meta" role="status" hidden></p>
-              <ul class="memory-test-results" id="memory-test-results" hidden></ul>
-            </div>
-          </div>
-          <!-- 从终端启动时登记不了开机启动，整行不显示 -->
-          <div class="setting" id="open-at-login-row">
-            <label class="setting-title" for="open-at-login" data-i18n="preferences.openAtLogin">Launch at login</label>
-            <input type="checkbox" class="switch" id="open-at-login" />
-          </div>
-          <!-- 程序坞里显示不显示：只有 Mac 有程序坞，别处整行不显示 -->
-          <div class="setting" id="dock-icon-row">
-            <label class="setting-title" for="dock-icon" data-i18n="preferences.dockIcon">Show in Dock</label>
-            <input type="checkbox" class="switch" id="dock-icon" />
-          </div>
-          <p class="setting-note" id="dock-icon-note" role="status" hidden></p>
-          <!-- 存储位置：程序、本机模型、录音和设置所在的那一个文件夹。更改走搬家（src/move），和命令行的 speakmax move 同一套 -->
-          <div class="setting update-setting" id="storage-row">
-            <div class="setting-text">
-              <p class="setting-title" data-i18n="preferences.storage.title">Storage location</p>
-              <code class="storage-path" id="storage-path"></code>
-            </div>
-            <button type="button" class="button" id="storage-change" data-i18n="preferences.storage.change">Change…</button>
-          </div>
-          <p class="setting-note" id="storage-note" role="alert" hidden></p>
-          <!-- 软件更新：查和换都是内核的事（src/update），命令行的 speakmax update 走的是同一套、看的是同一份记录 -->
-          <div class="setting update-setting" id="update-row">
-            <div class="setting-text">
-              <p class="setting-title" data-i18n="preferences.update.title">Software update</p>
-              <p class="update-status" id="update-status" role="status" aria-live="polite">
-                <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><span id="update-status-text"></span>
-              </p>
-            </div>
-            <button type="button" class="button" id="update-action"></button>
-          </div>
-          <!-- 原来"关于"一页的：版本写在软件更新那一行（查不到更新时侧栏底下也有），这里只留源代码 -->
-          <div class="setting">
-            <p class="setting-title" data-i18n="preferences.source">Source code</p>
-            <button type="button" class="button" id="open-homepage">GitHub</button>
           </div>
           <p class="setting-note" id="general-problem" role="alert" hidden></p>
         </section>
 
-        <!-- 快捷键：动作目录里每个动作一行（shared/hotkey-editor.mjs），下面是悬浮条上的按键提示 -->
+        <section class="pane" data-pane="appearance" hidden>
+          <h3 class="pane-title" data-i18n="preferences.appearance">Appearance</h3>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.theme">Theme Style</p>
+            <p class="setting-desc theme-gallery-desc" data-i18n="preferences.themeGalleryDesc">Every theme pairs refined light &amp; dark palettes and follows your system appearance</p>
+            <div class="theme-gallery" id="theme-gallery" role="radiogroup" data-i18n-aria-label="preferences.theme"></div>
+            <div class="setting theme-select-row">
+              <label class="setting-title" for="theme" data-i18n="preferences.theme">Theme</label>
+              <select class="select" id="theme"></select>
+            </div>
+            <p class="setting-note" id="theme-note" role="status" hidden></p>
+          </div>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.bar">Voice Bar</p>
+            <!-- 悬浮条上方那行"再按一下 … 完成 · esc 取消"：熟练了可以关掉 -->
+            <div class="setting">
+              <label class="setting-title" for="bar-hint" data-i18n="preferences.barHint">Show key hints on the voice bar</label>
+              <input type="checkbox" class="switch" id="bar-hint" />
+            </div>
+            <p class="setting-note" id="bar-hint-note" role="status" hidden></p>
+          </div>
+        </section>
+
+        <section class="pane" data-pane="intelligence" hidden>
+          <h3 class="pane-title" data-i18n="preferences.intelligence">Intelligence</h3>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.smartInput">Smart Input</p>
+            <!-- 录音时在悬浮条上预览暂定文字：只有本机识别能做，云端要每隔几秒再传一次录音，不做 -->
+            <div class="setting">
+              <label class="setting-title" for="live-preview" data-i18n="preferences.livePreview">Preview words on the voice bar while speaking</label>
+              <input type="checkbox" class="switch" id="live-preview" />
+            </div>
+            <p class="setting-note" id="live-preview-note" role="status" hidden></p>
+            <div class="setting">
+              <label class="setting-title" for="context-aware" data-i18n="preferences.contextAware">Read text around cursor for context</label>
+              <input type="checkbox" class="switch" id="context-aware" />
+            </div>
+            <p class="setting-note" id="context-aware-note" role="status" hidden></p>
+            <div class="setting">
+              <label class="setting-title" for="auto-learn" data-i18n="preferences.autoLearn">Auto-learn edits into dictionary</label>
+              <input type="checkbox" class="switch" id="auto-learn" />
+            </div>
+            <p class="setting-note" id="auto-learn-note" role="status" hidden></p>
+          </div>
+
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.memory">Ambient Memory Resonance</p>
+            <div class="setting">
+              <div class="setting-title-row">
+                <label class="setting-title" for="memory-resurfacing" data-i18n="preferences.memoryResurfacing">Ambient memory resurfacing</label>
+                <span class="tag" data-i18n="preferences.memory.experimental">Experimental</span>
+              </div>
+              <input type="checkbox" class="switch" id="memory-resurfacing" />
+            </div>
+            <p class="setting-note" id="memory-resurfacing-note" role="status" hidden></p>
+            <div class="memory-panel" id="memory-config-panel" hidden>
+              <div class="setting memory-block" id="memory-folders-block">
+                <div class="setting-text">
+                  <p class="setting-title" data-i18n="preferences.memory.title">Authorized note folders</p>
+                  <p class="setting-desc" data-i18n="preferences.memory.safetyNote">Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMax's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.</p>
+                  <p class="setting-desc" id="memory-stats"></p>
+                  <ul class="memory-folders" id="memory-folders"></ul>
+                  <div class="memory-actions">
+                    <button type="button" class="button small" id="memory-add-folder" data-i18n="preferences.memory.addFolder">Authorize folder…</button>
+                    <button type="button" class="button small" id="memory-rescan" data-i18n="preferences.memory.rescan">Rebuild index</button>
+                    <button type="button" class="button small" id="memory-clear" data-i18n="preferences.memory.clear">Clear index</button>
+                  </div>
+                  <p class="setting-note" id="memory-note" role="status" hidden></p>
+                </div>
+              </div>
+              <div class="setting">
+                <label class="setting-title" for="memory-embed-mode" data-i18n="preferences.memory.embedMode">Embedding method</label>
+                <select class="select" id="memory-embed-mode"></select>
+              </div>
+              <p class="setting-desc" id="memory-embed-local-note" data-i18n="preferences.memory.embedLocalNote">Offline lightweight model: zero downloads and zero network calls, matching by semantic features and term coverage.</p>
+              <div class="memory-embed-summary" id="memory-embed-api-summary" hidden>
+                <span class="memory-embed-summary-text" id="memory-embed-summary-text"></span>
+                <div class="memory-actions">
+                  <button type="button" class="button small" id="memory-embed-edit" data-i18n="preferences.memory.embedEdit">Edit</button>
+                  <button type="button" class="button small" id="memory-embed-summary-test" data-i18n="preferences.memory.embedTest">Test connection</button>
+                </div>
+              </div>
+              <div class="memory-embed-api" id="memory-embed-api-fields" hidden>
+                <div class="memory-field">
+                  <label class="setting-label" for="memory-embed-url" data-i18n="preferences.memory.embedUrl">API Base URL</label>
+                  <input type="url" class="input" id="memory-embed-url" placeholder="https://api.siliconflow.cn/v1" spellcheck="false" />
+                </div>
+                <div class="memory-field">
+                  <label class="setting-label" for="memory-embed-model" data-i18n="preferences.memory.embedModel">Embedding model</label>
+                  <input type="text" class="input" id="memory-embed-model" placeholder="BAAI/bge-m3" spellcheck="false" />
+                </div>
+                <div class="memory-field">
+                  <label class="setting-label" for="memory-embed-key" data-i18n="preferences.memory.embedKey">API Key</label>
+                  <input type="password" class="input" id="memory-embed-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+                  <p class="setting-desc" id="memory-embed-key-hint" hidden></p>
+                </div>
+                <div class="memory-actions">
+                  <button type="button" class="button small primary" id="memory-embed-save" data-i18n="preferences.memory.embedSave">Save settings</button>
+                  <button type="button" class="button small" id="memory-embed-test" data-i18n="preferences.memory.embedTest">Test connection</button>
+                </div>
+              </div>
+              <p class="setting-note" id="memory-embed-note" role="status" hidden></p>
+              <div class="setting">
+                <label class="setting-title" for="memory-threshold" data-i18n="preferences.memory.threshold">Match threshold</label>
+                <select class="select" id="memory-threshold"></select>
+              </div>
+              <p class="setting-desc" id="memory-threshold-desc"></p>
+              <div class="memory-test">
+                <label class="setting-label" for="memory-test-query" data-i18n="preferences.memory.testQueryLabel">Test retrieval</label>
+                <div class="memory-test-row">
+                  <input type="text" class="input" id="memory-test-query" data-i18n-placeholder="preferences.memory.testQueryPlaceholder" spellcheck="false" />
+                  <button type="button" class="button small" id="memory-test-run" data-i18n="preferences.memory.testQueryRun">Test search</button>
+                </div>
+                <p class="setting-note" id="memory-test-meta" role="status" hidden></p>
+                <ul class="memory-test-results" id="memory-test-results" hidden></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 快捷键：动作目录里每个动作一行（shared/hotkey-editor.mjs） -->
         <section class="pane" data-pane="hotkeys" hidden>
           <h3 class="pane-title" data-i18n="preferences.hotkey">Shortcuts</h3>
-          <div id="hotkey-editor"></div>
-          <!-- 悬浮条上方那行"再按一下 … 完成 · esc 取消"：熟练了可以关掉（GitHub issue #3） -->
-          <div class="setting">
-            <label class="setting-title" for="bar-hint" data-i18n="preferences.barHint">Show key hints on the voice bar</label>
-            <input type="checkbox" class="switch" id="bar-hint" />
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.hotkeys">Global Shortcuts</p>
+            <div id="hotkey-editor"></div>
           </div>
-          <p class="setting-note" id="bar-hint-note" role="status" hidden></p>
           <p class="setting-note" id="hotkeys-problem" role="alert" hidden></p>
         </section>
 
-        <!-- 翻译：语音翻译、划词翻译两段。划词翻译只有一行，单占一页太空，和语音翻译放在一起 -->
+        <!-- 翻译：语音翻译、划词翻译两段 -->
         <section class="pane" data-pane="translation" hidden>
           <h3 class="pane-title" data-i18n="preferences.translation">Translation</h3>
-          <!-- 语音翻译：译成哪几种，一行一种，第一行是默认（translate-pane.mjs）；悬浮条上能临时换成别的几种 -->
-          <h4 class="pane-section" data-i18n="actions.translate.name">Voice translation</h4>
-          <p class="setting-label" data-i18n="preferences.translateTo">Translate into</p>
-          <ul class="language-list" id="translate-targets"></ul>
-          <p class="setting-note" id="translate-note" role="status" hidden></p>
-          <p class="setting-note" id="voice-translate-problem" role="alert" hidden></p>
-          <!-- 划词翻译：只有译成哪一种；卡片上能临时换成别的（只管那一次）。交给哪个模型在引擎页"划词"那一段 -->
-          <h4 class="pane-section" data-i18n="actions.lookup.name">Selection translation</h4>
-          <div class="setting">
-            <label class="setting-title" for="lookup-to" data-i18n="preferences.translateTo">Translate into</label>
-            <select class="select" id="lookup-to"></select>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.voiceTranslate">Voice translation</p>
+            <p class="setting-label" data-i18n="preferences.translateTo">Translate into</p>
+            <ul class="language-list" id="translate-targets"></ul>
+            <p class="setting-note" id="translate-note" role="status" hidden></p>
+            <p class="setting-note" id="voice-translate-problem" role="alert" hidden></p>
           </div>
-          <p class="setting-note" id="lookup-note" role="status" hidden></p>
-          <p class="setting-note" id="lookup-problem" role="alert" hidden></p>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.lookupTranslate">Selection translation</p>
+            <div class="setting">
+              <label class="setting-title" for="lookup-to" data-i18n="preferences.translateTo">Translate into</label>
+              <select class="select" id="lookup-to"></select>
+            </div>
+            <p class="setting-note" id="lookup-note" role="status" hidden></p>
+            <p class="setting-note" id="lookup-problem" role="alert" hidden></p>
+          </div>
         </section>
 
-        <!-- 本机模型：下载源、加速、内存。栏名写了"本机模型"，每项的名字就短 -->
+        <!-- 本机模型：下载源、加速、内存 -->
         <section class="pane" data-pane="local-models" hidden>
           <h3 class="pane-title" data-i18n="preferences.localModels">On-device models</h3>
-          <!-- 本机模型没下载过时先从哪下；选的那个下不动会换另一个，只影响快慢 -->
-          <div class="setting">
-            <label class="setting-title" for="model-source" data-i18n="preferences.modelSource">Download source</label>
-            <select class="select" id="model-source"></select>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.localModels">On-device models</p>
+            <div class="setting">
+              <label class="setting-title" for="model-source" data-i18n="preferences.modelSource">Download source</label>
+              <select class="select" id="model-source"></select>
+            </div>
+            <p class="setting-note" id="source-note" role="status" hidden></p>
+            <div class="setting">
+              <label class="setting-title" for="acceleration" data-i18n="preferences.acceleration">Acceleration</label>
+              <select class="select" id="acceleration"></select>
+            </div>
+            <p class="setting-note" id="acceleration-note" role="status" hidden></p>
+            <div class="setting">
+              <label class="setting-title" for="local-model-memory" data-i18n="preferences.localModelMemory">Memory</label>
+              <select class="select" id="local-model-memory"></select>
+            </div>
+            <p class="setting-note" id="local-model-memory-note" role="status" hidden></p>
           </div>
-          <p class="setting-note" id="source-note" role="status" hidden></p>
-          <!-- 本机模型用不用显卡：显卡驱动有问题、或者想把显卡让给别的程序时选只用 CPU -->
-          <div class="setting">
-            <label class="setting-title" for="acceleration" data-i18n="preferences.acceleration">Acceleration</label>
-            <select class="select" id="acceleration"></select>
-          </div>
-          <p class="setting-note" id="acceleration-note" role="status" hidden></p>
-          <!-- 内存紧的电脑可以让本机转文字的模型空闲后释放，开口时再装（GitHub PR #14） -->
-          <div class="setting">
-            <label class="setting-title" for="local-model-memory" data-i18n="preferences.localModelMemory">Memory</label>
-            <select class="select" id="local-model-memory"></select>
-          </div>
-          <p class="setting-note" id="local-model-memory-note" role="status" hidden></p>
           <p class="setting-note" id="local-models-problem" role="alert" hidden></p>
         </section>
 
         <section class="pane" data-pane="permissions" hidden>
           <h3 class="pane-title" data-i18n="preferences.permissions">Permissions</h3>
-          <ul class="permissions">
-            <li data-permission="microphone">
-              <p class="setting-title" data-i18n="permissions.microphone">Microphone</p>
-              <span class="granted status"></span>
-              <button type="button" class="button"></button>
-            </li>
-            <li data-permission="listen">
-              <p class="setting-title" data-i18n="permissions.listen">Input Monitoring</p>
-              <span class="granted status"></span>
-              <button type="button" class="button"></button>
-            </li>
-            <li data-permission="trusted">
-              <p class="setting-title" data-i18n="permissions.trusted">Accessibility</p>
-              <span class="granted status"></span>
-              <button type="button" class="button"></button>
-            </li>
-          </ul>
-          <p class="recheck-row"><button type="button" class="button" id="recheck" data-i18n="preferences.recheck">Check again</button></p>
+          <div class="setting-group">
+            <p class="group-title" data-i18n="preferences.groups.permissions">Permissions</p>
+            <ul class="permissions">
+              <li data-permission="microphone">
+                <p class="setting-title" data-i18n="permissions.microphone">Microphone</p>
+                <span class="granted status"></span>
+                <button type="button" class="button"></button>
+              </li>
+              <li data-permission="listen">
+                <p class="setting-title" data-i18n="permissions.listen">Input Monitoring</p>
+                <span class="granted status"></span>
+                <button type="button" class="button"></button>
+              </li>
+              <li data-permission="trusted">
+                <p class="setting-title" data-i18n="permissions.trusted">Accessibility</p>
+                <span class="granted status"></span>
+                <button type="button" class="button"></button>
+              </li>
+            </ul>
+            <p class="recheck-row"><button type="button" class="button" id="recheck" data-i18n="preferences.recheck">Check again</button></p>
+          </div>
         </section>
 
       </div>

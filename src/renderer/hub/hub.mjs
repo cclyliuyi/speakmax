@@ -18,7 +18,11 @@ const ROUTES = ["home", "models", "history", "vocabulary"];
 // 页面上写死的字先按界面语言填上，下面各块再画自己的
 localize();
 
-const home = createHome();
+const home = createHome({
+  onOpenMemory: () => settings.open("intelligence"),
+  onOpenVocabulary: () => navigate("vocabulary"),
+  onOpenHistory: () => navigate("history"),
+});
 const history = createHistory({ getSetup: () => setup });
 const vocabulary = createVocabulary();
 const settings = createSettings({ refresh: refreshSetup });
@@ -82,6 +86,7 @@ function renderBanner(current) {
 async function refreshSetup() {
   setup = await window.speakmax.getSetup();
   renderBanner(setup);
+  home.renderIntelligence(setup);
   settings.render(setup);
   engine.render(setup);
   modeChip.render(setup);
@@ -93,12 +98,14 @@ async function refreshSetup() {
 
 async function refreshData() {
   try {
-    const [usage, insights, app] = await Promise.all([
+    const [usage, insights, app, recent, vocabularyData] = await Promise.all([
       window.speakmax.usageReport(),
       window.speakmax.insights(),
       window.speakmax.appInfo(),
+      window.speakmax.listHistory({ limit: 3 }),
+      window.speakmax.getVocabulary().catch(() => null),
     ]);
-    home.render({ insights, usage, app });
+    home.render({ insights, usage, app, recent, vocabulary: vocabularyData });
     // 历史自己管搜索和筛选（history.mjs）：这里只请它重读，搜索的字、选了哪个功能都由它自己带
     await history.refresh();
   } catch (error) {

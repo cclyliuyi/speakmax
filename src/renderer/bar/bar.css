@@ -225,7 +225,9 @@ body[data-shown="false"] .shell {
   background: var(--bar-surface);
   /* 一行高时正好是两头全圆；报错写成两行时是圆角矩形 */
   border-radius: 20px;
-  box-shadow: var(--shadow-bar);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--bar-ink) 9%, transparent),
+    var(--shadow-bar);
 }
 
 .control {

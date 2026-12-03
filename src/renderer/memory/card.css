@@ -116,7 +116,7 @@ body[data-phase="hidden"] .card {
 .excerpt-hit {
   background: color-mix(in oklch, var(--primary) 22%, transparent);
   color: var(--ink);
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   padding: 0 2px;
 }
 

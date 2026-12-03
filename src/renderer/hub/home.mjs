@@ -9,9 +9,8 @@ import { createSpend } from "./spend.mjs";
 /** 首页标题下列出来的功能：任何时候都能按的动作（取消只在说话时管用，不列） */
 const FEATURES = ACTIONS.filter((action) => action.when === "always");
 
-// 首页：标题下面一行，每个功能的键和名字；原版"洞察"那一列——四个数、活跃天数和热力图，再加我们的花费。版本号写在侧栏底下。
-// 数是主进程从全部历史里算好的（src/usage/insights.mjs、src/usage/report.mjs），这里只管画。
-// 花费那张卡在 spend.mjs。
+// 首页：Bento Grid 信息看板——核心 KPI、活跃度热力图、智能与记忆概览、花费趋势以及最近听写速览。
+// 统计数字由主进程算好（src/usage/insights.mjs、src/usage/report.mjs），这里只负责绘制与快捷跳转。
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,6 +20,12 @@ const CELL_PITCH = 20;
 const LEVELS = ["none", "light", "moderate", "high", "power"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const dayLabel = new Intl.DateTimeFormat(t.locale, { month: "long", day: "numeric", weekday: "short" });
+const timeLabel = new Intl.DateTimeFormat(t.locale, {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 // 热力图左边那一列星期几（从星期日起）：按界面语言写最短的那种（S、M… / 日、一…）
 const weekday = new Intl.DateTimeFormat(t.locale, { weekday: "narrow" });
@@ -32,7 +37,7 @@ document
     ),
   );
 
-/** 一个数加一个小一号的单位；还没有数时是两道横线，和原版一样 */
+/** 一个数加一个小一号的单位；还没有数时是两道横线 */
 function setValue(element, value, unit) {
   if (value === null) {
     element.textContent = "--";
@@ -51,10 +56,20 @@ function setSpan(element, seconds) {
   setValue(element, value, t(`units.${unit}`));
 }
 
+function svgIcon(id) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#${id}`);
+  svg.append(use);
+  return svg;
+}
+
 /**
- * @param {{ onOpenSettings: () => void }} options
+ * @param {{ onOpenMemory?: () => void, onOpenVocabulary?: () => void, onOpenHistory?: () => void }} [options]
  */
-export function createHome() {
+export function createHome({ onOpenMemory, onOpenVocabulary, onOpenHistory } = {}) {
   /** 最近一次拿到的统计；窗口变宽变窄时热力图要按它重画 */
   let latest = null;
   /** 热力图往前翻了几页（一页是当前能放下的那么多周）；0 是最近的 */
@@ -122,6 +137,70 @@ export function createHome() {
     $("heatmap-back").disabled = latest.firstDay === null || first <= latest.firstDay;
   }
 
+  function renderIntelligence(setup) {
+    if (!setup) return;
+    const enabled = setup.memoryResurfacing === true;
+    const stats = setup.memory?.stats ?? {};
+    $("home-memory-dot").dataset.tone = enabled ? "ok" : "standby";
+    $("home-memory-status").textContent = t(enabled ? "home.memoryOn" : "home.memoryOff");
+    $("home-memory-summary").textContent = t("home.memorySummary", {
+      files: stats.noteFiles ?? 0,
+      chunks: stats.noteChunks ?? 0,
+      dictations: stats.dictations ?? 0,
+    });
+  }
+
+  function renderVocabulary(vocabulary) {
+    const count = vocabulary?.terms?.length ?? 0;
+    $("home-vocab-count").textContent = t("home.vocabCount", { count });
+  }
+
+  function renderRecent(entries) {
+    const list = $("home-recent-list");
+    const empty = $("home-recent-empty");
+    const items = (entries ?? []).filter((entry) => entry.refinedText || entry.rawText).slice(0, 3);
+    empty.hidden = items.length > 0;
+    list.hidden = items.length === 0;
+    list.replaceChildren(
+      ...items.map((entry) => {
+        const text = entry.refinedText || entry.rawText || "";
+        const kind = entry.kind || "dictate";
+        const when = entry.createdAt ? timeLabel.format(new Date(entry.createdAt)) : "";
+        const copyButton = h(
+          "button",
+          {
+            type: "button",
+            class: "icon-button recent-copy",
+            "aria-label": t("history.copy"),
+            title: t("history.copy"),
+          },
+          svgIcon("i-copy"),
+        );
+        copyButton.addEventListener("click", async () => {
+          await window.speakmax.copyText(text);
+          copyButton.replaceChildren(svgIcon("i-check"));
+          copyButton.title = t("home.copied");
+          setTimeout(() => {
+            copyButton.replaceChildren(svgIcon("i-copy"));
+            copyButton.title = t("history.copy");
+          }, 1400);
+        });
+        return h(
+          "li",
+          { class: "recent-item" },
+          h(
+            "div",
+            { class: "recent-meta" },
+            h("span", { class: "tag", text: t(`actions.${kind}.name`) }),
+            h("span", { class: "recent-time", text: when }),
+          ),
+          h("p", { class: "recent-text", text }),
+          copyButton,
+        );
+      }),
+    );
+  }
+
   const spend = createSpend();
 
   $("heatmap-back").addEventListener("click", () => {
@@ -132,18 +211,23 @@ export function createHome() {
     pagesBack = Math.max(0, pagesBack - 1);
     renderHeatmap();
   });
+  $("home-open-memory")?.addEventListener("click", () => onOpenMemory?.());
+  $("home-open-vocab")?.addEventListener("click", () => onOpenVocabulary?.());
+  $("home-recent-all")?.addEventListener("click", () => onOpenHistory?.());
   // 窗口拉宽拉窄时，能放下的周数跟着变
   new ResizeObserver(() => renderHeatmap()).observe($("heatmap-cells"));
 
   return {
     /**
-     * @param {{ insights: object, usage: object, app: { version: string, hotkey: string } }} data
+     * @param {{ insights: object, usage: object, app: { version: string, hotkeys: object }, recent?: object[], vocabulary?: object }} data
      */
-    render({ insights, usage, app }) {
+    render({ insights, usage, app, recent = [], vocabulary }) {
       latest = insights;
       renderStats(insights);
       renderHeatmap();
       spend.render(usage);
+      renderVocabulary(vocabulary);
+      renderRecent(recent);
       // 清空了键的功能（划词翻译能清空）不列
       $("home-actions").replaceChildren(
         ...FEATURES.filter(({ id }) => app.hotkeys[id]?.length > 0).map(({ id }) =>
@@ -157,6 +241,8 @@ export function createHome() {
       );
       $("app-version").textContent = `v${app.version}`;
     },
+
+    renderIntelligence,
 
     /** 页面切到前台时，分段控件的底块要按真实宽度重新放（藏着时量不出来） */
     shown() {

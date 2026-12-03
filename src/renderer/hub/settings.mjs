@@ -1,19 +1,19 @@
 import { LOCALES, SYSTEM_LOCALE } from "../../i18n/index.mjs";
+import { toHex } from "../../themes/color.mjs";
+import { THEMES } from "../../themes/index.mjs";
 import { fillSelect } from "../shared/dom.mjs";
 import { createHotkeyEditor, recordBlocker } from "../shared/hotkey-editor.mjs";
 import { t } from "../shared/i18n.mjs";
 import { describeError, homeText, keyMissing, permissionDenied, permissionText } from "../shared/setup-text.mjs";
 import { createTranslatePane } from "./translate-pane.mjs";
 
-// 设置对话框：原版的"设置中心"，左边一列菜单，按功能分栏：通用（主题、界面语言、开机启动、存储位置、软件更新、源代码）、
-// 快捷键（动作目录里的每个动作、悬浮条上的按键提示）、翻译（语音翻译译成哪几种，translate-pane.mjs；划词翻译译成哪一种）、
-// 本机模型（下载源、加速、内存）、权限。只有一两行的分栏不单开（原来的划词翻译、关于），设置的分栏越少越好找。
+// 设置对话框：左侧分组导航 + 顶部搜索过滤 + 右侧分组卡片。
 // 识别方式、模型和 key 不在这里：在侧栏的"引擎"一页（engine/）。
 // 状态都在主进程，这里只负责画出来和转达用户的操作。
 
 const $ = (id) => document.getElementById(id);
 
-const PANES = ["general", "hotkeys", "translation", "local-models", "permissions"];
+const PANES = ["general", "appearance", "intelligence", "hotkeys", "translation", "local-models", "permissions"];
 /** 上一次看的是哪一页：只是打开设置（侧栏的齿轮、菜单的"设置…"）时回到那一页，照苹果的做法 */
 const LAST_PANE = "settings.pane";
 
@@ -142,6 +142,11 @@ export function createSettings({ refresh }) {
     } catch {
       // 存不下（存储被禁用）只是下次不回到这一页，不影响打开
     }
+    const search = $("settings-search");
+    if (search?.value) {
+      search.value = "";
+      applySearchFilter("");
+    }
     for (const section of dialog.querySelectorAll(".pane")) section.hidden = section.dataset.pane !== name;
     for (const item of dialog.querySelectorAll(".menu-item")) {
       if (item.dataset.pane === name) item.setAttribute("aria-current", "true");
@@ -149,7 +154,117 @@ export function createSettings({ refresh }) {
     }
   }
 
-  // ---------- 通用：主题、界面语言、开机启动 ----------
+  function applySearchFilter(rawQuery) {
+    const query = rawQuery.trim().toLowerCase();
+    const empty = $("settings-search-empty");
+    if (!query) {
+      if (empty) empty.hidden = true;
+      for (const node of dialog.querySelectorAll(".setting-group, .setting")) node.hidden = false;
+      const active = lastPane();
+      for (const section of dialog.querySelectorAll(".pane")) section.hidden = section.dataset.pane !== active;
+      return;
+    }
+    let anyPane = false;
+    for (const pane of dialog.querySelectorAll(".pane")) {
+      let paneMatch = false;
+      for (const group of pane.querySelectorAll(".setting-group")) {
+        const groupTitle = group.querySelector(".group-title")?.textContent?.toLowerCase() ?? "";
+        const groupDirectMatch = groupTitle.includes(query);
+        const rows = [...group.querySelectorAll(":scope > .setting")];
+        let rowMatchCount = 0;
+        for (const row of rows) {
+          const hit = groupDirectMatch || row.textContent.toLowerCase().includes(query);
+          row.hidden = !hit;
+          if (hit) rowMatchCount++;
+        }
+        // 非 .setting 结构的分组（快捷键编辑器、语言列表、权限列表、主题画廊）直接按全文匹配
+        const nonSettingHit = rows.length === 0 && group.textContent.toLowerCase().includes(query);
+        const memoryHit = Boolean(group.querySelector(".memory-panel")?.textContent?.toLowerCase().includes(query));
+        const themeHit = Boolean(group.querySelector(".theme-gallery")?.textContent?.toLowerCase().includes(query));
+        const visible = groupDirectMatch || rowMatchCount > 0 || nonSettingHit || memoryHit || themeHit;
+        group.hidden = !visible;
+        if (visible) paneMatch = true;
+      }
+      pane.hidden = !paneMatch;
+      if (paneMatch) anyPane = true;
+    }
+    if (empty) empty.hidden = anyPane;
+  }
+
+  function swatchBlock(color, radius) {
+    const el = document.createElement("span");
+    el.className = "theme-swatch-dot";
+    el.style.background = toHex(color);
+    if (radius) el.style.borderRadius = radius;
+    return el;
+  }
+
+  function renderThemeGallery(currentThemeId) {
+    const gallery = $("theme-gallery");
+    if (!gallery) return;
+    gallery.replaceChildren(
+      ...THEMES.map((theme) => {
+        const active = theme.id === currentThemeId;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "theme-card";
+        card.setAttribute("role", "radio");
+        card.setAttribute("aria-checked", String(active));
+        card.dataset.theme = theme.id;
+
+        const preview = document.createElement("div");
+        preview.className = "theme-preview";
+        const lightHalf = document.createElement("div");
+        lightHalf.className = "theme-half";
+        lightHalf.style.background = toHex(theme.window.light.bg);
+        lightHalf.style.borderColor = toHex(theme.window.light.border);
+        const lightCard = document.createElement("div");
+        lightCard.className = "theme-mini-card";
+        lightCard.style.background = toHex(theme.window.light.raised);
+        lightCard.append(swatchBlock(theme.window.light.primary), swatchBlock(theme.window.light.ink));
+        lightHalf.append(lightCard);
+
+        const darkHalf = document.createElement("div");
+        darkHalf.className = "theme-half";
+        darkHalf.style.background = toHex(theme.window.dark.bg);
+        darkHalf.style.borderColor = toHex(theme.window.dark.border);
+        const darkCard = document.createElement("div");
+        darkCard.className = "theme-mini-card";
+        darkCard.style.background = toHex(theme.window.dark.raised);
+        darkCard.append(swatchBlock(theme.window.dark.primary), swatchBlock(theme.window.dark.glow));
+        darkHalf.append(darkCard);
+
+        preview.append(lightHalf, darkHalf);
+
+        const meta = document.createElement("div");
+        meta.className = "theme-meta";
+        const name = document.createElement("span");
+        name.className = "theme-name";
+        name.textContent = t(`themes.${theme.id}.name`);
+        const desc = document.createElement("span");
+        desc.className = "theme-desc";
+        desc.textContent = t(`themes.${theme.id}.describe`);
+        meta.append(name, desc);
+
+        card.append(preview, meta);
+        card.addEventListener("click", () => selectTheme(theme.id));
+        return card;
+      }),
+    );
+  }
+
+  async function selectTheme(themeId) {
+    showNote("theme-note", null);
+    try {
+      const result = await window.speakmax.setTheme(themeId);
+      showNote("theme-note", result.note ?? null);
+    } catch (error) {
+      showNote("theme-note", t("preferences.themeFailed", { reason: describeError(error) }), "problem");
+    }
+    await refresh();
+  }
+
+  // ---------- 通用与外观：主题、界面语言、开机启动 ----------
 
   function renderGeneral(setup) {
     fillSelect(
@@ -157,6 +272,7 @@ export function createSettings({ refresh }) {
       setup.theme.choices.map((id) => [id, t(`themes.${id}.name`)]),
       setup.theme.value,
     );
+    renderThemeGallery(setup.theme.value);
     // 跟随系统，再列出每种语言（名字用它自己的语言写）
     fillSelect(
       $("language"),
@@ -417,17 +533,7 @@ export function createSettings({ refresh }) {
     $(id).hidden = !message;
   }
 
-  $("theme").addEventListener("change", async (event) => {
-    showNote("general-problem", null);
-    showNote("theme-note", null);
-    try {
-      const result = await window.speakmax.setTheme(event.target.value);
-      showNote("theme-note", result.note ?? null);
-    } catch (error) {
-      showNote("general-problem", t("preferences.themeFailed", { reason: describeError(error) }), "problem");
-    }
-    await refresh();
-  });
+  $("theme").addEventListener("change", (event) => selectTheme(event.target.value));
 
   // 换了语言：主进程把这个窗口按新的语言重新加载，回到这一页；被环境变量盖着时语言不变，留在这里说一句
   $("language").addEventListener("change", async (event) => {
@@ -457,50 +563,46 @@ export function createSettings({ refresh }) {
 
   // 录音时在悬浮条上预览暂定文字：存下来就行，服务端下一次录音现看开关
   $("live-preview").addEventListener("change", async (event) => {
-    showNote("general-problem", null);
     showNote("live-preview-note", null);
     try {
       const result = await window.speakmax.setLivePreview(event.target.checked);
       showNote("live-preview-note", result.note ?? null);
     } catch (error) {
-      showNote("general-problem", t("preferences.livePreviewFailed", { reason: describeError(error) }), "problem");
+      showNote("live-preview-note", t("preferences.livePreviewFailed", { reason: describeError(error) }), "problem");
     }
     await refresh();
   });
 
   $("context-aware").addEventListener("change", async (event) => {
-    showNote("general-problem", null);
     showNote("context-aware-note", null);
     try {
       const result = await window.speakmax.setContextAware(event.target.checked);
       showNote("context-aware-note", result.note ?? null);
     } catch (error) {
-      showNote("general-problem", t("preferences.contextAwareFailed", { reason: describeError(error) }), "problem");
+      showNote("context-aware-note", t("preferences.contextAwareFailed", { reason: describeError(error) }), "problem");
     }
     await refresh();
   });
 
   $("auto-learn").addEventListener("change", async (event) => {
-    showNote("general-problem", null);
     showNote("auto-learn-note", null);
     try {
       const result = await window.speakmax.setAutoLearn(event.target.checked);
       showNote("auto-learn-note", result.note ?? null);
     } catch (error) {
-      showNote("general-problem", t("preferences.autoLearnFailed", { reason: describeError(error) }), "problem");
+      showNote("auto-learn-note", t("preferences.autoLearnFailed", { reason: describeError(error) }), "problem");
     }
     await refresh();
   });
 
   $("memory-resurfacing").addEventListener("change", async (event) => {
-    showNote("general-problem", null);
     showNote("memory-resurfacing-note", null);
     try {
       const result = await window.speakmax.setMemoryResurfacing(event.target.checked);
       showNote("memory-resurfacing-note", result.note ?? null);
     } catch (error) {
       showNote(
-        "general-problem",
+        "memory-resurfacing-note",
         t("preferences.memoryResurfacingFailed", { reason: describeError(error) }),
         "problem",
       );
@@ -826,13 +928,12 @@ export function createSettings({ refresh }) {
   });
 
   $("bar-hint").addEventListener("change", async (event) => {
-    showNote("hotkeys-problem", null);
     showNote("bar-hint-note", null);
     try {
       const result = await window.speakmax.setBarHint(event.target.checked ? "on" : "off");
       showNote("bar-hint-note", result.note ?? null);
     } catch (error) {
-      showNote("hotkeys-problem", t("preferences.barHintFailed", { reason: describeError(error) }), "problem");
+      showNote("bar-hint-note", t("preferences.barHintFailed", { reason: describeError(error) }), "problem");
     }
     await refresh();
   });
@@ -929,6 +1030,7 @@ export function createSettings({ refresh }) {
   for (const item of dialog.querySelectorAll(".menu-item")) {
     item.addEventListener("click", () => showPane(item.dataset.pane));
   }
+  $("settings-search")?.addEventListener("input", (event) => applySearchFilter(event.target.value));
   $("settings-close").addEventListener("click", () => dialog.close());
   // 点对话框外面的那层暗底也关掉
   dialog.addEventListener("click", (event) => {
