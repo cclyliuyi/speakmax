@@ -40,9 +40,10 @@ Built on a fast, local-first voice input core, **SpeakMax** introduces major upg
 ### 2. Voice-Command Note Lookup
 - Speak a trigger phrase to surface the Top 5 relevant memory cards straight from your notes and history without false triggers on regular dictation.
 
-### 3. Cursor Context Awareness & Auto-Learning Dictionary
+### 3. Cursor Context Awareness, Dynamic Hotword Injection & Auto-Learning Dictionary
 - **Live Cursor & Window Context**: Reads surrounding text and the active window title at dictation start to disambiguate names, acronyms, and bilingual terminology (automatically bypassed in Private mode).
-- **Post-Paste Edit Tracking & Mistake Mapping**: Tracks manual corrections right after pasting—handling IME pauses, backspaces, and Chinese homophones—to learn new terms and persist `"mistake -> target"` correction pairs, complete with pinned entries and dynamic hotword injection.
+- **Dynamic Context-Aware Hotword Injection**: Because on-device ASR models (such as Qwen3-ASR) have a bounded hotword budget, SpeakMax locks your top 20 pinned/recently learned terms and dynamically scores and re-ranks the rest of your personal vocabulary before first-pass ASR using active window titles, cursor-adjacent English tokens and CJK bigrams, domain hints, and historical correction targets (`corrections.json`)—pushing the terms you are most likely to say right now into the ASR hotword window. Meanwhile, the second-pass LLM refiner keeps the original vocabulary order intact to maximize Prompt Cache hit rates.
+- **Post-Paste Edit Tracking & Mistake Mapping**: Tracks manual corrections right after pasting—handling IME pauses, backspaces, and Chinese homophones—to learn new terms and persist `"mistake -> target"` correction pairs, complete with pinned entries and large-vocabulary management.
 
 ### 4. Qwen3-ASR 1.7B & Persistent Custom Model Workflows
 - Supports **Qwen3-ASR 0.6B / 1.7B** on-device transcription for high-accuracy bilingual speech recognition.
