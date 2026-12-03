@@ -1,3 +1,5 @@
+import { toHex } from "../../themes/color.mjs";
+import { THEMES } from "../../themes/index.mjs";
 import { localize, t } from "../shared/i18n.mjs";
 import { createEngine } from "./engine/page.mjs";
 import { createHistory } from "./history.mjs";
@@ -83,9 +85,35 @@ function renderBanner(current) {
   banner.hidden = false;
 }
 
+function renderSidebarThemes(currentThemeId) {
+  const container = $("sidebar-theme-dots");
+  if (!container) return;
+  container.replaceChildren(
+    ...THEMES.map((theme) => {
+      const active = theme.id === currentThemeId;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sidebar-theme-btn";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", String(active));
+      const label = t(`themes.${theme.id}.name`);
+      btn.setAttribute("aria-label", label);
+      btn.title = `${label} · ${t(`themes.${theme.id}.describe`)}`;
+      btn.style.background = `linear-gradient(135deg, ${toHex(theme.window.light.primary)} 0%, ${toHex(theme.window.dark.bg)} 52%, ${toHex(theme.window.dark.primary)} 100%)`;
+      btn.addEventListener("click", async () => {
+        if (theme.id === setup?.theme?.value) return;
+        await window.speakmax.setTheme(theme.id);
+        await refreshSetup();
+      });
+      return btn;
+    }),
+  );
+}
+
 async function refreshSetup() {
   setup = await window.speakmax.getSetup();
   renderBanner(setup);
+  renderSidebarThemes(setup.theme?.value);
   home.renderIntelligence(setup);
   settings.render(setup);
   engine.render(setup);
