@@ -160,14 +160,14 @@ const settingsIn = () => join(dir, "settings.json");
 const stored = () => JSON.parse(readFileSync(settingsIn(), "utf8"));
 
 test("旧设置换算：hotkey 的旧 id 换成 hotkey.dictate 的组合、删掉 hotkey，别的设置不动；再跑一遍什么都不变", () => {
-  writeFileSync(settingsIn(), '{"theme":"indigo","hotkey":"right_command"}\n');
+  writeFileSync(settingsIn(), '{"theme":"cyber-indigo","hotkey":"right_command"}\n');
   assert.deepEqual(migrateLegacySettings(settingsIn()), {
     from: "hotkey",
     to: "hotkey.dictate",
     value: "right_command",
     stored: ["MetaRight"],
   });
-  assert.deepEqual(stored(), { theme: "indigo", "hotkey.dictate": ["MetaRight"] });
+  assert.deepEqual(stored(), { theme: "cyber-indigo", "hotkey.dictate": ["MetaRight"] });
   assert.deepEqual(resolveSettings({ file: settingsIn(), env: {} })["hotkey.dictate"], {
     value: '["MetaRight"]',
     source: "file",
@@ -178,9 +178,9 @@ test("旧设置换算：hotkey 的旧 id 换成 hotkey.dictate 的组合、删�
 });
 
 test("旧设置文件开头带 BOM（Windows 上手改过的）：照样换算", () => {
-  writeFileSync(settingsIn(), '\uFEFF{"theme":"indigo","hotkey":"right_alt"}\n');
+  writeFileSync(settingsIn(), '\uFEFF{"theme":"cyber-indigo","hotkey":"right_alt"}\n');
   assert.equal(migrateLegacySettings(settingsIn())?.to, "hotkey.dictate");
-  assert.deepEqual(stored(), { theme: "indigo", "hotkey.dictate": ["AltRight"] });
+  assert.deepEqual(stored(), { theme: "cyber-indigo", "hotkey.dictate": ["AltRight"] });
 });
 
 test("六个旧 id 都换：两个系统的写在一起，Mac 的设置搬到 Windows 上照样换（绑不绑得上由下发前那道查）", () => {

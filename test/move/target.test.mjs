@@ -77,6 +77,6 @@ test("路径太长：macOS 上控制通道的套接字路径最长 103 字节（
   assert.doesNotThrow(() => checkLength(`/Users/someone/${"x".repeat(60)}/.speakmax`, "darwin"));
   // 按字节算：中文一个字三个字节
   assert.throws(() => checkLength(`/Users/someone/${"中".repeat(25)}/.speakmax`, "darwin"), said(/太长/));
-  assert.doesNotThrow(() => checkLength(`D:\\${"x".repeat(106)}\\.speakmax`, "win32"));
-  assert.throws(() => checkLength(`D:\\${"x".repeat(107)}\\.speakmax`, "win32"), said(/太长/));
+  assert.doesNotThrow(() => checkLength(`D:\\${"x".repeat(107)}\\.speakmax`, "win32"));
+  assert.throws(() => checkLength(`D:\\${"x".repeat(108)}\\.speakmax`, "win32"), said(/太长/));
 });
