@@ -3,7 +3,7 @@
 // 桌面和手机是同一套：流体的值写成 clamp(手机, 视口宽度, 宽屏)，少数特例在组件里按断点覆盖。
 // 第一步只收纳、不改观感：值照搬原来写在 JSX 和 styles.css 里的，只并了肉眼看不出的几处（README.md 的合并记录）。
 
-import cinnabar from "../themes/cinnabar.mjs";
+import cinnabar from "../themes/warm-paper.mjs";
 import { BAR_DROP, EASE_OUT, FONT_DISPLAY, FONT_MONO, FONT_ROUNDED, FONT_TEXT, RADIUS, SPACE_UNIT } from "./base.mjs";
 import { fluid } from "./css.mjs";
 

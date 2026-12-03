@@ -1,0 +1,47 @@
+// 极客暗夜风（Cyber Indigo · Linear / Raycast 灵感）：冷霜白与午夜曜石底色，搭配电光靛紫与冰蓝微光。
+
+export default {
+  id: "cyber-indigo",
+  bar: {
+    surface: "oklch(0.15 0.016 268)",
+    edge: "oklch(0.34 0.022 268)",
+    ink: "oklch(0.96 0.006 255)",
+    muted: "oklch(0.75 0.018 260)",
+    ghost: "oklch(0.31 0.022 268)",
+    live: "oklch(0.78 0.14 235)",
+    working: "oklch(0.75 0.16 278)",
+    go: "oklch(0.78 0.14 235)",
+    onGo: "oklch(0.15 0.016 268)",
+    problem: "oklch(0.84 0.15 78)",
+  },
+  window: {
+    light: {
+      bg: "oklch(0.98 0.004 250)",
+      raised: "oklch(0.945 0.008 250)",
+      border: "oklch(0.89 0.01 250)",
+      ink: "oklch(0.2 0.02 260)",
+      ink2: "oklch(0.45 0.02 260)",
+      primary: "oklch(0.47 0.2 274)",
+      onPrimary: "oklch(0.99 0.002 250)",
+      ok: "oklch(0.49 0.13 162)",
+      problem: "oklch(0.5 0.15 48)",
+      glow: "oklch(0.5 0.17 240)",
+      aura: "oklch(0.89 0.06 274)",
+      aura2: "oklch(0.9 0.055 235)",
+    },
+    dark: {
+      bg: "oklch(0.15 0.016 268)",
+      raised: "oklch(0.21 0.02 268)",
+      border: "oklch(0.3 0.022 268)",
+      ink: "oklch(0.95 0.006 255)",
+      ink2: "oklch(0.73 0.018 260)",
+      primary: "oklch(0.75 0.16 278)",
+      onPrimary: "oklch(0.15 0.016 268)",
+      ok: "oklch(0.8 0.13 162)",
+      problem: "oklch(0.84 0.15 78)",
+      glow: "oklch(0.78 0.14 235)",
+      aura: "oklch(0.27 0.08 278)",
+      aura2: "oklch(0.25 0.065 230)",
+    },
+  },
+};

@@ -102,7 +102,7 @@ test("0.13 以前的设置文件（热键存的是旧 id）：直接跑命令，
   const dir = mkdtempSync(join(tmpdir(), "sm-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const settingsFile = resolvePaths({ SPEAKMAX_HOME: dir }).settingsFile;
-  writeFileSync(settingsFile, '{"hotkey":"right_control","theme":"indigo"}\n');
+  writeFileSync(settingsFile, '{"hotkey":"right_control","theme":"cyber-indigo"}\n');
   // 终端的 LC_ALL、LC_MESSAGES 会盖过下面指定的 LANG，拿掉它们，免得输出换成别的语言
   const {
     SPEAKMAX_HOTKEY: _old,
@@ -119,7 +119,7 @@ test("0.13 以前的设置文件（热键存的是旧 id）：直接跑命令，
   // 键帽 Mac 上写右⌃，Windows 上写右 Ctrl
   assert.match(result.stdout, /hotkey\.dictate\s+\["ControlRight"\]\s+右(⌃| Ctrl) · 存在设置文件里/);
   assert.deepEqual(JSON.parse(readFileSync(settingsFile, "utf8")), {
-    theme: "indigo",
+    theme: "cyber-indigo",
     "hotkey.dictate": ["ControlRight"],
   });
   // 换算记进日志：升级后命令行往往比 App 先跑，App 那边就看不到旧设置了

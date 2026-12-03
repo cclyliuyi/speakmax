@@ -34,19 +34,19 @@ test("id 和每种语言里的名字都不重复；默认的那一套在册；�
   }
   assert.deepEqual(
     THEMES.map((theme) => theme.id),
-    ["ink", "cinnabar", "indigo"],
+    ["typeless", "warm-paper", "cyber-indigo", "pastel-synth", "neon-terminal"],
   );
   assert.equal(findTheme(DEFAULT_THEME).id, DEFAULT_THEME);
-  assert.equal(findTheme("cinnabar").id, "cinnabar");
-  assert.equal(findTheme("朱砂").id, "cinnabar");
-  assert.equal(findTheme("Cinnabar").id, "cinnabar");
+  assert.equal(findTheme("warm-paper").id, "warm-paper");
+  assert.equal(findTheme("暖纸人文").id, "warm-paper");
+  assert.equal(findTheme("Warm Paper").id, "warm-paper");
   assert.equal(findTheme("neon"), null);
   // 对象自带的属性名不是主题
   assert.equal(findTheme("constructor"), null);
 });
 
-test("朱砂：正在听和整理中是同一种红。整理中不能变回白色，那样看起来像主题没生效", () => {
-  const { bar } = findTheme("cinnabar");
+test("暖纸人文：正在听、整理中与完成采用同一种陶土橘，保持连贯的暖色状态反馈", () => {
+  const { bar } = findTheme("warm-paper");
   assert.equal(bar.working, bar.live);
   assert.equal(bar.go, bar.live);
 });
@@ -93,7 +93,7 @@ test("窗口的渐变和光晕也要读得清：主按钮的字叠在渐变两�
 });
 
 test("themeCss：悬浮条一组，窗口浅色一组，深色那组放在跟随系统的条件里；token 名按约定换成 CSS 变量名", () => {
-  const theme = findTheme("ink");
+  const theme = findTheme("typeless");
   const css = themeCss(theme);
   const [base, dark] = css.split("@media (prefers-color-scheme: dark)");
   for (const name of Object.keys(BAR_TOKENS)) assert.ok(base.includes(`: ${theme.bar[name]};`), name);

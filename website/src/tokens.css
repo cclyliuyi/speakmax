@@ -32,20 +32,20 @@
   --color-line: oklch(0.9 0.008 255);
   --color-link: oklch(0.47 0.11 255);
   --color-seal: oklch(0.4 0.075 255);
-  --color-cinnabar: oklch(0.56 0.19 32);
-  --color-cinnabar-glow: oklch(0.74 0.17 32);
-  --color-cinnabar-text: oklch(0.56 0.19 32);
+  --color-cinnabar: oklch(0.55 0.17 36);
+  --color-cinnabar-glow: oklch(0.75 0.15 40);
+  --color-cinnabar-text: oklch(0.55 0.17 36);
 
   /* 纯白：深色插画（终端）里的字和半透明的刻线、语音方式徽标上的字 */
   --color-white: oklch(1 0 0);
 
   /* 演示用的悬浮条照 App 的朱砂主题画：颜色从 src/themes/cinnabar.mjs 取，App 改色这里跟着变 */
-  --color-bar-surface: oklch(0.17 0.008 32);
-  --color-bar-edge: oklch(0.34 0.012 32);
-  --color-bar-ghost: oklch(0.32 0.014 32);
-  --color-bar-live: oklch(0.74 0.17 32);
-  --color-bar-ink: oklch(0.97 0.004 32);
-  --color-bar-muted: oklch(0.75 0.012 32);
+  --color-bar-surface: oklch(0.17 0.01 52);
+  --color-bar-edge: oklch(0.34 0.014 52);
+  --color-bar-ghost: oklch(0.32 0.015 52);
+  --color-bar-live: oklch(0.75 0.16 38);
+  --color-bar-ink: oklch(0.97 0.006 72);
+  --color-bar-muted: oklch(0.75 0.014 68);
 
   /* 插画里的终端窗口：近黑的底、浅灰的字、提亮的靛青 */
   --color-terminal: oklch(0.17 0.012 255);
@@ -167,7 +167,7 @@
     --color-ink-2: oklch(0.74 0.015 255);
     --color-line: oklch(0.3 0.015 255);
     --color-link: oklch(0.8 0.09 255);
-    --color-cinnabar-text: oklch(0.74 0.17 32);
+    --color-cinnabar-text: oklch(0.75 0.15 40);
   }
 }
 
@@ -179,7 +179,7 @@
   --color-ink-2: oklch(0.78 0.02 255);
   --color-line: oklch(1 0 0 / 0.14);
   --color-link: oklch(0.82 0.09 230);
-  --color-cinnabar-text: oklch(0.74 0.17 32);
+  --color-cinnabar-text: oklch(0.75 0.15 40);
 
   /* 印章色在近黑上要提亮，不然勾看不见 */
   --color-seal: oklch(0.8 0.07 255);

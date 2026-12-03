@@ -223,15 +223,15 @@ test("一次都没说过时不列统计", () => {
 test("面板：后台应用报了主题就写上，叫得出名字的写名字；旧版本不报就不写", () => {
   const withTheme = (theme) =>
     renderStatus({ status: { ...ready, theme }, version: "0.1.0", settings, stats: noStats }, plain);
-  assert.match(withTheme("indigo"), /主题\s+靛青（indigo）/);
+  assert.match(withTheme("cyber-indigo"), /主题\s+极客暗夜（cyber-indigo）/);
   assert.match(withTheme("neon"), /主题\s+neon\n/);
   assert.doesNotMatch(renderStatus({ status: ready, version: "0.1.0", settings, stats: noStats }, plain), /主题/);
   // 设置里写的和正在用的不一样（手改了文件，或者启动它的环境里带着环境变量）
   const pending = renderStatus(
     {
-      status: { ...ready, theme: "ink" },
+      status: { ...ready, theme: "typeless" },
       version: "0.1.0",
-      settings: { ...settings, theme: { value: "indigo", source: "file" } },
+      settings: { ...settings, theme: { value: "cyber-indigo", source: "file" } },
       stats: noStats,
     },
     plain,

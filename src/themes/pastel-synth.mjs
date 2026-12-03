@@ -1,0 +1,47 @@
+// 潮玩马卡龙风（Pastel Synth · Catppuccin 灵感）：柔和薰衣草奶白与 Mocha 深紫灰，配薄荷青与樱花粉渐变。
+
+export default {
+  id: "pastel-synth",
+  bar: {
+    surface: "oklch(0.19 0.024 278)",
+    edge: "oklch(0.36 0.03 278)",
+    ink: "oklch(0.95 0.015 278)",
+    muted: "oklch(0.75 0.024 278)",
+    ghost: "oklch(0.33 0.028 278)",
+    live: "oklch(0.82 0.13 162)",
+    working: "oklch(0.78 0.14 298)",
+    go: "oklch(0.82 0.13 162)",
+    onGo: "oklch(0.19 0.024 278)",
+    problem: "oklch(0.83 0.14 68)",
+  },
+  window: {
+    light: {
+      bg: "oklch(0.975 0.008 285)",
+      raised: "oklch(0.94 0.014 285)",
+      border: "oklch(0.88 0.018 285)",
+      ink: "oklch(0.23 0.03 275)",
+      ink2: "oklch(0.45 0.03 275)",
+      primary: "oklch(0.49 0.19 298)",
+      onPrimary: "oklch(0.985 0.005 285)",
+      ok: "oklch(0.48 0.14 162)",
+      problem: "oklch(0.5 0.16 45)",
+      glow: "oklch(0.51 0.17 335)",
+      aura: "oklch(0.9 0.055 300)",
+      aura2: "oklch(0.91 0.05 190)",
+    },
+    dark: {
+      bg: "oklch(0.19 0.024 278)",
+      raised: "oklch(0.25 0.028 278)",
+      border: "oklch(0.34 0.03 278)",
+      ink: "oklch(0.94 0.015 278)",
+      ink2: "oklch(0.74 0.025 278)",
+      primary: "oklch(0.78 0.14 298)",
+      onPrimary: "oklch(0.19 0.024 278)",
+      ok: "oklch(0.82 0.13 158)",
+      problem: "oklch(0.83 0.14 68)",
+      glow: "oklch(0.79 0.14 340)",
+      aura: "oklch(0.3 0.075 300)",
+      aura2: "oklch(0.28 0.06 195)",
+    },
+  },
+};

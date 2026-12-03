@@ -50,8 +50,8 @@ test("设置逐项列出现在的值、从哪来、能填什么，后面是文�
   assert.match(text, /contextAware\s+on\s+显示 · 默认/);
   assert.match(text, /autoLearn\s+on\s+显示 · 默认/);
   assert.match(text, /dockIcon\s+on\s+显示 · 默认/);
-  assert.match(text, /theme\s+ink\s+墨 · 默认/);
-  assert.match(text, /ink \/ cinnabar \/ indigo/);
+  assert.match(text, /theme\s+typeless\s+Typeless 极简 · 默认/);
+  assert.match(text, /typeless \/ warm-paper \/ cyber-indigo \/ pastel-synth \/ neon-terminal/);
   // 示例按系统写（Windows 上没有 fn）
   assert.match(text, /speakmax config set hotkey\.dictate (Fn\+Space|ControlRight)/);
   assert.match(text, /speakmax config unset hotkey\.dictate/);
@@ -61,19 +61,19 @@ test("设置逐项列出现在的值、从哪来、能填什么，后面是文�
 });
 
 test("主题：一行一套，现在用的那套打一个点；终端支持 24 位色时画出那一套悬浮条的样子", () => {
-  const view = { themes: THEMES, setting: { value: "cinnabar", source: "file" } };
+  const view = { themes: THEMES, setting: { value: "warm-paper", source: "file" } };
   const text = renderThemes(view, plain);
   assert.match(text, /^主题\n/);
-  assert.match(text, /\n {4}ink\s+墨\s+黑白/);
-  assert.match(text, /\n {2}● cinnabar\s+朱砂\s+一种暖红/);
-  assert.match(text, /现在用的是朱砂（cinnabar） · 存在设置文件里/);
+  assert.match(text, /\n {4}typeless\s+Typeless 极简/);
+  assert.match(text, /\n {2}● warm-paper\s+暖纸人文/);
+  assert.match(text, /现在用的是暖纸人文（warm-paper） · 存在设置文件里/);
   // 举的例子是另一套，不是已经在用的这套
-  assert.match(text, /换一套：speakmax theme ink/);
+  assert.match(text, /换一套：speakmax theme typeless/);
   assert.ok(!text.includes("\x1b["));
 
   const painted = renderThemes(view, { ...plain, color: true, truecolor: true });
-  // 朱砂的声波是那种暖红：oklch(0.74 0.17 32)
-  assert.ok(painted.includes("\x1b[38;2;255;124;99m"), JSON.stringify(painted));
+  // 暖纸人文的声波是陶土橘：oklch(0.75 0.16 38)
+  assert.ok(painted.includes("\x1b[38;2;255;133;95m"), JSON.stringify(painted));
   assert.equal(painted.split("\x1b[48;2;").length - 1 >= THEMES.length, true);
   // 只开了普通颜色、没有 24 位色时不画
   assert.ok(!renderThemes(view, { ...plain, color: true, truecolor: false }).includes("[48;2;"));

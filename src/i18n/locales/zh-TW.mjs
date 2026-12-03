@@ -304,17 +304,25 @@ export default {
     "prefix": "它是「{action}」的組合 {chord} 的一部分：按那個組合時會先觸發這個"
   },
   "themes": {
-    "ink": {
-      "name": "墨",
-      "describe": "黑白。狀態靠形狀和動作來說，只有出錯才出現顏色"
+    "typeless": {
+      "name": "Typeless 極簡",
+      "describe": "極簡紙感淺白與高對比深曜石雙套精調，剋制靛紫微光點亮聲波與按鈕"
     },
-    "cinnabar": {
-      "name": "硃砂",
-      "describe": "一種暖紅，用在聲波和最主要的按鈕上"
+    "warm-paper": {
+      "name": "暖紙人文",
+      "describe": "Claude 風格：溫潤米白與深焙炭底搭配陶土橘主色，久看柔和護眼"
     },
-    "indigo": {
-      "name": "靛青",
-      "describe": "顏色代表階段：綠是在聽，藍紫是在整理，琥珀是出了問題"
+    "cyber-indigo": {
+      "name": "極客暗夜",
+      "describe": "Linear / Raycast 風格：冷霜白與午夜曜石底搭配電光靛紫微光"
+    },
+    "pastel-synth": {
+      "name": "潮玩馬卡龍",
+      "describe": "Catppuccin 風格：柔和薰衣草奶白與 Mocha 深紫灰配薄荷青點綴"
+    },
+    "neon-terminal": {
+      "name": "終端賽博",
+      "describe": "OpenCode / Warp 風格：高對比終端石板底搭配熒光翡翠青綠與琥珀金"
     }
   },
   "providers": {

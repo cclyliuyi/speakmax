@@ -1,0 +1,47 @@
+// 暖纸人文风（Warm Paper · Claude 灵感）：温润米白与深焙炭底，陶土橘作为主色调，久看舒适不刺眼。
+
+export default {
+  id: "warm-paper",
+  bar: {
+    surface: "oklch(0.17 0.01 52)",
+    edge: "oklch(0.34 0.014 52)",
+    ink: "oklch(0.97 0.006 72)",
+    muted: "oklch(0.75 0.014 68)",
+    ghost: "oklch(0.32 0.015 52)",
+    live: "oklch(0.75 0.16 38)",
+    working: "oklch(0.75 0.16 38)",
+    go: "oklch(0.75 0.16 38)",
+    onGo: "oklch(0.17 0.01 52)",
+    problem: "oklch(0.86 0.15 88)",
+  },
+  window: {
+    light: {
+      bg: "oklch(0.985 0.008 75)",
+      raised: "oklch(0.952 0.012 75)",
+      border: "oklch(0.89 0.014 70)",
+      ink: "oklch(0.22 0.02 55)",
+      ink2: "oklch(0.46 0.02 55)",
+      primary: "oklch(0.55 0.17 36)",
+      onPrimary: "oklch(0.99 0.004 75)",
+      ok: "oklch(0.5 0.12 155)",
+      problem: "oklch(0.5 0.13 82)",
+      glow: "oklch(0.55 0.15 56)",
+      aura: "oklch(0.91 0.045 55)",
+      aura2: "oklch(0.92 0.04 82)",
+    },
+    dark: {
+      bg: "oklch(0.18 0.012 55)",
+      raised: "oklch(0.24 0.014 55)",
+      border: "oklch(0.32 0.016 55)",
+      ink: "oklch(0.95 0.008 75)",
+      ink2: "oklch(0.74 0.015 70)",
+      primary: "oklch(0.75 0.15 40)",
+      onPrimary: "oklch(0.18 0.012 55)",
+      ok: "oklch(0.8 0.13 155)",
+      problem: "oklch(0.86 0.15 88)",
+      glow: "oklch(0.79 0.13 64)",
+      aura: "oklch(0.28 0.055 42)",
+      aura2: "oklch(0.26 0.04 72)",
+    },
+  },
+};

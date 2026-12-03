@@ -71,7 +71,7 @@ export const settings = {
   memoryEmbedModel: { value: "", source: "default" },
   memoryThreshold: { value: "medium", source: "default" },
   dockIcon: { value: "on", source: "default" },
-  theme: { value: "ink", source: "default" },
+  theme: { value: "typeless", source: "default" },
   language: { value: "system", source: "default" },
 };
 export const noStats = { today: null, total: null };

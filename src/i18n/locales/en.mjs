@@ -197,9 +197,26 @@ export default {
   },
 
   themes: {
-    ink: { name: "Ink", describe: "Black and white. Shape and motion show the state; color only for errors" },
-    cinnabar: { name: "Cinnabar", describe: "A warm red on the wave and the main buttons" },
-    indigo: { name: "Indigo", describe: "Color shows the stage: green listening, indigo refining, amber trouble" },
+    typeless: {
+      name: "Typeless",
+      describe: "Crisp paper light & obsidian dark with restrained electric indigo accents",
+    },
+    "warm-paper": {
+      name: "Warm Paper",
+      describe: "Claude-inspired warm cream & espresso charcoal with terracotta orange",
+    },
+    "cyber-indigo": {
+      name: "Cyber Indigo",
+      describe: "Linear & Raycast aesthetic with frost light, midnight dark, and indigo glow",
+    },
+    "pastel-synth": {
+      name: "Pastel Synth",
+      describe: "Catppuccin-inspired lavender cream & Mocha plum with mint accents",
+    },
+    "neon-terminal": {
+      name: "Neon Terminal",
+      describe: "OpenCode & Warp terminal contrast with neon emerald and amber gold",
+    },
   },
 
   providers: {

@@ -1378,28 +1378,30 @@ test("config unset：回到默认值", async () => {
 test("theme：列出有哪几套，标出现在用的是哪套、怎么换", async () => {
   const { speakmax, output, daemon } = harness();
   assert.equal(await speakmax("theme"), 0);
-  assert.match(output.out, /● ink\s+墨/);
-  assert.match(output.out, / {4}cinnabar\s+朱砂/);
-  assert.match(output.out, / {4}indigo\s+靛青/);
-  assert.match(output.out, /现在用的是墨（ink）.*默认/);
-  assert.match(output.out, /speakmax theme cinnabar/);
+  assert.match(output.out, /● typeless\s+Typeless 极简/);
+  assert.match(output.out, / {4}warm-paper\s+暖纸人文/);
+  assert.match(output.out, / {4}cyber-indigo\s+极客暗夜/);
+  assert.match(output.out, / {4}pastel-synth\s+潮玩马卡龙/);
+  assert.match(output.out, / {4}neon-terminal\s+终端赛博/);
+  assert.match(output.out, /现在用的是Typeless 极简（typeless）.*默认/);
+  assert.match(output.out, /speakmax theme warm-paper/);
   assert.deepEqual(daemon.calls, []);
 });
 
 test("theme <名字>：存进设置；在运行的话让它当场换，不重启；写 id 或写中文名都行", async () => {
   const { speakmax, output, daemon } = harness({ daemon: fakeDaemon({ running: READY }) });
-  assert.equal(await speakmax("theme", "朱砂"), 0);
-  assert.deepEqual(JSON.parse(readFileSync(paths.settingsFile, "utf8")), { theme: "cinnabar" });
+  assert.equal(await speakmax("theme", "暖纸人文"), 0);
+  assert.deepEqual(JSON.parse(readFileSync(paths.settingsFile, "utf8")), { theme: "warm-paper" });
   assert.deepEqual(daemon.calls, ["reload-theme"]);
-  assert.match(output.out, /主题换成了朱砂（cinnabar）/);
+  assert.match(output.out, /主题换成了暖纸人文（warm-paper）/);
   assert.match(output.out, /已经生效/);
 
   assert.equal(await speakmax("theme"), 0);
-  assert.match(output.out, /● cinnabar\s+朱砂/);
-  assert.match(output.out, /现在用的是朱砂（cinnabar）.*存在设置文件里/);
+  assert.match(output.out, /● warm-paper\s+暖纸人文/);
+  assert.match(output.out, /现在用的是暖纸人文（warm-paper）.*存在设置文件里/);
 
   const idle = harness();
-  assert.equal(await idle.speakmax("theme", "indigo"), 0);
+  assert.equal(await idle.speakmax("theme", "cyber-indigo"), 0);
   assert.deepEqual(idle.daemon.calls, []);
   assert.match(idle.output.out, /下次启动生效/);
 });
@@ -1407,19 +1409,19 @@ test("theme <名字>：存进设置；在运行的话让它当场换，不重启
 test("theme：没有的那一套不存，说有哪几套，以 2 退出；多写了参数也是", async () => {
   const { speakmax, output, daemon } = harness({ daemon: fakeDaemon({ running: READY }) });
   assert.equal(await speakmax("theme", "neon"), 2);
-  assert.match(output.err, /ink \/ cinnabar \/ indigo/);
+  assert.match(output.err, /typeless \/ warm-paper \/ cyber-indigo \/ pastel-synth \/ neon-terminal/);
   assert.equal(existsSync(paths.settingsFile), false);
-  assert.equal(await speakmax("theme", "ink", "cinnabar"), 2);
+  assert.equal(await speakmax("theme", "typeless", "warm-paper"), 2);
   assert.deepEqual(daemon.calls, []);
 });
 
 test("theme：环境变量盖着时提醒；正在运行的那个带着环境变量启动的话，照实说它用的还是哪套", async () => {
-  const daemon = fakeDaemon({ running: READY, reloadTheme: () => ({ theme: "indigo" }) });
-  const { speakmax, output } = harness({ daemon, env: { SPEAKMAX_THEME: "indigo" } });
-  assert.equal(await speakmax("theme", "cinnabar"), 0);
+  const daemon = fakeDaemon({ running: READY, reloadTheme: () => ({ theme: "cyber-indigo" }) });
+  const { speakmax, output } = harness({ daemon, env: { SPEAKMAX_THEME: "cyber-indigo" } });
+  assert.equal(await speakmax("theme", "warm-paper"), 0);
   assert.match(output.out, /环境变量 SPEAKMAX_THEME 现在设着/);
   assert.doesNotMatch(output.out, /已经生效/);
-  assert.match(output.out, /用的还是靛青（indigo）.*SPEAKMAX_THEME/);
+  assert.match(output.out, /用的还是极客暗夜（cyber-indigo）.*SPEAKMAX_THEME/);
 });
 
 test("theme：正在运行的是不认识这条命令的旧版本：设置照存，说重启之后才换", async () => {
@@ -1430,21 +1432,21 @@ test("theme：正在运行的是不认识这条命令的旧版本：设置照存
     },
   });
   const { speakmax, output } = harness({ daemon });
-  assert.equal(await speakmax("theme", "cinnabar"), 0);
-  assert.deepEqual(JSON.parse(readFileSync(paths.settingsFile, "utf8")), { theme: "cinnabar" });
+  assert.equal(await speakmax("theme", "warm-paper"), 0);
+  assert.deepEqual(JSON.parse(readFileSync(paths.settingsFile, "utf8")), { theme: "warm-paper" });
   assert.doesNotMatch(output.out, /已经生效/);
   assert.match(output.out, /旧版本.*speakmax restart/);
 });
 
 test("config set theme / config unset theme：和 theme 命令一样当场换，不重启", async () => {
   const { speakmax, output, daemon } = harness({ daemon: fakeDaemon({ running: READY }) });
-  assert.equal(await speakmax("config", "set", "theme", "indigo"), 0);
+  assert.equal(await speakmax("config", "set", "theme", "cyber-indigo"), 0);
   assert.deepEqual(daemon.calls, ["reload-theme"]);
-  assert.match(output.out, /theme 改成了 indigo/);
+  assert.match(output.out, /theme 改成了 cyber-indigo/);
   assert.match(output.out, /已经生效/);
   assert.equal(await speakmax("config", "unset", "theme"), 0);
   assert.deepEqual(daemon.calls, ["reload-theme", "reload-theme"]);
-  assert.match(output.out, /theme 回到了默认值 ink/);
+  assert.match(output.out, /theme 回到了默认值 typeless/);
 });
 
 // ---------- 界面语言 ----------
@@ -1453,7 +1455,10 @@ test("英文：帮助、面板、用错了时的说法都是英文的", async ()
   const { speakmax, output } = harness({ daemon: fakeDaemon({ running: READY }), locale: "en" });
   assert.equal(await speakmax("help"), 0);
   assert.match(output.out, /^SpeakMax: press a hotkey, speak/);
-  assert.match(output.out, /speakmax theme <name> +Switch theme \(ink Ink \/ cinnabar Cinnabar \/ indigo Indigo\)/);
+  assert.match(
+    output.out,
+    /speakmax theme <name> +Switch theme \(typeless Typeless \/ warm-paper Warm Paper \/ cyber-indigo Cyber Indigo \/ pastel-synth Pastel Synth \/ neon-terminal Neon Terminal\)/,
+  );
   assert.match(output.out, /latest 20 by default/);
 
   assert.equal(await speakmax("status"), 0);
@@ -1562,9 +1567,9 @@ test("面板里写着界面语言：跟随系统时带上实际用的那种", as
 });
 
 test("面板里写着正在用的主题", async () => {
-  const { speakmax, output } = harness({ daemon: fakeDaemon({ running: { ...READY, theme: "cinnabar" } }) });
+  const { speakmax, output } = harness({ daemon: fakeDaemon({ running: { ...READY, theme: "warm-paper" } }) });
   assert.equal(await speakmax("status"), 0);
-  assert.match(output.out, /主题\s+朱砂（cinnabar）/);
+  assert.match(output.out, /主题\s+暖纸人文（warm-paper）/);
 });
 
 test("设置文件被改坏时，任何命令都先把这件事说清楚", async () => {

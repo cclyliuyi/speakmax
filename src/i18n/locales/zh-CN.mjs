@@ -190,9 +190,11 @@ export default {
   },
 
   themes: {
-    ink: { name: "墨", describe: "黑白。状态靠形状和动作来说，只有出错才出现颜色" },
-    cinnabar: { name: "朱砂", describe: "一种暖红，用在声波和最主要的按钮上" },
-    indigo: { name: "靛青", describe: "颜色代表阶段：绿是在听，蓝紫是在整理，琥珀是出了问题" },
+    typeless: { name: "Typeless 极简", describe: "极简纸感浅白与高对比深曜石双套精调，克制靛紫微光点亮声波与按钮" },
+    "warm-paper": { name: "暖纸人文", describe: "Claude 风格：温润米白与深焙炭底搭配陶土橘主色，久看柔和护眼" },
+    "cyber-indigo": { name: "极客暗夜", describe: "Linear / Raycast 风格：冷霜白与午夜曜石底搭配电光靛紫微光" },
+    "pastel-synth": { name: "潮玩马卡龙", describe: "Catppuccin 风格：柔和薰衣草奶白与 Mocha 深紫灰配薄荷青点缀" },
+    "neon-terminal": { name: "终端赛博", describe: "OpenCode / Warp 风格：高对比终端石板底搭配荧光翡翠青绿与琥珀金" },
   },
 
   providers: {

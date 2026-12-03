@@ -1,0 +1,47 @@
+// Typeless 极简风（默认）：干净的纸感浅白与高对比度深曜石双套精调，克制地以电光靛紫点亮交互与声波。
+
+export default {
+  id: "typeless",
+  bar: {
+    surface: "oklch(0.14 0.01 265)",
+    edge: "oklch(0.32 0.015 265)",
+    ink: "oklch(0.97 0.004 260)",
+    muted: "oklch(0.74 0.012 260)",
+    ghost: "oklch(0.3 0.016 265)",
+    live: "oklch(0.97 0.004 260)",
+    working: "oklch(0.76 0.15 268)",
+    go: "oklch(0.78 0.14 268)",
+    onGo: "oklch(0.14 0.01 265)",
+    problem: "oklch(0.84 0.15 82)",
+  },
+  window: {
+    light: {
+      bg: "oklch(0.99 0.002 260)",
+      raised: "oklch(0.96 0.004 260)",
+      border: "oklch(0.9 0.006 260)",
+      ink: "oklch(0.18 0.015 260)",
+      ink2: "oklch(0.45 0.015 260)",
+      primary: "oklch(0.48 0.19 266)",
+      onPrimary: "oklch(0.99 0.002 260)",
+      ok: "oklch(0.49 0.13 158)",
+      problem: "oklch(0.51 0.15 58)",
+      glow: "oklch(0.51 0.17 294)",
+      aura: "oklch(0.92 0.035 266)",
+      aura2: "oklch(0.93 0.03 210)",
+    },
+    dark: {
+      bg: "oklch(0.14 0.008 265)",
+      raised: "oklch(0.2 0.012 265)",
+      border: "oklch(0.28 0.014 265)",
+      ink: "oklch(0.96 0.004 260)",
+      ink2: "oklch(0.73 0.012 260)",
+      primary: "oklch(0.74 0.15 268)",
+      onPrimary: "oklch(0.14 0.008 265)",
+      ok: "oklch(0.8 0.13 158)",
+      problem: "oklch(0.84 0.15 82)",
+      glow: "oklch(0.77 0.14 295)",
+      aura: "oklch(0.25 0.065 268)",
+      aura2: "oklch(0.23 0.045 215)",
+    },
+  },
+};

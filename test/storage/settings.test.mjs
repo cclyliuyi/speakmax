@@ -72,7 +72,7 @@ test("没有文件也没有环境变量时全用默认值", () => {
     memoryEmbedModel: { value: "", source: "default" },
     memoryThreshold: { value: "medium", source: "default" },
     dockIcon: { value: "on", source: "default" },
-    theme: { value: "ink", source: "default" },
+    theme: { value: "typeless", source: "default" },
     language: { value: "system", source: "default" },
   });
 });
@@ -261,27 +261,27 @@ test("0.3 以前的写法照样认：设置文件里只写了 Gemini 的模型�
 });
 
 test("设置文件开头带 BOM（Windows PowerShell 5.1 的 Set-Content -Encoding utf8、老版记事本存的）：照样读，改一项后存成不带 BOM 的", () => {
-  writeFileSync(file, '\uFEFF{"theme":"indigo","localModelMemory":"5m"}\n');
+  writeFileSync(file, '\uFEFF{"theme":"cyber-indigo","localModelMemory":"5m"}\n');
   const settings = resolveSettings({ file, env: {} });
-  assert.deepEqual(settings.theme, { value: "indigo", source: "file" });
+  assert.deepEqual(settings.theme, { value: "cyber-indigo", source: "file" });
   assert.deepEqual(settings.localModelMemory, { value: "5m", source: "file" });
   saveSetting(file, "barHint", "off");
   const text = readFileSync(file, "utf8");
   assert.equal(text.startsWith("\uFEFF"), false);
-  assert.deepEqual(JSON.parse(text), { theme: "indigo", localModelMemory: "5m", barHint: "off" });
+  assert.deepEqual(JSON.parse(text), { theme: "cyber-indigo", localModelMemory: "5m", barHint: "off" });
 });
 
 test("热键写坏了也能用 config set 改回来：写入前的检查不读正要被换掉的那个旧值", () => {
-  writeFileSync(file, JSON.stringify({ "hotkey.dictate": ["AltRigth"], theme: "ink" }));
+  writeFileSync(file, JSON.stringify({ "hotkey.dictate": ["AltRigth"], theme: "typeless" }));
   assert.equal(saveSetting(file, "hotkey.dictate", "ControlRight").value, OTHER_HOTKEY);
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { "hotkey.dictate": ["ControlRight"], theme: "ink" });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { "hotkey.dictate": ["ControlRight"], theme: "typeless" });
 });
 
 test("overridingEnv：这一项现在被哪个环境变量盖着；没有就是 null", () => {
   assert.equal(overridingEnv("model", {}), null);
   assert.equal(overridingEnv("model", { GEMINI_MODEL: "x" }), "GEMINI_MODEL");
   assert.equal(overridingEnv("model", { GEMINI_MODEL: "x", SPEAKMAX_MODEL: "openai" }), "SPEAKMAX_MODEL");
-  assert.equal(overridingEnv("theme", { SPEAKMAX_THEME: "ink" }), "SPEAKMAX_THEME");
+  assert.equal(overridingEnv("theme", { SPEAKMAX_THEME: "typeless" }), "SPEAKMAX_THEME");
 });
 
 test("不认识的设置项、不认识的热键、不认识的思考档位都拒绝保存，并列出能填什么", () => {
@@ -292,22 +292,25 @@ test("不认识的设置项、不认识的热键、不认识的思考档位都�
 });
 
 test("主题：写 id 或写名字都行，存下来的是 id；没有的那一套拒绝，并列出有哪几套", () => {
-  assert.equal(saveSetting(file, "theme", "cinnabar").value, "cinnabar");
-  assert.equal(saveSetting(file, "theme", "靛青").value, "indigo");
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { theme: "indigo" });
-  assert.deepEqual(resolveSettings({ file, env: {} }).theme, { value: "indigo", source: "file" });
-  assert.deepEqual(resolveSettings({ file, env: { SPEAKMAX_THEME: "朱砂" } }).theme, {
-    value: "cinnabar",
+  assert.equal(saveSetting(file, "theme", "warm-paper").value, "warm-paper");
+  assert.equal(saveSetting(file, "theme", "极客暗夜").value, "cyber-indigo");
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { theme: "cyber-indigo" });
+  assert.deepEqual(resolveSettings({ file, env: {} }).theme, { value: "cyber-indigo", source: "file" });
+  assert.deepEqual(resolveSettings({ file, env: { SPEAKMAX_THEME: "暖纸人文" } }).theme, {
+    value: "warm-paper",
     source: "env",
   });
-  assert.throws(() => saveSetting(file, "theme", "neon"), said(/ink \/ cinnabar \/ indigo/));
-  assert.deepEqual(SETTINGS.theme.choices, ["ink", "cinnabar", "indigo"]);
+  assert.throws(
+    () => saveSetting(file, "theme", "neon"),
+    said(/typeless \/ warm-paper \/ cyber-indigo \/ pastel-synth \/ neon-terminal/),
+  );
+  assert.deepEqual(SETTINGS.theme.choices, ["typeless", "warm-paper", "cyber-indigo", "pastel-synth", "neon-terminal"]);
 });
 
 test("带说明的设置项：热键给出键帽，主题给出主题的名字，按界面语言写；语言的名字用它自己的语言写", () => {
   assert.equal(zh.text(SETTINGS["hotkey.dictate"].label('["Fn","MetaRight"]')), WINDOWS ? "fn、右 Win" : "fn、右⌘");
-  assert.equal(zh.text(SETTINGS.theme.label("cinnabar")), "朱砂");
-  assert.equal(en.text(SETTINGS.theme.label("cinnabar")), "Cinnabar");
+  assert.equal(zh.text(SETTINGS.theme.label("warm-paper")), "暖纸人文");
+  assert.equal(en.text(SETTINGS.theme.label("warm-paper")), "Warm Paper");
   assert.equal(en.text(SETTINGS.language.label("zh-CN")), "简体中文");
   assert.equal(zh.text(SETTINGS.language.label("zh-TW")), "繁體中文");
   assert.equal(zh.text(SETTINGS.language.label("system")), "跟随系统");
@@ -360,7 +363,7 @@ test("写入前的检查（check）：不让存的照实说并且不写文件；
   const { value, warnings } = saveSetting(file, "hotkey.dictate", warned);
   assert.equal(value, `["${warned}"]`);
   assert.equal(warnings.length, 1);
-  assert.deepEqual(saveSetting(file, "theme", "ink").warnings, []);
+  assert.deepEqual(saveSetting(file, "theme", "typeless").warnings, []);
   // 读的时候只查写法：系统保留的组合写在文件里也读得出来，由下发前那道兜住（bindings.mjs）
   writeFileSync(file, JSON.stringify({ "hotkey.dictate": ["MetaRight+KeyC"] }));
   assert.equal(resolveSettings({ file, env: {} })["hotkey.dictate"].value, '["MetaRight+KeyC"]');
@@ -392,7 +395,8 @@ test("写错时的说法也跟着语言换", () => {
   assert.throws(
     () => resolveSettings({ file, env: { SPEAKMAX_THEME: "neon" } }),
     (error) =>
-      en.text(error.problem) === 'The SPEAKMAX_THEME env var is "neon": must be one of ink / cinnabar / indigo',
+      en.text(error.problem) ===
+      'The SPEAKMAX_THEME env var is "neon": must be one of typeless / warm-paper / cyber-indigo / pastel-synth / neon-terminal',
   );
 });
 

@@ -1,0 +1,47 @@
+// 终端赛博风（Neon Terminal · OpenCode / Warp 灵感）：极客冷白与深终端石板黑，荧光翡翠青绿高亮与琥珀警示。
+
+export default {
+  id: "neon-terminal",
+  bar: {
+    surface: "oklch(0.135 0.01 215)",
+    edge: "oklch(0.32 0.018 215)",
+    ink: "oklch(0.96 0.008 180)",
+    muted: "oklch(0.74 0.016 190)",
+    ghost: "oklch(0.29 0.016 215)",
+    live: "oklch(0.81 0.16 162)",
+    working: "oklch(0.8 0.14 202)",
+    go: "oklch(0.81 0.16 162)",
+    onGo: "oklch(0.135 0.01 215)",
+    problem: "oklch(0.84 0.16 82)",
+  },
+  window: {
+    light: {
+      bg: "oklch(0.985 0.004 175)",
+      raised: "oklch(0.948 0.01 175)",
+      border: "oklch(0.885 0.012 175)",
+      ink: "oklch(0.18 0.015 195)",
+      ink2: "oklch(0.44 0.018 195)",
+      primary: "oklch(0.47 0.14 165)",
+      onPrimary: "oklch(0.99 0.002 175)",
+      ok: "oklch(0.47 0.14 165)",
+      problem: "oklch(0.5 0.15 65)",
+      glow: "oklch(0.48 0.13 205)",
+      aura: "oklch(0.91 0.05 168)",
+      aura2: "oklch(0.92 0.045 205)",
+    },
+    dark: {
+      bg: "oklch(0.135 0.01 215)",
+      raised: "oklch(0.195 0.014 215)",
+      border: "oklch(0.28 0.016 215)",
+      ink: "oklch(0.95 0.008 180)",
+      ink2: "oklch(0.73 0.016 190)",
+      primary: "oklch(0.8 0.16 162)",
+      onPrimary: "oklch(0.135 0.01 215)",
+      ok: "oklch(0.8 0.16 162)",
+      problem: "oklch(0.84 0.16 82)",
+      glow: "oklch(0.8 0.14 202)",
+      aura: "oklch(0.25 0.07 165)",
+      aura2: "oklch(0.24 0.055 208)",
+    },
+  },
+};
