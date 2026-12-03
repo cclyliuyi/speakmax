@@ -40,8 +40,10 @@ test("下载链接指向这个版本的三个安装包，附两行终端安装",
   for (const file of ["SpeakMax-arm64.dmg", "SpeakMax-x64.dmg", "SpeakMax-Setup-x64.exe"]) {
     assert.ok(notes.includes(`https://github.com/cclyliuyi/speakmax/releases/download/v0.20.0/${file}`), `缺 ${file}`);
   }
-  assert.ok(notes.includes("curl -fsSL https://github.com/cclyliuyi/speakmax/releases/download/install.sh | bash"));
-  assert.ok(notes.includes("irm https://github.com/cclyliuyi/speakmax/releases/download/install.ps1 | iex"));
+  assert.ok(
+    notes.includes("curl -fsSL https://github.com/cclyliuyi/speakmax/releases/latest/download/install.sh | bash"),
+  );
+  assert.ok(notes.includes("irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex"));
 });
 
 test("网址后面不紧跟中文标点：GitHub 会把标点连进链接，点开 404", () => {

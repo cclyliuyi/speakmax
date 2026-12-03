@@ -83,6 +83,22 @@ SpeakMax 在轻量化系统级语音输入体验之上，围绕「**更懂上下
 
 ---
 
+## 一键安装（推荐）
+
+支持从 [GitHub Releases](https://github.com/cclyliuyi/speakmax/releases/latest) 自动检测并更新版本，设置与 `~/.speakmax` 数据保留不丢失：
+
+```powershell
+# Windows（PowerShell）
+irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex
+```
+
+```bash
+# macOS（Apple Silicon / Intel）
+curl -fsSL https://github.com/cclyliuyi/speakmax/releases/latest/download/install.sh | bash
+```
+
+---
+
 ## 快速开始（从源码运行）
 
 > 环境要求：Node.js `^22.13.0 || >=23.4.0`

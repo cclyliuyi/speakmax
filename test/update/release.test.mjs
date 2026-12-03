@@ -9,7 +9,7 @@ import { CHUNKING, sha256 } from "../../src/update/chunker.mjs";
 import { CHANNEL, objectPath } from "../../src/update/layout.mjs";
 import { MANIFEST_FORMAT } from "../../src/update/manifest.mjs";
 import { packObject } from "../../src/update/objects.mjs";
-import { createRelease, DOWNLOAD_URL, downloadBase, parseChannel } from "../../src/update/release.mjs";
+import { channelUrl, createRelease, DOWNLOAD_URL, downloadBase, parseChannel } from "../../src/update/release.mjs";
 import { compareVersions, parseVersion } from "../../src/update/versions.mjs";
 
 const zh = createTranslator("zh-CN");
@@ -128,6 +128,67 @@ test("取到的对象内容不对（被换了、坏了）：不留下，说是�
     assert.match(zh.text(error.problem), new RegExp(`无法连接 .*${objectPath(absent)}`));
     return true;
   });
+});
+
+test("GitHub Releases 的 channel.json 走 releases/latest/download，自定义镜像和本地目录保持原样", () => {
+  assert.equal(
+    channelUrl("https://github.com/cclyliuyi/speakmax/releases/download"),
+    "https://github.com/cclyliuyi/speakmax/releases/latest/download/channel.json",
+  );
+  assert.equal(channelUrl("https://example.com/sm"), "https://example.com/sm/channel.json");
+  assert.equal(channelUrl("file:///tmp/release"), "file:///tmp/release/channel.json");
+});
+
+test("channel.json 支持可选 archives 字段：校验文件名安全与 sha256 格式", () => {
+  const sha = "c".repeat(64);
+  const valid = {
+    format: 1,
+    version: "1.0.0",
+    electron: "44.0.0",
+    targets: {},
+    archives: { "win32-x64": { file: "speakmax-win32-x64.zip", sha256: sha } },
+  };
+  assert.deepEqual(parseChannel(JSON.stringify(valid)), {
+    version: "1.0.0",
+    electron: "44.0.0",
+    targets: {},
+    archives: { "win32-x64": { file: "speakmax-win32-x64.zip", sha256: sha } },
+  });
+  for (const badFile of ["../evil.zip", "sub/evil.zip", ""]) {
+    assert.throws(
+      () => parseChannel(JSON.stringify({ ...valid, archives: { "win32-x64": { file: badFile, sha256: sha } } })),
+      (error) => error instanceof LocalizedError && /channel\.json 无效/.test(zh.text(error.problem)),
+    );
+  }
+  assert.throws(
+    () => parseChannel(JSON.stringify({ ...valid, archives: { "win32-x64": { file: "a.zip", sha256: "not-a-sha" } } })),
+    (error) => error instanceof LocalizedError && /channel\.json 无效/.test(zh.text(error.problem)),
+  );
+});
+
+test("fetchArchive 下载并校验整包 sha256，不匹配时拒绝且不落目标文件", async () => {
+  const root = join(dir, "release");
+  const verDir = join(root, "v9.9.9");
+  mkdirSync(verDir, { recursive: true });
+  const payload = Buffer.from("fake-archive-content");
+  const goodSha = sha256(payload);
+  writeFileSync(join(verDir, "pkg.zip"), payload);
+
+  const server = createRelease({ env: { ...process.env, SPEAKMAX_INSTALL_BASE: root } });
+  const dest = join(dir, "out", "pkg.zip");
+  const reported = [];
+  const res = await server.fetchArchive({ version: "9.9.9", file: "pkg.zip", sha256: goodSha }, dest, (b) =>
+    reported.push(b),
+  );
+  assert.equal(res.bytes, payload.length);
+  assert.deepEqual(reported, [payload.length]);
+
+  const badDest = join(dir, "out", "bad.zip");
+  await assert.rejects(
+    server.fetchArchive({ version: "9.9.9", file: "pkg.zip", sha256: "d".repeat(64) }, badDest),
+    (error) => error instanceof LocalizedError && /与发布的不符/.test(zh.text(error.problem)),
+  );
+  assert.equal(readdirSync(join(dir, "out")).includes("bad.zip"), false);
 });
 
 test("清单：取回来核对过再解析，交回它压过的大小（算进下载量）；不是清单的（坏了的发布）报清单无效", async () => {

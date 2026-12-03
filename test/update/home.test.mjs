@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -15,6 +16,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { createTranslator, LocalizedError } from "../../src/i18n/index.mjs";
 import { resolvePaths } from "../../src/storage/paths.mjs";
+import { sha256 } from "../../src/update/chunker.mjs";
 import { createHomes, homeArch, isHomeCopy } from "../../src/update/home.mjs";
 import { packObject } from "../../src/update/objects.mjs";
 import { createRelease } from "../../src/update/release.mjs";
@@ -287,3 +289,57 @@ test(
     assert.equal(readFileSync(startRecord, "utf8").trim(), `start|${spaced.home}`);
   },
 );
+
+test("整包回退：targets 没有时从 archives 下载完整包并校验 sha256、解开装好", async () => {
+  const release = join(dir, "release");
+  const verDir = join(release, "v9.9.9");
+  const tree = mkdtempSync(join(dir, "tree-"));
+  mkdirSync(join(tree, "app"), { recursive: true });
+  mkdirSync(join(tree, "runtime"), { recursive: true });
+  writeFileSync(join(tree, "app", "package.json"), JSON.stringify({ version: "9.9.9" }));
+  writeFileSync(join(tree, "runtime", "electron"), RUNTIME);
+  mkdirSync(verDir, { recursive: true });
+
+  const windows = process.platform === "win32";
+  const target = windows ? "win32-x64" : `darwin-${process.arch}`;
+  const archiveName = windows ? "speakmax-win32-x64.zip" : `speakmax-darwin-${process.arch}.tar.xz`;
+  const archiveFile = join(verDir, archiveName);
+
+  if (windows) {
+    execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-Command",
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($env:SRC, $env:DST)",
+      ],
+      { env: { ...process.env, SRC: tree, DST: archiveFile }, windowsHide: true },
+    );
+  } else {
+    execFileSync("tar", ["-cJf", archiveFile, "-C", tree, "."]);
+  }
+
+  const archiveSha = sha256(readFileSync(archiveFile));
+  const channel = {
+    version: "9.9.9",
+    electron: "44.0.0",
+    targets: {},
+    archives: { [target]: { file: archiveName, sha256: archiveSha } },
+  };
+  const homes = homesFor(release, { platform: process.platform, arch: process.arch });
+  const progressEvents = [];
+  const staged = await homes.stage(channel, {
+    seeds: [],
+    cacheDir: paths.updateCacheDir,
+    onProgress: (p) => progressEvents.push(p),
+  });
+  assert.equal(existsSync(join(staged.dir, "app", "package.json")), true);
+  assert.equal(existsSync(join(staged.dir, "runtime", "electron")), true);
+  assert.equal(staged.reusedBytes, 0);
+  assert.ok(staged.downloadedBytes > 0);
+  assert.deepEqual(progressEvents, [
+    { downloadedChunks: 0, totalChunks: 1 },
+    { downloadedChunks: 1, totalChunks: 1 },
+  ]);
+  staged.discard();
+});

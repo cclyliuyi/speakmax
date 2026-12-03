@@ -1,7 +1,4 @@
-# GitHub 上的代码发版：推版本标签时先跑一遍检查（ci.yml），过了建这一版 Release 的草稿（只有源码和说明）。
-# 安装包照旧由本机 npm run ship 传到下载地址；传完、核对好以后 ship 把草稿公开（scripts/release/github-release.sh publish）。
-# 这里不判断包齐了没有：CI 跑的时候 ship 多半还在打包，判断只放在 ship 那头。
-# 补发以前的版本不走这里：scripts/release/github-release.sh publish v0.20.0
+# GitHub Releases 自动打包发布：打 tag（v*）触发 CI 验证 + 双平台构建 + 生成 channel.json 并公开 Release
 name: Release
 
 on:
@@ -18,21 +15,124 @@ jobs:
   check:
     uses: ./.github/workflows/ci.yml
 
-  draft:
-    name: 建 Release 草稿
-    needs: check
+  build-windows:
+    name: 打包 Windows (win32-x64)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: npm ci
+      - run: node scripts/release/build-gh-archive.mjs win32-x64 --out dist/gh-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-win32-x64
+          path: dist/gh-release/
+
+  build-macos:
+    name: 打包 macOS (${{ matrix.arch }})
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/release/build-gh-archive.mjs darwin-${{ matrix.arch }} --out dist/gh-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-darwin-${{ matrix.arch }}
+          path: dist/gh-release/
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [check, build-windows, build-macos]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
     steps:
-      # 历史和标签取全：说明列的是上一个版本标签到这一个之间的提交，开头那句取自标签说明
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: scripts/release/github-release.sh draft "${GITHUB_REF_NAME}"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist/gh-release
+          merge-multiple: true
+      - name: 生成 channel.json、安装脚本与发布说明
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp install.sh install.ps1 dist/gh-release/
+          node - <<'EOF'
+          const { execFileSync } = require("node:child_process");
+          const { readFileSync, writeFileSync } = require("node:fs");
+          const tag = process.env.TAG;
+          const version = tag.replace(/^v/, "");
+          const metas = ["win32-x64", "darwin-arm64", "darwin-x64"].map((t) =>
+            JSON.parse(readFileSync(`dist/gh-release/${t}.json`, "utf8")),
+          );
+          const electron = metas[0].electron;
+          const archives = Object.fromEntries(metas.map((m) => [m.target, { file: m.file, sha256: m.sha256 }]));
+          writeFileSync(
+            "dist/gh-release/channel.json",
+            `${JSON.stringify({ format: 1, version, electron, targets: {}, archives }, null, 2)}\n`,
+          );
+          const summary = execFileSync("git", ["tag", "--list", "--format=%(contents:subject)", tag], {
+            encoding: "utf8",
+          }).trim() || `SpeakMax ${version}`;
+          const notes = [
+            summary,
+            "",
+            "## 下载与一键安装",
+            "",
+            "安装或更新（保留设置与 `~/.speakmax` 数据，支持自动检测更新）：",
+            "",
+            "```powershell",
+            "# Windows（PowerShell）",
+            "irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex",
+            "```",
+            "",
+            "```bash",
+            "# macOS（Apple Silicon / Intel）",
+            "curl -fsSL https://github.com/cclyliuyi/speakmax/releases/latest/download/install.sh | bash",
+            "```",
+            "",
+            "离线压缩包资产：",
+            `- Windows (x64)：\`${archives["win32-x64"].file}\``,
+            `- macOS (Apple Silicon)：\`${archives["darwin-arm64"].file}\``,
+            `- macOS (Intel)：\`${archives["darwin-x64"].file}\``,
+          ].join("\n");
+          writeFileSync("dist/release-notes.md", `${notes}\n`);
+          EOF
+          rm -f dist/gh-release/*.json.tmp dist/gh-release/win32-x64.json dist/gh-release/darwin-arm64.json dist/gh-release/darwin-x64.json
+      - name: 发布 Release 资产
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          case "${version}" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/gh-release/* --clobber
+            gh release edit "${TAG}" --title "SpeakMax ${version}" --notes-file dist/release-notes.md --draft=false --latest --prerelease="${prerelease}"
+          else
+            gh release create "${TAG}" dist/gh-release/* --verify-tag --title "SpeakMax ${version}" --notes-file dist/release-notes.md --latest --prerelease="${prerelease}"
+          fi

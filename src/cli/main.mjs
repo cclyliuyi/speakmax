@@ -247,7 +247,6 @@ export function createIo({ packageDir, env = process.env }) {
       instance: daemon,
       progress: Boolean(process.stderr.isTTY),
       stdio: "inherit",
-      disabled: !env?.SPEAKMAX_INSTALL_BASE,
     }),
     now: () => new Date(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

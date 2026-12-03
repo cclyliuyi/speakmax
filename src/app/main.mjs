@@ -487,7 +487,6 @@ async function main() {
       version: app.getVersion(),
       instance: createInstance({ paths: PATHS }),
       stdio: "ignore",
-      disabled: !process.env.SPEAKMAX_INSTALL_BASE,
     }),
     version: app.getVersion(),
     launch: launchUpdate,

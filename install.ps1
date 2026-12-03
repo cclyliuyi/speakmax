@@ -1,6 +1,6 @@
-# SpeakMax 的 Windows 安装脚本：检查环境、下载、校验、装进 SpeakMax 的目录，然后启动。
+﻿# SpeakMax 的 Windows 安装脚本：检查环境、下载、校验、装进 SpeakMax 的目录，然后启动。
 #
-#   irm https://github.com/cclyliuyi/speakmax/releases/download/install.ps1 | iex
+#   irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex
 #
 # 和 install.sh 是同一件事：程序、运行环境，以及之后的设置、key、历史和录音全在一个目录里，默认是 %USERPROFILE%\.speakmax，
 # 可以装在别处（比如 D 盘）。装在默认位置以外时，装在哪记在定位文件 %LOCALAPPDATA%\SpeakMax\location.json 里
@@ -264,7 +264,8 @@
       if (-not (Test-Path -LiteralPath $source)) { throw "No such file: $source" }
       return [IO.MemoryStream]::new([IO.File]::ReadAllBytes($source))
     }
-    $request = [Net.WebRequest]::Create("$($script:Base)/$name")
+    $url = if ($name -match '^https?://') { $name } else { "$($script:Base)/$name" }
+    $request = [Net.WebRequest]::Create($url)
     # 20 秒连不上、或者下着下着一分钟没再收到数据，算失败；慢但一直在下的不限总时长
     $request.Timeout = 20000
     $request.ReadWriteTimeout = 60000
@@ -283,17 +284,21 @@
   # 定下装哪个版本：指定了就用指定的，没指定就问下载地址最新的是哪个（channel.json 里的 version）
   function Resolve-Version {
     $version = $env:SPEAKMAX_VERSION
+    $channelRef = if (-not $script:LocalBase -and $script:Base -match '^https?://.*/releases/download$') {
+      ($script:Base -replace '/releases/download$', '/releases/latest/download') + '/channel.json'
+    } else { 'channel.json' }
+    $channelDisplay = if ($channelRef -match '^https?://') { $channelRef } else { "$($script:Base)/channel.json" }
     if ($version) {
       if (-not $version.StartsWith('v')) { $version = "v$version" }
     } else {
-      try { $version = 'v' + [string](Get-RemoteText 'channel.json' | ConvertFrom-Json).version } catch {
-        Fail "Couldn't find the latest version" "URL: $($script:Base)/channel.json" "Check your network and try again in a bit." "($($_.Exception.Message))"
+      try { $version = 'v' + [string](Get-RemoteText $channelRef | ConvertFrom-Json).version } catch {
+        Fail "Couldn't find the latest version" "URL: $channelDisplay" "Check your network and try again in a bit." "($($_.Exception.Message))"
       }
     }
     # 版本号要拼进下载地址：不像版本号的不往下走（比如问到的其实是一个报错的网页）
     if ($version -notmatch '^v\d+\.\d+\.\d+([-+.][0-9A-Za-z.-]+)?$') {
       if ($env:SPEAKMAX_VERSION) { Fail "SPEAKMAX_VERSION doesn't look like a version: $($env:SPEAKMAX_VERSION)" "Write it like v0.9.0." }
-      Fail "The download server returned a bad version number" "URL: $($script:Base)/channel.json" "Try again in a bit. If it keeps happening, please open an issue at $RepoUrl/issues."
+      Fail "The download server returned a bad version number" "URL: $channelDisplay" "Try again in a bit. If it keeps happening, please open an issue at $RepoUrl/issues."
     }
     if ([version]($version.Substring(1) -replace '[-+].*$', '') -lt $MinVersion) {
       Fail "This installer can't install $version" "Versions before v$MinVersion are laid out differently." "To go back to one, first run: speakmax uninstall --keep-data" "then run that version's setup: $DownloadUrl/$version/SpeakMax-Setup-x64.exe"

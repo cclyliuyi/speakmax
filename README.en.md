@@ -83,6 +83,22 @@ Built on a fast, local-first voice input core, **SpeakMax** introduces major upg
 
 ---
 
+## Quick Install (Recommended)
+
+Supports automatic version checks & updates via [GitHub Releases](https://github.com/cclyliuyi/speakmax/releases/latest) while preserving all settings and `~/.speakmax` data:
+
+```powershell
+# Windows (PowerShell)
+irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex
+```
+
+```bash
+# macOS (Apple Silicon / Intel)
+curl -fsSL https://github.com/cclyliuyi/speakmax/releases/latest/download/install.sh | bash
+```
+
+---
+
 ## Quick Start (From Source)
 
 > Prerequisites: Node.js `^22.13.0 || >=23.4.0`

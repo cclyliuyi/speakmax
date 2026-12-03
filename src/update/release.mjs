@@ -1,10 +1,22 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { LocalizedError, msg } from "../i18n/index.mjs";
 import { run } from "./exec.mjs";
-import { CHANNEL, CHANNEL_FORMAT, objectPath } from "./layout.mjs";
+import { CHANNEL, CHANNEL_FORMAT, objectPath, versionDir } from "./layout.mjs";
 import { parseManifest } from "./manifest.mjs";
 import { unpackObject } from "./objects.mjs";
 import { parseVersion } from "./versions.mjs";
@@ -48,10 +60,24 @@ async function canParallel(env) {
 }
 
 /**
- * 核对 channel.json：格式是这一版认得的，版本号像版本号，每种装法对着一份清单的 sha256。
+ * channel.json 的读取地址：GitHub Releases 模式下从 releases/latest/download/channel.json 读取最新索引，
+ * 本地目录或自定义镜像保持 <base>/channel.json 不变
+ */
+export function channelUrl(base) {
+  const channelBase =
+    /^https?:\/\//.test(base) && base.endsWith("/releases/download")
+      ? `${base.slice(0, -"/releases/download".length)}/releases/latest/download`
+      : base;
+  return `${channelBase}/${CHANNEL}`;
+}
+
+const isSafeFile = (name) => typeof name === "string" && name.length > 0 && !/[\\/]/.test(name) && !name.includes("..");
+
+/**
+ * 核对 channel.json：格式是这一版认得的，版本号像版本号，每种装法对着一份清单的 sha256（或完整包 archive）。
  * 格式号比这一版认得的新：以后改了清单的格式或摆法，装着的老版本拼不出来，只能请用户重装一次
  * （0.10.1 就是这样卡在了不再更新的 latest 上），所以说清楚怎么办，不报成"无效"
- * @returns {{ version: string, electron: string, targets: Record<string, string> }}
+ * @returns {{ version: string, electron: string, targets: Record<string, string>, archives?: Record<string, { file: string, sha256: string }> }}
  */
 export function parseChannel(text) {
   const shown = JSON.stringify(String(text).slice(0, 80));
@@ -68,10 +94,41 @@ export function parseChannel(text) {
   if (channel?.format !== CHANNEL_FORMAT) throw new LocalizedError(msg("update.badChannel", { value: shown }));
   if (version === null) throw new LocalizedError(msg("update.badVersion", { value: JSON.stringify(channel.version) }));
   const targets = channel.targets;
-  const valid =
-    typeof targets === "object" && targets !== null && Object.values(targets).every((sha) => SHA256.test(sha));
-  if (!valid) throw new LocalizedError(msg("update.badChannel", { value: shown }));
+  const validTargets =
+    typeof targets === "object" &&
+    targets !== null &&
+    !Array.isArray(targets) &&
+    Object.values(targets).every((sha) => SHA256.test(sha));
+  if (!validTargets) throw new LocalizedError(msg("update.badChannel", { value: shown }));
+  if (channel.archives !== undefined) {
+    const archives = channel.archives;
+    const validArchives =
+      typeof archives === "object" &&
+      archives !== null &&
+      !Array.isArray(archives) &&
+      Object.values(archives).every((entry) => entry && isSafeFile(entry.file) && SHA256.test(entry.sha256));
+    if (!validArchives) throw new LocalizedError(msg("update.badChannel", { value: shown }));
+    return { version, electron: String(channel.electron ?? ""), targets, archives };
+  }
   return { version, electron: String(channel.electron ?? ""), targets };
+}
+
+function sha256File(path) {
+  const hash = createHash("sha256");
+  const buf = Buffer.allocUnsafe(1024 * 1024);
+  const fd = openSync(path, "r");
+  let bytes = 0;
+  try {
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null);
+      if (n === 0) break;
+      bytes += n;
+      hash.update(buf.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return { sha256: hash.digest("hex"), bytes };
 }
 
 /** 删不掉不碍事的临时文件：删不掉（Windows 上杀毒软件正扫着刚写的文件）就留着，缓存目录换成了会整个删 */
@@ -190,7 +247,7 @@ export function createRelease({ env }) {
      * @param {number} timeoutSeconds 最多等多久
      */
     async channel(timeoutSeconds) {
-      const url = `${base}/${CHANNEL}`;
+      const url = channelUrl(base);
       let text;
       try {
         text = await run("curl", ["-fsSL", ...NO_DOWNGRADE, "--max-time", String(timeoutSeconds), url], { env });
@@ -198,6 +255,45 @@ export function createRelease({ env }) {
         throw new LocalizedError(msg("update.unreachable", { url, reason: error.said }), { cause: error });
       }
       return parseChannel(text);
+    },
+
+    /**
+     * 下载指定版本的完整安装包（当 channel.targets 无对应分块清单时回退使用），校验 SHA-256 后写入 destFile
+     * @returns {Promise<{ bytes: number }>}
+     */
+    async fetchArchive({ version, file, sha256: expectedSha }, destFile, onBytes) {
+      mkdirSync(dirname(destFile), { recursive: true });
+      const url = `${base}/${versionDir(version)}/${file}`;
+      const part = `${destFile}.part`;
+      removeQuietly(part);
+      const { code, said } = await curlBatch([
+        "-fsSL",
+        ...NO_DOWNGRADE,
+        "--retry",
+        "2",
+        "--connect-timeout",
+        "20",
+        "--speed-limit",
+        "1",
+        "--speed-time",
+        "60",
+        "-o",
+        part,
+        url,
+      ]);
+      if (code !== 0 || !existsSync(part)) {
+        removeQuietly(part);
+        throw new LocalizedError(msg("update.unreachable", { url, reason: said || `curl exit ${code}` }));
+      }
+      const { sha256: actualSha, bytes } = sha256File(part);
+      if (actualSha !== expectedSha) {
+        removeQuietly(part);
+        throw new LocalizedError(msg("update.checksum", { object: expectedSha.slice(0, 12) }));
+      }
+      copyFileSync(part, destFile);
+      removeQuietly(part);
+      onBytes?.(bytes);
+      return { bytes };
     },
 
     fetchObjects,

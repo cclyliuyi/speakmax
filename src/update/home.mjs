@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { LocalizedError, msg } from "../i18n/index.mjs";
 import { assembleTree } from "./assemble.mjs";
@@ -152,9 +152,10 @@ export function createHomes({
      */
     async stage(channel, { seeds, cacheDir, onProgress }) {
       const target = homeTarget(platform, homeArch(platform, arch, translated));
-      if (!channel.targets[target])
+      const targetSha = channel.targets?.[target];
+      const archive = channel.archives?.[target];
+      if (!targetSha && !archive)
         throw new LocalizedError(msg("update.noTarget", { target, version: channel.version }));
-      const { manifest, bytes: manifestBytes } = await release.manifest(channel.targets[target]);
       const suffix = randomBytes(4).toString("hex");
       let dir;
       if (windows) {
@@ -173,16 +174,48 @@ export function createHomes({
         }
       };
       try {
-        const stats = await assembleTree({
-          manifest,
-          dest: dir,
-          seeds,
-          fetchObjects: release.fetchObjects,
-          cacheDir,
-          onProgress,
-        });
-        // 下了多少：缺的块加上清单本身
-        return { dir, discard, downloadedBytes: stats.downloadedBytes + manifestBytes, reusedBytes: stats.reusedBytes };
+        if (targetSha) {
+          const { manifest, bytes: manifestBytes } = await release.manifest(targetSha);
+          const stats = await assembleTree({
+            manifest,
+            dest: dir,
+            seeds,
+            fetchObjects: release.fetchObjects,
+            cacheDir,
+            onProgress,
+          });
+          // 下了多少：缺的块加上清单本身
+          return {
+            dir,
+            discard,
+            downloadedBytes: stats.downloadedBytes + manifestBytes,
+            reusedBytes: stats.reusedBytes,
+          };
+        }
+        mkdirSync(cacheDir, { recursive: true });
+        const archivePath = join(cacheDir, `${channel.version}-${archive.file}`);
+        try {
+          onProgress?.({ downloadedChunks: 0, totalChunks: 1 });
+          const { bytes } = await release.fetchArchive({ version: channel.version, ...archive }, archivePath);
+          if (windows) {
+            execFileSync(
+              "powershell",
+              [
+                "-NoProfile",
+                "-Command",
+                "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($env:SPEAKMAX_ARCHIVE_PATH, $env:SPEAKMAX_DEST_DIR)",
+              ],
+              { env: { ...env, SPEAKMAX_ARCHIVE_PATH: archivePath, SPEAKMAX_DEST_DIR: dir }, windowsHide: true },
+            );
+          } else {
+            mkdirSync(dir, { recursive: true });
+            execFileSync("tar", ["-xJf", archivePath, "-C", dir]);
+          }
+          onProgress?.({ downloadedChunks: 1, totalChunks: 1 });
+          return { dir, discard, downloadedBytes: bytes, reusedBytes: 0 };
+        } finally {
+          rmSync(archivePath, { force: true });
+        }
       } catch (error) {
         discard();
         if (error instanceof LocalizedError) throw error;

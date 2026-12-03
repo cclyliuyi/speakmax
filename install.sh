@@ -1,7 +1,7 @@
 #!/bin/bash
 # SpeakMax 的安装脚本：检查环境、下载、校验、装进 SpeakMax 的目录，然后启动。
 #
-#   curl -fsSL https://github.com/cclyliuyi/speakmax/releases/download/install.sh | bash
+#   curl -fsSL https://github.com/cclyliuyi/speakmax/releases/latest/download/install.sh | bash
 #
 # 所有东西都装在一个目录里（程序、运行环境，以及之后的设置、key、历史和录音），默认是 ~/.speakmax，可以装在别处。
 # 目录以外只建一个指向命令的链接；装在默认位置以外时，另有一个记着目录在哪的定位文件
@@ -325,18 +325,24 @@ check_home() {
 # 定下装哪个版本：指定了就用指定的，没指定就问下载地址最新的是哪个（channel.json 里的 version）
 resolve_version() {
   local version="${SPEAKMAX_VERSION:-}"
+  local channel_url="$DOWNLOAD_BASE/channel.json"
+  case "$DOWNLOAD_BASE" in
+    http://*/releases/download | https://*/releases/download)
+      channel_url="${DOWNLOAD_BASE%/releases/download}/releases/latest/download/channel.json"
+      ;;
+  esac
   if [ -n "$version" ]; then
     case "$version" in v*) ;; *) version="v$version" ;; esac
   else
-    version="$(curl -fsSL --max-time 20 "$DOWNLOAD_BASE/channel.json" 2>/dev/null |
+    version="$(curl -fsSL --max-time 20 "$channel_url" 2>/dev/null |
       sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' | head -n 1)" || version=""
-    [ -n "$version" ] || fail "Couldn't find the latest version" "URL: $DOWNLOAD_BASE/channel.json" "Check your network and try again in a bit."
+    [ -n "$version" ] || fail "Couldn't find the latest version" "URL: $channel_url" "Check your network and try again in a bit."
     version="v$version"
   fi
   # 版本号要拼进下载地址：不像版本号的不往下走（比如问到的其实是一个报错的网页）
   if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$ ]]; then
     [ -n "${SPEAKMAX_VERSION:-}" ] && fail "SPEAKMAX_VERSION doesn't look like a version: $SPEAKMAX_VERSION" "Write it like v0.2.0."
-    fail "The download server returned a bad version number" "URL: $DOWNLOAD_BASE/channel.json" "Try again in a bit. If it keeps happening, please open an issue at $REPO_URL/issues."
+    fail "The download server returned a bad version number" "URL: $channel_url" "Try again in a bit. If it keeps happening, please open an issue at $REPO_URL/issues."
   fi
   if older_than "${version#v}" "$MIN_VERSION"; then
     fail "This installer can't install $version" "Versions before v$MIN_VERSION are packaged differently." \
