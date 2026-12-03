@@ -206,7 +206,7 @@ describe("edit tracker", () => {
         stage += 1;
         return stage === 1
           ? { app: "notepad.exe", title: "note", before: "测试 Speakmore" }
-          : { app: "notepad.exe", title: "note", before: "测试 SpeakMore" };
+          : { app: "notepad.exe", title: "note", before: "测试 SpeakMax" };
       },
       isEnabled: () => true,
       currentRoute: () => ({ mode: "private" }),
@@ -222,7 +222,7 @@ describe("edit tracker", () => {
     privateTracker.track({ audioId: "p1", text: "测试 Speakmore" });
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(chatCalled, false);
-    assert.deepEqual(vocabPrivate.terms(), ["SpeakMore"]);
+    assert.deepEqual(vocabPrivate.terms(), ["SpeakMax"]);
 
     let stage2 = 0;
     const vocabFallback = makeMemoryVocab();

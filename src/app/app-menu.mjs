@@ -14,7 +14,7 @@ export function appMenuTemplate({ t, openSettings, dev = false }) {
   return [
     {
       // 第一栏系统总是写成应用的名字
-      label: "SpeakMore",
+      label: "SpeakMax",
       submenu: [
         { role: "about", label: t("appMenu.about") },
         separator,

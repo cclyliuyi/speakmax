@@ -38,12 +38,15 @@ export function siteCss() {
 }
 
 /** 交给 biome 排版后的样子：和仓库里别的样式一个样子，npm run check 不报。落盘和测试都按它，测试逐字比 */
-export const formatted = (path, css) =>
-  execFileSync(fileURLToPath(new URL("node_modules/.bin/biome", root)), ["format", `--stdin-file-path=${path}`], {
+export const formatted = (path, css) => {
+  const bin = process.platform === "win32" ? "node_modules/.bin/biome.cmd" : "node_modules/.bin/biome";
+  return execFileSync(fileURLToPath(new URL(bin, root)), ["format", `--stdin-file-path=${path}`], {
     cwd: fileURLToPath(root),
     input: css,
     encoding: "utf8",
+    shell: process.platform === "win32",
   });
+};
 
 /** 两份文件和各自的内容 */
 export const tokenFiles = () => [

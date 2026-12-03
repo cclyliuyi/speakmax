@@ -15,11 +15,11 @@ describe("vocabulary learn helpers", () => {
     const loc = locateEditedSegment(
       "下午安排：",
       "请章伟和司马意对接 Speakmore",
-      "下午安排：请张伟和司马懿对接 SpeakMore，明天同步",
+      "下午安排：请张伟和司马懿对接 SpeakMax，明天同步",
       "，明天同步",
     );
     assert.ok(loc);
-    assert.equal(loc.editedSegment, "请张伟和司马懿对接 SpeakMore");
+    assert.equal(loc.editedSegment, "请张伟和司马懿对接 SpeakMax");
   });
 
   it("rejects unchanged text, pure append, pure delete, punctuation-only edit, and full rewrite", () => {
@@ -37,9 +37,9 @@ describe("vocabulary learn helpers", () => {
   it("extracts full Chinese personal names (single & compound surnames) and mixed tech terms offline", () => {
     assert.deepEqual(extractTermsLocal("请章伟明天联系司马意", "请张伟明天联系司马懿"), ["张伟", "司马懿"]);
     assert.deepEqual(extractTermsLocal("找张唯确认一下", "找张伟确认一下"), ["张伟"]);
-    assert.deepEqual(extractTermsLocal("看看 get hub 上的 Speakmore", "看看 GitHub 上的 SpeakMore"), [
+    assert.deepEqual(extractTermsLocal("看看 get hub 上的 Speakmore", "看看 GitHub 上的 SpeakMax"), [
       "GitHub",
-      "SpeakMore",
+      "SpeakMax",
     ]);
     // 不会抽成单字
     const terms = extractTermsLocal("请章伟今天过来", "请张伟今天过来");
@@ -94,7 +94,7 @@ describe("vocabulary learn helpers", () => {
   });
 
   it("extracts existing top-20 vocabulary terms when fixed post-paste for correction mapping", () => {
-    const existing = ["华镁钛", "Claude Code", "SpeakMore"];
+    const existing = ["华镁钛", "Claude Code", "SpeakMax"];
     assert.deepEqual(
       extractExistingVocabMatches(
         "我把画梅太和 Cloud Code 加到测试里",

@@ -1,6 +1,6 @@
 # 上游选择性同步规范与水位线台账
 
-本仓库为 SpeakMore 个人定制分支（`origin` → `cclyliuyi/speakmore`），已默认关闭对原版 `dl.zephyrxiang.com` 的在线检查与自动更新，避免原版升级覆盖个人增强能力。当原版（`upstream` → `zephyr4123/speakmore`）有值得吸收的新特性或修复时，遵循下述**只读比对 → 择优移植 → 全量门禁 → 本机安全升级**流程。
+本仓库为 SpeakMax 个人定制分支（`origin` → `cclyliuyi/speakmax`），已默认关闭对原版 `dl.zephyrxiang.com` 的在线检查与自动更新，避免原版升级覆盖个人增强能力。当原版（`upstream` → `cclyliuyi/speakmax`）有值得吸收的新特性或修复时，遵循下述**只读比对 → 择优移植 → 全量门禁 → 本机安全升级**流程。
 
 ---
 
@@ -33,7 +33,7 @@
 3. **跑通完整验证门禁**：
    - 若修改了中文/英文 i18n，先执行 `npm run i18n:zh-tw`
    - 格式与静态检查：`npx biome check .`
-   - Go 助手测试：`$env:PATH = "e:\SpeakMore\.tools\go\bin;$env:PATH"; npm run test:native`
+   - Go 助手测试：`$env:PATH = "e:\SpeakMax\.tools\go\bin;$env:PATH"; npm run test:native`
    - Node 全量单测（含自定义更新拦截与 1.7B 记账回归测试）
 4. **更新本文件下方的水位线台账，合并进主分支并运行本机安全升级脚本**：
    ```powershell

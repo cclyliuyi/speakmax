@@ -96,7 +96,7 @@ function report() {
   if (!view) return;
   const buttons = [...card.querySelectorAll("[data-region]")].filter((node) => node.getClientRects().length > 0);
   const regions = [...buttons.map(regionOf), { ...regionOf(card), id: "card" }];
-  window.speakmore.memoryCardLayout({ height: card.offsetHeight, regions });
+  window.speakmax.memoryCardLayout({ height: card.offsetHeight, regions });
 }
 
 function flashLabel(buttonId, labelId, tempKey, resetKey) {
@@ -111,24 +111,24 @@ function flashLabel(buttonId, labelId, tempKey, resetKey) {
   }, FEEDBACK_MS);
 }
 
-window.speakmore.onMemoryCardView((next) => {
+window.speakmax.onMemoryCardView((next) => {
   view = next;
   render();
 });
 
-window.speakmore.onMemoryCardClick((id) => {
+window.speakmax.onMemoryCardClick((id) => {
   if (!view || id === "card") return;
   if (id === "copy") flashLabel("copy", "copy-label", "memory.card.copied", "memory.card.copy");
   if (id === "append") flashLabel("append", "append-label", "memory.card.appended", "memory.card.append");
-  window.speakmore.memoryCardAct(id);
+  window.speakmax.memoryCardAct(id);
 });
 
 new ResizeObserver(() => report()).observe(card);
 
 bodyEl.addEventListener("pointerenter", () => {
-  if (bodyEl.scrollHeight > bodyEl.clientHeight) window.speakmore.memoryCardScroll(true);
+  if (bodyEl.scrollHeight > bodyEl.clientHeight) window.speakmax.memoryCardScroll(true);
 });
-bodyEl.addEventListener("pointerleave", () => window.speakmore.memoryCardScroll(false));
+bodyEl.addEventListener("pointerleave", () => window.speakmax.memoryCardScroll(false));
 
 $("title-group").addEventListener("pointerenter", () => {
   if (!currentHoverText) return;
@@ -141,7 +141,7 @@ $("title-group").addEventListener("pointerleave", () => {
   report();
 });
 
-window.speakmore.onLocaleChanged((locale) => {
+window.speakmax.onLocaleChanged((locale) => {
   setLocale(locale);
   localize();
   render();

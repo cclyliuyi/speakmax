@@ -1,9 +1,9 @@
 {
-  "name": "speakmore",
-  "productName": "SpeakMore",
-  "version": "0.26.1",
+  "name": "speakmax",
+  "productName": "SpeakMax",
+  "version": "1.0.0",
   "private": true,
-  "description": "macOS 上的语音输入：按一下热键说话，整理好的文字贴进当前输入框。用你自己的 Gemini 或 OpenAI 的 key",
+  "description": "AI 语音输入与跨时间语义记忆助手：按一下热键说话，整理润色贴入当前输入框，支持历史语音与本地笔记语义共振",
   "license": "MIT",
   "keywords": [
     "dictation",
@@ -13,15 +13,15 @@
     "gemini",
     "openai"
   ],
-  "homepage": "https://github.com/zephyr4123/speakmore#readme",
+  "homepage": "https://github.com/cclyliuyi/speakmax#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zephyr4123/speakmore.git"
+    "url": "git+https://github.com/cclyliuyi/speakmax.git"
   },
   "type": "module",
   "main": "src/app/main.mjs",
   "bin": {
-    "speakmore": "bin/speakmore.mjs"
+    "speakmax": "bin/speakmax.mjs"
   },
   "os": [
     "darwin",
@@ -31,7 +31,7 @@
     "node": "^22.13.0 || >=23.4.0"
   },
   "scripts": {
-    "start": "node bin/speakmore.mjs",
+    "start": "node bin/speakmax.mjs",
     "build:native": "node scripts/build/build-native.mjs",
     "release": "node scripts/release/release.mjs",
     "publish-release": "node scripts/release/publish-release.mjs",

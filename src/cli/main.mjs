@@ -52,12 +52,12 @@ import { ConfigError, UsageError } from "./common.mjs";
 import { createDaemon } from "./daemon.mjs";
 import { tailFile } from "./tail.mjs";
 
-// speakmore 命令：把"装好依赖、编小帮手、起后台应用、填 key、看历史、改设置"收成几个子命令。
+// speakmax 命令：把"装好依赖、编小帮手、起后台应用、填 key、看历史、改设置"收成几个子命令。
 // 真正干活的是后台应用（src/app），这里通过控制通道指挥它；历史和设置文件则直接读写。
 // 每个子命令在 commands/ 里一个文件，这里只管分发、收拾错误，以及真实运行时的 io。
 // 说什么语言：设置里的 language，跟随系统时照命令行的惯例看 LC_ALL、LC_MESSAGES、LANG（src/i18n）。
 
-/** speakmore help 的那段说明，按这一次的语言写 */
+/** speakmax help 的那段说明，按这一次的语言写 */
 const help = (t) =>
   t("cli.help", {
     limit: DEFAULT_HISTORY_LIMIT,
@@ -247,7 +247,7 @@ export function createIo({ packageDir, env = process.env }) {
       instance: daemon,
       progress: Boolean(process.stderr.isTTY),
       stdio: "inherit",
-      disabled: !env?.SPEAKMORE_INSTALL_BASE,
+      disabled: !env?.SPEAKMAX_INSTALL_BASE,
     }),
     now: () => new Date(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -294,7 +294,7 @@ export function createIo({ packageDir, env = process.env }) {
   };
 }
 
-/** bin/speakmore.mjs 调的入口 */
+/** bin/speakmax.mjs 调的入口 */
 export async function main(argv) {
   let io;
   try {

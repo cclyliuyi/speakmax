@@ -87,7 +87,7 @@ export const SETTINGS = {
   // 每个动作一项 hotkey.<动作>：hotkey.dictate、hotkey.cancel（docs/hotkey-research.md 5.2）
   ...hotkeySettings(process.platform),
   mode: {
-    env: "SPEAKMORE_MODE",
+    env: "SPEAKMAX_MODE",
     // 两条链路平级（server/modes.mjs）。原生是 0.6 以前唯一的一条，没选过的人照旧
     default: DEFAULT_MODE,
     choices: MODE_IDS,
@@ -96,7 +96,7 @@ export const SETTINGS = {
   },
   model: {
     ofMode: "native",
-    env: "SPEAKMORE_MODEL",
+    env: "SPEAKMAX_MODEL",
     // 0.3 以前只有 Gemini，这个环境变量只写模型名
     legacyEnv: "GEMINI_MODEL",
     default: formatModelChoice(DEFAULT_MODEL_CHOICE),
@@ -125,7 +125,7 @@ export const SETTINGS = {
   },
   transcriber: {
     ofMode: "local",
-    env: "SPEAKMORE_TRANSCRIBER",
+    env: "SPEAKMAX_TRANSCRIBER",
     default: DEFAULT_TRANSCRIBER,
     choices: TRANSCRIBER_CHOICES,
     // 本机模型写 id；云端模型写 厂商/模型（只写厂商用它的默认模型），存下来的统一是 厂商/模型
@@ -143,7 +143,7 @@ export const SETTINGS = {
   },
   privateTranscriber: {
     ofMode: "private",
-    env: "SPEAKMORE_PRIVATE_TRANSCRIBER",
+    env: "SPEAKMAX_PRIVATE_TRANSCRIBER",
     default: DEFAULT_TRANSCRIBER,
     // 数据隐私模式什么都不上传：只认本机模型
     choices: TRANSCRIBER_IDS,
@@ -155,7 +155,7 @@ export const SETTINGS = {
   },
   polish: {
     ofMode: "local",
-    env: "SPEAKMORE_POLISH",
+    env: "SPEAKMAX_POLISH",
     default: formatChatChoice(parseChatChoice(DEFAULT_POLISH)),
     choices: null,
     // 存下来的统一是 厂商/模型
@@ -163,7 +163,7 @@ export const SETTINGS = {
   },
   customUrl: {
     ofMode: "local",
-    env: "SPEAKMORE_CUSTOM_URL",
+    env: "SPEAKMAX_CUSTOM_URL",
     // 空的是没填：只有润色交给自定义服务时才要
     default: "",
     choices: null,
@@ -171,7 +171,7 @@ export const SETTINGS = {
   },
   customModel: {
     ofMode: "local",
-    env: "SPEAKMORE_CUSTOM_MODEL",
+    env: "SPEAKMAX_CUSTOM_MODEL",
     // 独立记住自定义服务的模型名：切到别家后再切回来，不用重填
     default: "",
     choices: null,
@@ -179,7 +179,7 @@ export const SETTINGS = {
   },
   customParams: {
     ofMode: "local",
-    env: "SPEAKMORE_CUSTOM_PARAMS",
+    env: "SPEAKMAX_CUSTOM_PARAMS",
     // 发给自定义服务的额外参数，一段 JSON 对象（GitHub issue #8）。设置都存成字符串，存的是去掉空白的那一行；空的是没填。
     // 手改 settings.json 的人多半直接写成对象，也认（json）：不认的话 App 一启动就因为设置读不出来退出
     json: true,
@@ -189,7 +189,7 @@ export const SETTINGS = {
   },
   modelSource: {
     // 本地模型没下载过时先从哪下，哪种模式里都能改（切到 local 之前先选好）。选的那个下不动会换另一个，只影响快慢
-    env: "SPEAKMORE_MODEL_SOURCE",
+    env: "SPEAKMAX_MODEL_SOURCE",
     default: DEFAULT_SOURCE,
     choices: SOURCE_IDS,
     parse(value) {
@@ -201,7 +201,7 @@ export const SETTINGS = {
   },
   acceleration: {
     // 显卡驱动有问题、或者想把显卡让给游戏时选 cpu。换了要重新装一次模型，App 里当场换
-    env: "SPEAKMORE_ACCELERATION",
+    env: "SPEAKMAX_ACCELERATION",
     default: "auto",
     choices: ACCELERATIONS,
     parse(value) {
@@ -213,7 +213,7 @@ export const SETTINGS = {
   },
   localModelMemory: {
     // 哪种模式里都能改，和 acceleration 一样管的是本机模型。App 里当场换
-    env: "SPEAKMORE_LOCAL_MODEL_MEMORY",
+    env: "SPEAKMAX_LOCAL_MODEL_MEMORY",
     default: "resident",
     choices: LOCAL_MODEL_MEMORY,
     parse(value) {
@@ -226,7 +226,7 @@ export const SETTINGS = {
   "translate.to": {
     // 语音翻译译成什么：一种或几种，第一种是默认，悬浮条上能临时换成别的几种（只管那一次）。
     // 值是规整过的 id 列表写成 JSON（["en","ja"]），文件里存成数组；也认一个 id、逗号隔开的几个
-    env: "SPEAKMORE_TRANSLATE_TO",
+    env: "SPEAKMAX_TRANSLATE_TO",
     default: JSON.stringify(["en"]),
     choices: null,
     json: true,
@@ -238,43 +238,43 @@ export const SETTINGS = {
   // 不和整理那一步的 customUrl、customParams 共用，key 也另存一把（app/lookup/engine.mjs）
   "lookup.to": {
     // 一种：卡片上能临时换成别的（只管那一次）
-    env: "SPEAKMORE_LOOKUP_TO",
+    env: "SPEAKMAX_LOOKUP_TO",
     default: "zh-CN",
     choices: TARGET_LANGUAGES.map(({ id }) => id),
     parse: parseLanguage,
     label: languageName,
   },
   "lookup.model": {
-    env: "SPEAKMORE_LOOKUP_MODEL",
+    env: "SPEAKMAX_LOOKUP_MODEL",
     default: formatChatChoice(parseChatChoice(DEFAULT_LOOKUP)),
     choices: null,
     // 写法同 polish：厂商/模型，只写厂商用它的默认模型，自定义服务写 custom/模型名
     parse: (value) => formatChatChoice(parseChatChoice(value)),
   },
   "lookup.customUrl": {
-    env: "SPEAKMORE_LOOKUP_CUSTOM_URL",
+    env: "SPEAKMAX_LOOKUP_CUSTOM_URL",
     default: "",
     choices: null,
     parse: (value) => (value.trim() === "" ? "" : normalizeBaseUrl(value)),
   },
   "lookup.customModel": {
-    env: "SPEAKMORE_LOOKUP_CUSTOM_MODEL",
+    env: "SPEAKMAX_LOOKUP_CUSTOM_MODEL",
     // 独立记住划词自定义服务的模型名：切到别家后再切回来，不用重填
     default: "",
     choices: null,
     parse: (value) => value.trim(),
   },
   "lookup.customParams": {
-    env: "SPEAKMORE_LOOKUP_CUSTOM_PARAMS",
+    env: "SPEAKMAX_LOOKUP_CUSTOM_PARAMS",
     json: true,
     default: "",
     choices: null,
     parse: (value) => formatCustomParams(parseCustomParams(value)),
   },
   // 悬浮条上方的操作提示（"再按一下 右⌥ 完成 · esc 取消"）：熟练了的人嫌它一直挂着（GitHub issue #3）
-  barHint: shownSetting("SPEAKMORE_BAR_HINT"),
+  barHint: shownSetting("SPEAKMAX_BAR_HINT"),
   theme: {
-    env: "SPEAKMORE_THEME",
+    env: "SPEAKMAX_THEME",
     default: DEFAULT_THEME,
     choices: THEME_IDS,
     parse(value) {
@@ -286,7 +286,7 @@ export const SETTINGS = {
     label: (value) => msg(`themes.${value}.name`),
   },
   language: {
-    env: "SPEAKMORE_LANGUAGE",
+    env: "SPEAKMAX_LANGUAGE",
     // 跟随系统，认不出系统的语言时用英文（src/i18n）
     default: SYSTEM_LOCALE,
     choices: LANGUAGES,
@@ -302,7 +302,7 @@ export const SETTINGS = {
   },
   outputScript: {
     // 听写成品的中文字形。本机模型只会写简体，要繁体的人在这里选；悬浮条每次开口现读，下一次听写就按新的（server/tasks/dictate）
-    env: "SPEAKMORE_OUTPUT_SCRIPT",
+    env: "SPEAKMAX_OUTPUT_SCRIPT",
     default: "simplified",
     choices: OUTPUT_SCRIPTS,
     parse(value) {
@@ -313,16 +313,16 @@ export const SETTINGS = {
     label: (value) => msg(`outputScripts.${value}`),
   },
   // 录音时在悬浮条上显示暂定的听写文字（服务端每来一块跑一次本机转写）。只有本机识别能预览，云端没有
-  livePreview: shownSetting("SPEAKMORE_LIVE_PREVIEW"),
+  livePreview: shownSetting("SPEAKMAX_LIVE_PREVIEW"),
   // 开口时读取焦点输入框上下文与前台窗口标题：帮助模型准确分辨人名、专业术语和语气（数据隐私模式下不读取）
-  contextAware: shownSetting("SPEAKMORE_CONTEXT_AWARE"),
+  contextAware: shownSetting("SPEAKMAX_CONTEXT_AWARE"),
   // 贴字后短时跟踪用户手动修正（人名/专有词改写），自动记入本机词典（默认开启）
-  autoLearn: shownSetting("SPEAKMORE_AUTO_LEARN"),
+  autoLearn: shownSetting("SPEAKMAX_AUTO_LEARN"),
   // 跨时间语义共振（实验性功能，默认关闭）：打开后由用户授权笔记目录并选择向量方式
-  memoryResurfacing: shownSetting("SPEAKMORE_MEMORY_RESURFACING", "off"),
+  memoryResurfacing: shownSetting("SPEAKMAX_MEMORY_RESURFACING", "off"),
   // 授权只读扫描的本地 Markdown / Obsidian 笔记文件夹列表（JSON 字符串数组）
   memoryFolders: {
-    env: "SPEAKMORE_MEMORY_FOLDERS",
+    env: "SPEAKMAX_MEMORY_FOLDERS",
     json: true,
     default: "[]",
     choices: null,
@@ -331,7 +331,7 @@ export const SETTINGS = {
   },
   // 语义共振向量化方式：local（本机离线轻量模型）或 api（OpenAI 兼容 /embeddings 接口）
   memoryEmbedMode: {
-    env: "SPEAKMORE_MEMORY_EMBED_MODE",
+    env: "SPEAKMAX_MEMORY_EMBED_MODE",
     default: "local",
     choices: MEMORY_EMBED_MODES,
     parse(value) {
@@ -342,20 +342,20 @@ export const SETTINGS = {
     label: (value) => msg(`memoryEmbedModes.${value}`),
   },
   memoryEmbedUrl: {
-    env: "SPEAKMORE_MEMORY_EMBED_URL",
+    env: "SPEAKMAX_MEMORY_EMBED_URL",
     default: "",
     choices: null,
     parse: (value) => (value.trim() === "" ? "" : normalizeBaseUrl(value)),
   },
   memoryEmbedModel: {
-    env: "SPEAKMORE_MEMORY_EMBED_MODEL",
+    env: "SPEAKMAX_MEMORY_EMBED_MODEL",
     default: "",
     choices: null,
     parse: (value) => value.trim(),
   },
   // 语义共振匹配严格度：high 严格（强相关才触发）、medium 推荐、low 宽松
   memoryThreshold: {
-    env: "SPEAKMORE_MEMORY_THRESHOLD",
+    env: "SPEAKMAX_MEMORY_THRESHOLD",
     default: "medium",
     choices: MEMORY_THRESHOLDS,
     parse(value) {
@@ -367,7 +367,7 @@ export const SETTINGS = {
   },
   // Mac 的程序坞里显示不显示：显示时和别的应用一样，有启动动画、运行中的小点，⌘Tab 切得过去；关掉就只待在菜单栏。
   // 别的系统没有程序坞，这项不起作用
-  dockIcon: shownSetting("SPEAKMORE_DOCK_ICON"),
+  dockIcon: shownSetting("SPEAKMAX_DOCK_ICON"),
 };
 
 /** 语音翻译的目标语言：一个、逗号隔开的几个，或者 JSON 数组；规整成去重后的 id 列表。至少一种，最多 MAX_TRANSLATE_TARGETS 种 */
@@ -378,7 +378,7 @@ function parseTranslateTargets(text) {
     try {
       items = JSON.parse(trimmed);
     } catch {
-      // PowerShell 调 speakmore.cmd 时会去掉参数里的双引号（[en,ja]）。语言 id 里没有逗号和引号，照样拆得开
+      // PowerShell 调 speakmax.cmd 时会去掉参数里的双引号（[en,ja]）。语言 id 里没有逗号和引号，照样拆得开
       items = trimmed.slice(1, -1).split(",");
     }
     if (!Array.isArray(items) || items.some((item) => typeof item !== "string")) {

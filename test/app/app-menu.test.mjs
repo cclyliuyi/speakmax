@@ -10,7 +10,7 @@ test("应用菜单只有三栏：应用、编辑、窗口；没有 Electron 自�
   const menu = appMenuTemplate({ t: zh, openSettings: () => {} });
   assert.deepEqual(
     menu.map((item) => item.label),
-    ["SpeakMore", "编辑", "窗口"],
+    ["SpeakMax", "编辑", "窗口"],
   );
   assert.deepEqual(roles(menu[0]), ["about", "hide", "hideOthers", "unhide", "quit"]);
   // 输入框里的拷贝、粘贴、撤销这些快捷键靠编辑菜单
@@ -23,7 +23,7 @@ test("从源码运行时多一栏显示（刷新、开发者工具），打好�
   const dev = appMenuTemplate({ t: zh, openSettings: () => {}, dev: true });
   assert.deepEqual(
     dev.map((item) => item.role ?? item.label),
-    ["SpeakMore", "编辑", "viewMenu", "窗口"],
+    ["SpeakMax", "编辑", "viewMenu", "窗口"],
   );
 });
 
@@ -35,7 +35,7 @@ test("每一项都按界面语言写；设置…是 ⌘, 打开设置", () => {
   }
   assert.deepEqual(
     app.submenu.filter((item) => item.label).map((item) => item.label),
-    ["关于 SpeakMore", "设置…", "隐藏 SpeakMore", "隐藏其他", "全部显示", "退出 SpeakMore"],
+    ["关于 SpeakMax", "设置…", "隐藏 SpeakMax", "隐藏其他", "全部显示", "退出 SpeakMax"],
   );
   const settings = app.submenu.find((item) => item.label === "设置…");
   assert.equal(settings.accelerator, "CmdOrCtrl+,");

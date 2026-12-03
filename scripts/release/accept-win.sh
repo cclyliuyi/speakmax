@@ -28,9 +28,9 @@ body="$(mktemp)"
 trap 'rm -f "$body"' EXIT
 printf '\357\273\277' > "$body"
 cat "$here/accept-win.ps1" >> "$body"
-scp -q -o BatchMode=yes -o IdentitiesOnly=yes -i "$key" "$body" "${WIN_SSH_TARGET}:speakmore-dev/accept.ps1"
+scp -q -o BatchMode=yes -o IdentitiesOnly=yes -i "$key" "$body" "${WIN_SSH_TARGET}:speakmax-dev/accept.ps1"
 # 开发机不许直接跑 .ps1 文件（执行策略），只给这一次放行
 "$root/scripts/dev/win.sh" "
-\$f = \"\$HOME\\speakmore-dev\\accept.ps1\"
+\$f = \"\$HOME\\speakmax-dev\\accept.ps1\"
 try { powershell -NoProfile -ExecutionPolicy Bypass -File \$f -From $from -To $to } finally { Remove-Item -LiteralPath \$f -ErrorAction SilentlyContinue }
 "

@@ -11,7 +11,7 @@ const zh = createTranslator("zh-CN");
 let dir;
 let recordingsDir;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "speakmore-rerun-"));
+  dir = mkdtempSync(join(tmpdir(), "speakmax-rerun-"));
   recordingsDir = join(dir, "Recordings");
   mkdirSync(recordingsDir, { recursive: true });
   writeFileSync(join(recordingsDir, "a1.webm"), Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));

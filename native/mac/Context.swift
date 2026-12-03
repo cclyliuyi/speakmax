@@ -12,7 +12,7 @@ let maxTitleUnits = 300
 let maxSelectedContextUnits = 2000
 
 private let axContextTimeout: Float = 0.5
-private let contextQueue = DispatchQueue(label: "speakmore.context")
+private let contextQueue = DispatchQueue(label: "speakmax.context")
 
 private let terminalBundleIds: Set<String> = [
     "com.apple.Terminal",

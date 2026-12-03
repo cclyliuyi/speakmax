@@ -9,22 +9,22 @@ param(
 $smvKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
 $smvPath = [string]$smvKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
 $smvRoot = Join-Path $env:TEMP ('smv-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
-$smvHome = Join-Path $smvRoot '.speakmore'
-$smvCmd = Join-Path $smvHome 'bin\speakmore.cmd'
-$smvInstall = 'irm https://dl.zephyrxiang.com/speakmore/install.ps1 | iex'
+$smvHome = Join-Path $smvRoot '.speakmax'
+$smvCmd = Join-Path $smvHome 'bin\speakmax.cmd'
+$smvInstall = 'irm https://github.com/cclyliuyi/speakmax/releases/download/install.ps1 | iex'
 try {
   # 快捷方式要建在假的开始菜单和桌面里：GetFolderPath 照 %USERPROFILE% 展开，目录不在就交回空路径
   New-Item -ItemType Directory -Force (Join-Path $smvRoot 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs'), (Join-Path $smvRoot 'Desktop'), (Join-Path $smvRoot 'AppData\Local') | Out-Null
   $env:USERPROFILE = $smvRoot
   $env:LOCALAPPDATA = Join-Path $smvRoot 'AppData\Local'
   $env:APPDATA = Join-Path $smvRoot 'AppData\Roaming'
-  $env:SPEAKMORE_HOME = $smvHome
-  $env:SPEAKMORE_NO_START = '1'
+  $env:SPEAKMAX_HOME = $smvHome
+  $env:SPEAKMAX_NO_START = '1'
 
   "== 1. 装 $From"
-  $env:SPEAKMORE_VERSION = $From
+  $env:SPEAKMAX_VERSION = $From
   powershell -NoProfile -ExecutionPolicy Bypass -Command $smvInstall 2>&1 | Select-Object -Last 4
-  Remove-Item Env:SPEAKMORE_VERSION
+  Remove-Item Env:SPEAKMAX_VERSION
 
   "== 2. 让 $From 开着"
   & $smvCmd start 2>&1 | Select-Object -Last 2

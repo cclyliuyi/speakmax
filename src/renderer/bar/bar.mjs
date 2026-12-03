@@ -18,7 +18,7 @@ const MAX_DURATION_MS = 540_000;
 
 // 页面的 lang 跟着界面语言：提示是 aria-live 的，读屏软件按它挑用哪种语言念
 localize();
-const { serverUrl, hotkeys: initialHotkeys, barControls, barHint } = await window.speakmore.config();
+const { serverUrl, hotkeys: initialHotkeys, barControls, barHint } = await window.speakmax.config();
 /** 现在每个动作的热键（组合列表）。提示里写开始这一次的那个组合、取消的键帽，按界面语言写 */
 let hotkeys = initialHotkeys;
 let state = initialState;
@@ -36,22 +36,22 @@ function hintKeys() {
 const voice = new VoiceSocket(serverUrl);
 const ui = createBarUi({
   document,
-  host: { setVisible: window.speakmore.setBarVisible, capture: window.speakmore.captureBarInput },
+  host: { setVisible: window.speakmax.setBarVisible, capture: window.speakmax.captureBarInput },
   keys: hintKeys(),
   t,
   onPick: pick,
-  onMemory: (action, capsule) => window.speakmore.memoryAct({ action, id: capsule.id }),
+  onMemory: (action, capsule) => window.speakmax.memoryAct({ action, id: capsule.id }),
 });
 ui.setControls(barControls);
 ui.setHintShown(barHint === "on");
-window.speakmore.onBarHint((value) => ui.setHintShown(value === "on"));
-window.speakmore.onHotkeysChanged((next) => {
+window.speakmax.onBarHint((value) => ui.setHintShown(value === "on"));
+window.speakmax.onHotkeysChanged((next) => {
   hotkeys = next;
   pressed = { action: pressed.action, index: 0 };
   ui.setKeys(hintKeys());
 });
 // 设置里换了语言：悬浮条不重新加载（可能正在听写），换掉翻译，下一句就是新的语言
-window.speakmore.onLocaleChanged((locale) => {
+window.speakmax.onLocaleChanged((locale) => {
   setLocale(locale);
   ui.setKeys(hintKeys());
   ui.setTranslator(t, t.text(state.message));
@@ -131,7 +131,7 @@ function start() {
   session = current;
   ui.setPreview(null);
   // 设置每次开口时现读：设置里换了目标语言，下一次就按新的
-  current.ready = window.speakmore.sessionConfig().then((config) => {
+  current.ready = window.speakmax.sessionConfig().then((config) => {
     current.config = config;
     adopt(current, state.action, config);
   });
@@ -146,8 +146,8 @@ function start() {
   // 与启动麦克风并行读取光标周围文字与前台窗口标题：不拖慢开口，拿到了再补送给服务端
   current.ready
     .then(async () => {
-      if (!current.config?.contextAware || typeof window.speakmore.readContext !== "function") return;
-      const context = await window.speakmore.readContext();
+      if (!current.config?.contextAware || typeof window.speakmax.readContext !== "function") return;
+      const context = await window.speakmax.readContext();
       await current.begun;
       if (session === current && !current.cancelled && context) voice.sendContext(context);
     })
@@ -235,7 +235,7 @@ async function stop() {
       throw new LocalizedError(msg("bar.noSignal"));
     }
     const result = await voice.finish({ durationSeconds: recorded.durationSeconds });
-    const { notice } = await window.speakmore.deliver({
+    const { notice } = await window.speakmax.deliver({
       audioId: current.audioId,
       kind: current.feature.id,
       text: result.text,
@@ -249,7 +249,7 @@ async function stop() {
     const message = describe(error);
     // 录音还在的话交给主进程存下来，失败了话也不会白说。历史里记的是这一刻界面上的那句话
     if (recorded) {
-      await window.speakmore
+      await window.speakmax
         .reportFailure({
           audioId: current.audioId,
           kind: current.feature.id,
@@ -268,7 +268,7 @@ async function stop() {
 
 // ---------- 来自主进程的事件 ----------
 
-window.speakmore.onInput((input) => {
+window.speakmax.onInput((input) => {
   // 胶囊上的点击（展开、选一项）由画面自己处理
   if (input.event === "click" && ui.click(input.id)) return;
   const type = eventTypeOf(input);
@@ -287,16 +287,16 @@ window.speakmore.onInput((input) => {
   }
 });
 
-window.speakmore.onBarControls(ui.setControls);
+window.speakmax.onBarControls(ui.setControls);
 
-window.speakmore.onNotice((message) => {
+window.speakmax.onNotice((message) => {
   // 权限或自学习提醒只在空闲/错误态显示，不打断正在进行的听写；置回 IDLE 以免在 ERROR 态沿用报错样式
   if (state.phase !== Phase.IDLE && state.phase !== Phase.ERROR) return;
   state = { ...state, phase: Phase.IDLE, message };
   ui.show(viewOf(state, state.phase), t.text(message));
 });
 
-window.speakmore.onMemoryResonance?.((capsule) => {
+window.speakmax.onMemoryResonance?.((capsule) => {
   if (state.phase === Phase.STARTING || state.phase === Phase.RECORDING || state.phase === Phase.FINISHING) return;
   if (capsule === null) {
     ui.clearMemory();

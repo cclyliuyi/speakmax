@@ -7,7 +7,7 @@ import { encodeVector, isFatalCloudConfigError, sanitizeEmbedInput } from "./emb
 import { chunkMarkdown, scanMarkdownFolderAsync } from "./markdown.mjs";
 import { scanAndScoreChunks } from "./search-worker.mjs";
 
-// 跨时间语义共振的独立向量存储（<SPEAKMORE_HOME>/data/memory.db）。
+// 跨时间语义共振的独立向量存储（<SPEAKMAX_HOME>/data/memory.db）。
 // 独立于 history.db，不会影响现有历史表的版本迁移和回退。
 
 export const MEMORY_THRESHOLDS = Object.freeze(["high", "medium", "low"]);

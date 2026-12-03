@@ -16,7 +16,7 @@ afterEach(() => {
 
 describe("corrections store and prompt formatting", () => {
   it("records, deduplicates, promotes, and persists mistake-to-target pairs atomically", () => {
-    const dir = mkdtempSync(join(tmpdir(), "speakmore-corr-"));
+    const dir = mkdtempSync(join(tmpdir(), "speakmax-corr-"));
     temps.push(dir);
     const file = join(dir, "corrections.json");
     const store = openCorrections(file);
@@ -49,7 +49,7 @@ describe("corrections store and prompt formatting", () => {
   });
 
   it("throws LocalizedError on malformed JSON and matches only pairs present in transcript", () => {
-    const dir = mkdtempSync(join(tmpdir(), "speakmore-corr-bad-"));
+    const dir = mkdtempSync(join(tmpdir(), "speakmax-corr-bad-"));
     temps.push(dir);
     const file = join(dir, "corrections.json");
     writeFileSync(file, "{broken");

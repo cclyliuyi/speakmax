@@ -1,3 +1,3 @@
-module speakmore/keyhelper
+module speakmax/keyhelper
 
 go 1.27

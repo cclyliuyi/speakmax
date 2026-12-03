@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="assets/icon.svg" width="112" height="112" alt="SpeakMore icon: an indigo seal carved with five sound bars" />
+  <img src="assets/icon.svg" width="112" height="112" alt="SpeakMax icon: an indigo seal carved with five sound bars" />
 </p>
 
-<h1 align="center">SpeakMore</h1>
+<h1 align="center">SpeakMax</h1>
 
 <p align="center">
   <b>Speak it written. Select to translate.</b><br>
   Free, open-source voice input and translation for macOS and Windows.<br>
   Voice input, voice translation and selection translation, each one hotkey away in any app.<br>
   Works with leading AI models; voice input can also run entirely on device.<br>
-  <a href="https://speakmore.zephyrxiang.com">speakmore.zephyrxiang.com</a>
+  <a href="https://speakmax.zephyrxiang.com">speakmax.zephyrxiang.com</a>
 </p>
 
 <p align="center">
@@ -24,8 +24,8 @@
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmore.zephyrxiang.com/readme/home-dark.en.b62afdba.webp" />
-  <img src="https://media.speakmore.zephyrxiang.com/readme/home.en.00376692.webp" alt="SpeakMore home window: the title Speak it written. Select to translate., the hotkeys of the three features, word count, time saved, speaking rate and daily heatmap, with the active recognition mode" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmax.zephyrxiang.com/readme/home-dark.en.b62afdba.webp" />
+  <img src="https://media.speakmax.zephyrxiang.com/readme/home.en.00376692.webp" alt="SpeakMax home window: the title Speak it written. Select to translate., the hotkeys of the three features, word count, time saved, speaking rate and daily heatmap, with the active recognition mode" />
 </picture>
 
 ## Three features
@@ -41,8 +41,8 @@ All three start from Right ⌥ (Right Alt on Windows): on its own for voice inpu
 ### 🎙️ Voice input
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmore.zephyrxiang.com/readme/dictate-dark.en.821b06b3.webp" />
-  <img src="https://media.speakmore.zephyrxiang.com/readme/dictate-light.en.fc64218b.webp" width="880" alt="Voice input: a dictation full of fillers and self-corrections becomes one clean sentence in the text field, with the voice bar below" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmax.zephyrxiang.com/readme/dictate-dark.en.821b06b3.webp" />
+  <img src="https://media.speakmax.zephyrxiang.com/readme/dictate-light.en.fc64218b.webp" width="880" alt="Voice input: a dictation full of fillers and self-corrections becomes one clean sentence in the text field, with the voice bar below" />
 </picture>
 
 - Press the hotkey to start dictating; press it again to insert the text at the cursor.
@@ -55,8 +55,8 @@ All three start from Right ⌥ (Right Alt on Windows): on its own for voice inpu
 ### 🌐 Voice translation
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmore.zephyrxiang.com/readme/translate-dark.en.cac05699.webp" />
-  <img src="https://media.speakmore.zephyrxiang.com/readme/translate-light.en.4b802979.webp?v=2" width="880" alt="Voice translation: English speech written into the text field in Chinese, with a language menu on the voice bar" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmax.zephyrxiang.com/readme/translate-dark.en.cac05699.webp" />
+  <img src="https://media.speakmax.zephyrxiang.com/readme/translate-light.en.4b802979.webp?v=2" width="880" alt="Voice translation: English speech written into the text field in Chinese, with a language menu on the voice bar" />
 </picture>
 
 - Speak in English and the text arrives in Chinese; 16 target languages are available.
@@ -68,12 +68,12 @@ All three start from Right ⌥ (Right Alt on Windows): on its own for voice inpu
 
 ### 📖 Selection translation
 
-<img src="https://media.speakmore.zephyrxiang.com/readme/lookup-web.en.198b12ce.webp" alt="Selection translation: a paragraph selected on a Chinese web page, translated into English in a card below the selection" />
+<img src="https://media.speakmax.zephyrxiang.com/readme/lookup-web.en.198b12ce.webp" alt="Selection translation: a paragraph selected on a Chinese web page, translated into English in a card below the selection" />
 
 <table>
   <tr>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/lookup-terminal.en.fd7437cf.webp" alt="Selection translation: Chinese help text selected in a terminal, translated into English in a card" /></td>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/lookup-app.en.95df2bac.webp" alt="Selection translation: Chinese text selected in a notes app, translated into English in a card" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/lookup-terminal.en.fd7437cf.webp" alt="Selection translation: Chinese help text selected in a terminal, translated into English in a card" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/lookup-app.en.95df2bac.webp" alt="Selection translation: Chinese text selected in a notes app, translated into English in a card" /></td>
   </tr>
   <tr>
     <td align="center"><sub>Terminal</sub></td>
@@ -99,59 +99,59 @@ All three start from Right ⌥ (Right Alt on Windows): on its own for voice inpu
 ## 🚀 Installation
 
 <p align="center">
-  <a href="https://dl.zephyrxiang.com/speakmore/v0.24.0/SpeakMore-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20·%20Apple%20silicon-111?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac with Apple silicon" /></a>
-  <a href="https://dl.zephyrxiang.com/speakmore/v0.24.0/SpeakMore-x64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20·%20Intel-555?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Intel Mac" /></a>
-  <a href="https://dl.zephyrxiang.com/speakmore/v0.24.0/SpeakMore-Setup-x64.exe"><img src="https://img.shields.io/badge/Download-Windows-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" /></a>
+  <a href="https://github.com/cclyliuyi/speakmax/releases/download/v0.24.0/SpeakMax-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20·%20Apple%20silicon-111?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac with Apple silicon" /></a>
+  <a href="https://github.com/cclyliuyi/speakmax/releases/download/v0.24.0/SpeakMax-x64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20·%20Intel-555?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Intel Mac" /></a>
+  <a href="https://github.com/cclyliuyi/speakmax/releases/download/v0.24.0/SpeakMax-Setup-x64.exe"><img src="https://img.shields.io/badge/Download-Windows-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" /></a>
 </p>
 
 **macOS**
 
 - Requires macOS 12 or later.
-- Open the dmg and drag SpeakMore into Applications.
+- Open the dmg and drag SpeakMax into Applications.
 - Signed with a Developer ID and notarized by Apple.
 
 **Windows**
 
 - Requires Windows 10 (1809 or later) or Windows 11, 64-bit.
-- Download `SpeakMore-Setup-x64.exe` directly from [GitHub Releases](https://github.com/cclyliuyi/speakmore/releases/latest).
+- Download `SpeakMax-Setup-x64.exe` directly from [GitHub Releases](https://github.com/cclyliuyi/speakmax/releases/latest).
 - Run the installer; if "Windows protected your PC" appears, select **More info**, then **Run anyway**.
 - Installs per user, without administrator rights.
 - No network connection is needed during installation.
 
-**Terminal installation** (includes the `speakmore` command-line tool)
+**Terminal installation** (includes the `speakmax` command-line tool)
 
 ```bash
 # macOS
-curl -fsSL https://dl.zephyrxiang.com/speakmore/install.sh | bash
+curl -fsSL https://github.com/cclyliuyi/speakmax/releases/download/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://dl.zephyrxiang.com/speakmore/install.ps1 | iex
+irm https://github.com/cclyliuyi/speakmax/releases/download/install.ps1 | iex
 ```
 
 - Append `.sha256` to any download link to obtain its checksum.
 
 **Storage location**
 
-- The program, on-device models, settings, history and recordings are kept in one folder, by default `~/.speakmore` (`%USERPROFILE%\.speakmore` on Windows).
-- A different place, such as another disk, can be chosen on first install: the Mac app asks when it first opens, the Windows installer asks before installing, and the terminal installation asks in the terminal. SpeakMore is kept in `.speakmore` inside the chosen folder.
-- To change it later, use Settings › General › Storage location, or run `speakmore move <folder>`; everything is moved together and SpeakMore reopens when done.
+- The program, on-device models, settings, history and recordings are kept in one folder, by default `~/.speakmax` (`%USERPROFILE%\.speakmax` on Windows).
+- A different place, such as another disk, can be chosen on first install: the Mac app asks when it first opens, the Windows installer asks before installing, and the terminal installation asks in the terminal. SpeakMax is kept in `.speakmax` inside the chosen folder.
+- To change it later, use Settings › General › Storage location, or run `speakmax move <folder>`; everything is moved together and SpeakMax reopens when done.
 - The disk must be formatted as APFS, Mac OS Extended or NTFS; exFAT and FAT32 USB sticks and external drives are not supported.
 
 <details>
 <summary><b>Installer and terminal installation compared</b></summary>
 
-- The installer provides a standalone app; macOS permissions are granted to SpeakMore itself, and it can open at login.
+- The installer provides a standalone app; macOS permissions are granted to SpeakMax itself, and it can open at login.
 - The terminal installation on macOS runs from the terminal; permissions are granted to that terminal.
-- On Windows, both methods install the same files into `%USERPROFILE%\.speakmore` and add a Start menu entry.
-- Both share settings, history and the `speakmore` command; run only one at a time.
+- On Windows, both methods install the same files into `%USERPROFILE%\.speakmax` and add a Start menu entry.
+- Both share settings, history and the `speakmax` command; run only one at a time.
 
 </details>
 
 ## 🧭 Usage
 
-SpeakMore resides in the menu bar (the notification area on Windows). All three features are triggered by hotkeys and work in any app, without opening the main window.
+SpeakMax resides in the menu bar (the notification area on Windows). All three features are triggered by hotkeys and work in any app, without opening the main window.
 
 ### Voice input
 
@@ -188,8 +188,8 @@ Open the main window from the menu bar icon or the Dock. The four pages are on t
 
 <table>
   <tr>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/history.en.750bdaf6.webp" alt="History page: filters for voice input, voice translation and selection translation, with the original shown under each translation" /></td>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/vocabulary.en.e1ef441d.webp" alt="Dictionary page: twelve names and terms, with search, import and New word, and the supported models at the top right" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/history.en.750bdaf6.webp" alt="History page: filters for voice input, voice translation and selection translation, with the original shown under each translation" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/vocabulary.en.e1ef441d.webp" alt="Dictionary page: twelve names and terms, with search, import and New word, and the supported models at the top right" /></td>
   </tr>
   <tr>
     <td align="center"><sub>History of the three features, with originals</sub></td>
@@ -220,8 +220,8 @@ Open the main window from the menu bar icon or the Dock. The four pages are on t
 
 <table>
   <tr>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/settings-hotkeys.en.4a12f1e1.webp" alt="Settings, Shortcuts pane: one row each for voice input, voice translation, selection translation and cancel, with room for more combinations" /></td>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/settings-translate.en.b94224fc.webp" alt="Settings, Translation pane: voice translation into English (default) with Add; selection translation into Simplified Chinese" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/settings-hotkeys.en.4a12f1e1.webp" alt="Settings, Shortcuts pane: one row each for voice input, voice translation, selection translation and cancel, with room for more combinations" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/settings-translate.en.b94224fc.webp" alt="Settings, Translation pane: voice translation into English (default) with Add; selection translation into Simplified Chinese" /></td>
   </tr>
   <tr>
     <td align="center"><sub>Settings › Shortcuts</sub></td>
@@ -237,24 +237,24 @@ Open the main window from the menu bar icon or the Dock. The four pages are on t
 
 <table>
   <tr>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/onboarding-splash.en.2dae7e63.webp" alt="Onboarding splash: icon, tagline and Get started" /></td>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/onboarding-features.en.09c9e1ff.webp" alt="Onboarding step 1: feature demo, English speech translated into Chinese in a chat window" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/onboarding-splash.en.2dae7e63.webp" alt="Onboarding splash: icon, tagline and Get started" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/onboarding-features.en.09c9e1ff.webp" alt="Onboarding step 1: feature demo, English speech translated into Chinese in a chat window" /></td>
   </tr>
   <tr>
     <td align="center"><sub>Splash</sub></td>
     <td align="center"><sub><b>1</b> · The three features</sub></td>
   </tr>
   <tr>
-    <td><img src="https://media.speakmore.zephyrxiang.com/readme/onboarding-keys.en.d28e8079.webp" alt="Onboarding step 2: one row per feature's hotkey, each can be pressed to test" /></td>
-    <td><img src="https://media.speakmore.zephyrxiang.com/readme/onboarding-permissions.en.e8183b0e.webp" alt="Onboarding step 3: microphone, Input Monitoring and Accessibility all on" /></td>
+    <td><img src="https://media.speakmax.zephyrxiang.com/readme/onboarding-keys.en.d28e8079.webp" alt="Onboarding step 2: one row per feature's hotkey, each can be pressed to test" /></td>
+    <td><img src="https://media.speakmax.zephyrxiang.com/readme/onboarding-permissions.en.e8183b0e.webp" alt="Onboarding step 3: microphone, Input Monitoring and Accessibility all on" /></td>
   </tr>
   <tr>
     <td align="center"><sub><b>2</b> · Check the hotkeys</sub></td>
     <td align="center"><sub><b>3</b> · Permissions (Mac only)</sub></td>
   </tr>
   <tr>
-    <td><img src="https://media.speakmore.zephyrxiang.com/readme/onboarding-engine.en.5af7c66a.webp" alt="Onboarding step 4: status of hotkeys, permissions and engine, with Open Engine below" /></td>
-    <td><img src="https://media.speakmore.zephyrxiang.com/readme/presets.en.757133bf.webp" alt="The Engine page opened from onboarding, showing recommended setups with monthly cost, check and one-click enable" /></td>
+    <td><img src="https://media.speakmax.zephyrxiang.com/readme/onboarding-engine.en.5af7c66a.webp" alt="Onboarding step 4: status of hotkeys, permissions and engine, with Open Engine below" /></td>
+    <td><img src="https://media.speakmax.zephyrxiang.com/readme/presets.en.757133bf.webp" alt="The Engine page opened from onboarding, showing recommended setups with monthly cost, check and one-click enable" /></td>
   </tr>
   <tr>
     <td align="center"><sub><b>4</b> · Open Engine</sub></td>
@@ -265,8 +265,8 @@ Open the main window from the menu bar icon or the Dock. The four pages are on t
 ## 🧩 Model freedom
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmore.zephyrxiang.com/readme/vendors-dark.en.2ca87638.webp" />
-  <img src="https://media.speakmore.zephyrxiang.com/readme/vendors-light.en.021e7bdf.webp" width="860" alt="Supported vendors: Gemini, OpenAI, Qwen, Alibaba Cloud Bailian, DeepSeek, Kimi, Zhipu GLM, MiniMax, SenseVoice, and OpenAI-compatible services" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmax.zephyrxiang.com/readme/vendors-dark.en.2ca87638.webp" />
+  <img src="https://media.speakmax.zephyrxiang.com/readme/vendors-light.en.021e7bdf.webp" width="860" alt="Supported vendors: Gemini, OpenAI, Qwen, Alibaba Cloud Bailian, DeepSeek, Kimi, Zhipu GLM, MiniMax, SenseVoice, and OpenAI-compatible services" />
 </picture>
 
 <sub>All names and logos are the property of their respective owners and are shown solely to indicate supported services.</sub>
@@ -291,15 +291,15 @@ The **Engine** page has two sections: voice input and voice translation share th
 
 <table>
   <tr>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/polish.en.ecf8625e.webp" alt="Engine page: the Refine step expanded to DeepSeek, with channels, prices and a check in the details" /></td>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/engine-lookup.en.d9d18484.webp" alt="Engine page, Selection section: vendors and models in two columns, DeepSeek V4.1 Flash in use" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/polish.en.ecf8625e.webp" alt="Engine page: the Refine step expanded to DeepSeek, with channels, prices and a check in the details" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/engine-lookup.en.d9d18484.webp" alt="Engine page, Selection section: vendors and models in two columns, DeepSeek V4.1 Flash in use" /></td>
   </tr>
   <tr>
     <td align="center"><sub>Voice: Refine model details</sub></td>
     <td align="center"><sub>Selection: its own text model</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="https://media.speakmore.zephyrxiang.com/readme/keys.en.2ee397f8.webp" alt="Keys panel: configuration status of eight platforms and the number of models each provides" /></td>
+    <td colspan="2"><img src="https://media.speakmax.zephyrxiang.com/readme/keys.en.2ee397f8.webp" alt="Keys panel: configuration status of eight platforms and the number of models each provides" /></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><sub>Keys managed per platform</sub></td>
@@ -322,8 +322,8 @@ The **Engine** page has two sections: voice input and voice translation share th
 
 <table>
   <tr>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/engine.en.0e79092e.webp" alt="Engine page: modes, steps, vendors and models laid out as a tree, with the route in use highlighted" /></td>
-    <td width="50%"><img src="https://media.speakmore.zephyrxiang.com/readme/presets.en.757133bf.webp" alt="Recommended setups: four complete configurations with monthly cost, check and one-click enable" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/engine.en.0e79092e.webp" alt="Engine page: modes, steps, vendors and models laid out as a tree, with the route in use highlighted" /></td>
+    <td width="50%"><img src="https://media.speakmax.zephyrxiang.com/readme/presets.en.757133bf.webp" alt="Recommended setups: four complete configurations with monthly cost, check and one-click enable" /></td>
   </tr>
   <tr>
     <td align="center"><sub>Switching modes on the Engine page</sub></td>
@@ -351,7 +351,7 @@ The **Engine** page has two sections: voice input and voice translation share th
 - On-device models handle the transcription step: voice input in Offline mode, and transcription for both voice input and voice translation in Hybrid mode, can run on this machine; alongside the default Qwen3-ASR 0.6B, you can also select Qwen3-ASR 1.7B on the Engine page.
 - The same on-device models run on every supported device.
 - An available graphics card is used first.
-- Without a usable graphics card, SpeakMore falls back to the CPU automatically.
+- Without a usable graphics card, SpeakMax falls back to the CPU automatically.
 
 | Device | Acceleration | Model | Per dictation |
 | --- | --- | --- | --- |
@@ -362,7 +362,7 @@ The **Engine** page has two sections: voice input and voice translation share th
 
 <sub>Median transcription time across 97 real dictations; Windows GPU: RTX 4060 Ti. Vulkan supports NVIDIA, AMD and Intel graphics.</sub>
 
-<img src="https://media.speakmore.zephyrxiang.com/readme/transcribe.en.0958eef9.webp" alt="Engine page, Transcribe step: Chinese and mixed-language scores, time per minute of audio, memory and size of the on-device Qwen3-ASR 0.6B; green marks the best in its group" />
+<img src="https://media.speakmax.zephyrxiang.com/readme/transcribe.en.0958eef9.webp" alt="Engine page, Transcribe step: Chinese and mixed-language scores, time per minute of audio, memory and size of the on-device Qwen3-ASR 0.6B; green marks the best in its group" />
 
 ## 🔒 Privacy freedom
 
@@ -378,13 +378,13 @@ The **Engine** page has two sections: voice input and voice translation share th
 - **Local data**: history, recordings and the dictionary remain on the local machine.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmore.zephyrxiang.com/readme/download-speed-dark.en.abab8fdd.webp" />
-  <img src="https://media.speakmore.zephyrxiang.com/readme/download-speed-light.en.fa83e4e5.webp?v=2" width="720" alt="Download time for the 850 MB on-device model: China mirror (ModelScope) at 9.8 MB/s, about 1.4 minutes; hf-mirror.com about 9 minutes; Hugging Face about 20 minutes" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://media.speakmax.zephyrxiang.com/readme/download-speed-dark.en.abab8fdd.webp" />
+  <img src="https://media.speakmax.zephyrxiang.com/readme/download-speed-light.en.fa83e4e5.webp?v=2" width="720" alt="Download time for the 850 MB on-device model: China mirror (ModelScope) at 9.8 MB/s, about 1.4 minutes; hf-mirror.com about 9 minutes; Hugging Face about 20 minutes" />
 </picture>
 
 ## 💸 Cost freedom
 
-- SpeakMore is free.
+- SpeakMax is free.
 - Model usage is billed directly by each vendor, according to actual use.
 - The home window tracks spending for today, this month and all time: bars and a trend line show the course, with each model's cost and share below; all three features are included.
 
@@ -396,7 +396,7 @@ The **Engine** page has two sections: voice input and voice translation share th
 
 <sub>Voice input is estimated on the basis of the recommended setups above; voice translation and selection translation are medians of real requests (8 and 15 respectively), at list prices.</sub>
 
-<img src="https://media.speakmore.zephyrxiang.com/readme/spend.en.1bbe4da6.webp" alt="Home window spending card: daily spending this month as bars with a trend line, and each model's cost and share below" />
+<img src="https://media.speakmax.zephyrxiang.com/readme/spend.en.1bbe4da6.webp" alt="Home window spending card: daily spending this month as bars with a trend line, and each model's cost and share below" />
 
 Voice input compared with every Typeless plan (heavy use, 100 dictations a day):
 
@@ -417,7 +417,7 @@ Voice input compared with every Typeless plan (heavy use, 100 dictations a day):
     <td>Enterprise</td><td>Quote</td><td>Quote</td><td>Unlimited</td><td>Typeless<sup>1</sup></td><td>Yes</td>
   </tr>
   <tr>
-    <td rowspan="4"><b>SpeakMore</b></td><td><b>Fully On-device</b></td><td><b>$0</b></td><td><b>$0</b></td><td>Unlimited</td><td><b>On device</b></td><td><b>No</b></td>
+    <td rowspan="4"><b>SpeakMax</b></td><td><b>Fully On-device</b></td><td><b>$0</b></td><td><b>$0</b></td><td>Unlimited</td><td><b>On device</b></td><td><b>No</b></td>
   </tr>
   <tr>
     <td><b>On-device + DeepSeek</b></td><td><b>$0.39</b></td><td><b>$4.70</b></td><td>Unlimited</td><td>DeepSeek</td><td><b>No</b></td>
@@ -430,7 +430,7 @@ Voice input compared with every Typeless plan (heavy use, 100 dictations a day):
   </tr>
 </table>
 
-<sub>With On-device + DeepSeek, only the transcribed text is sent to DeepSeek. Typeless prices from <a href="https://www.typeless.com/pricing">typeless.com/pricing</a> (2026-10-17). SpeakMore figures are estimates on the basis of the setups table above; usage within Gemini's free tier incurs no cost.<br>
+<sub>With On-device + DeepSeek, only the transcribed text is sent to DeepSeek. Typeless prices from <a href="https://www.typeless.com/pricing">typeless.com/pricing</a> (2026-10-17). SpeakMax figures are estimates on the basis of the setups table above; usage within Gemini's free tier incurs no cost.<br>
 <sup>1</sup> Sent to Typeless servers together with the active application, window title and on-screen text; see the <a href="targets/typeless/docs/06-context-capture-and-privacy.md">reverse-engineering notes</a> (Chinese).</sub>
 
 ## 📊 Benchmarks
@@ -472,12 +472,12 @@ Voice input compared with every Typeless plan (heavy use, 100 dictations a day):
 
 - **Open source**: MIT-licensed; all code for the three features is public.
 - **No account**: no registration or sign-in.
-- **Single directory**: data, settings, keys, models and logs are stored in one folder, by default `~/.speakmore` (`%USERPROFILE%\.speakmore` on Windows), which can be moved to another disk.
-- **Complete removal**: `speakmore uninstall` deletes everything.
+- **Single directory**: data, settings, keys, models and logs are stored in one folder, by default `~/.speakmax` (`%USERPROFILE%\.speakmax` on Windows), which can be moved to another disk.
+- **Complete removal**: `speakmax uninstall` deletes everything.
 - **Signed and notarized**: the Mac app carries a Developer ID signature and Apple notarization.
 - **Verifiable**: every package has a SHA-256 checksum.
 - **Reverse-engineered**: the Typeless client is documented in [18 notes](targets/typeless/docs/00-overview.md) (Chinese).
-- **Independently implemented**: SpeakMore was written from scratch and contains no Typeless code or keys.
+- **Independently implemented**: SpeakMax was written from scratch and contains no Typeless code or keys.
 
 ## 🧑‍💻 For developers
 
@@ -490,9 +490,9 @@ Voice input compared with every Typeless plan (heavy use, 100 dictations a day):
 - **Quality gates**: Biome linting plus checks on interface sizing, typography and copy; `npm run check` runs them all.
 
 ```bash
-git clone https://github.com/zephyr4123/speakmore.git && cd speakmore
+git clone https://github.com/cclyliuyi/speakmax.git && cd speakmax
 npm install
-npm start          # equivalent to the speakmore command
+npm start          # equivalent to the speakmax command
 npm run check      # lint and all tests
 ```
 
@@ -522,41 +522,41 @@ flowchart LR
 
 | Command | Description |
 | --- | --- |
-| `speakmore` | Start; shows status if already running |
-| `speakmore stop` / `restart` | Stop / restart |
-| `speakmore status [--json]` | Running state, keys, permissions and usage |
-| `speakmore update` | Update to the latest version |
-| `speakmore history [-n count] [--json]` | History, including voice and selection translations, newest first |
-| `speakmore usage [--json]` | Spending, tokens and response times per model |
-| `speakmore dict [--json]` | Show the dictionary |
-| `speakmore dict add` / `remove <word>…` | Add / remove words |
-| `speakmore dict import <file>` | Import a one-column CSV or a one-word-per-line text file; existing words are skipped |
-| `speakmore mode [native\|local\|private]` | Show or switch the recognition mode |
-| `speakmore model [<provider>[/<model>]]` | Show or switch the Direct model |
-| `speakmore transcriber [<model>]` | Show or switch the Transcribe model |
-| `speakmore transcriber download <model>` | Download an on-device model |
-| `speakmore transcriber cancel <model>` | Cancel a download |
-| `speakmore transcriber delete <model>` | Delete an on-device model |
-| `speakmore polish [<provider>/<model>]` | Show or switch the Refine model |
-| `speakmore model check` | Check the Direct model |
-| `speakmore transcriber check` | Check the Transcribe model |
-| `speakmore polish check` | Check the Refine model |
-| `speakmore key [<provider>]` | Replace a key; accepts piped input |
-| `speakmore key --forget [<provider>]` | Delete a stored key |
-| `speakmore config` / `config set` / `config unset` | Show settings / set a value / restore the default |
-| `speakmore theme [name]` | Show or switch the theme |
-| `speakmore settings` | Open settings |
-| `speakmore logs [-n lines] [-f]` | Show logs |
-| `speakmore move [<folder>]` | Move everything into `.speakmore` inside the folder (`~` is the default place); without a folder, show the current place |
-| `speakmore uninstall [--keep-data]` | Uninstall, after confirmation |
+| `speakmax` | Start; shows status if already running |
+| `speakmax stop` / `restart` | Stop / restart |
+| `speakmax status [--json]` | Running state, keys, permissions and usage |
+| `speakmax update` | Update to the latest version |
+| `speakmax history [-n count] [--json]` | History, including voice and selection translations, newest first |
+| `speakmax usage [--json]` | Spending, tokens and response times per model |
+| `speakmax dict [--json]` | Show the dictionary |
+| `speakmax dict add` / `remove <word>…` | Add / remove words |
+| `speakmax dict import <file>` | Import a one-column CSV or a one-word-per-line text file; existing words are skipped |
+| `speakmax mode [native\|local\|private]` | Show or switch the recognition mode |
+| `speakmax model [<provider>[/<model>]]` | Show or switch the Direct model |
+| `speakmax transcriber [<model>]` | Show or switch the Transcribe model |
+| `speakmax transcriber download <model>` | Download an on-device model |
+| `speakmax transcriber cancel <model>` | Cancel a download |
+| `speakmax transcriber delete <model>` | Delete an on-device model |
+| `speakmax polish [<provider>/<model>]` | Show or switch the Refine model |
+| `speakmax model check` | Check the Direct model |
+| `speakmax transcriber check` | Check the Transcribe model |
+| `speakmax polish check` | Check the Refine model |
+| `speakmax key [<provider>]` | Replace a key; accepts piped input |
+| `speakmax key --forget [<provider>]` | Delete a stored key |
+| `speakmax config` / `config set` / `config unset` | Show settings / set a value / restore the default |
+| `speakmax theme [name]` | Show or switch the theme |
+| `speakmax settings` | Open settings |
+| `speakmax logs [-n lines] [-f]` | Show logs |
+| `speakmax move [<folder>]` | Move everything into `.speakmax` inside the folder (`~` is the default place); without a folder, show the current place |
+| `speakmax uninstall [--keep-data]` | Uninstall, after confirmation |
 
-- `update` also updates SpeakMore.app; settings, keys, history, recordings and the dictionary are preserved.
+- `update` also updates SpeakMax.app; settings, keys, history, recordings and the dictionary are preserved.
 - `check` commands send a minimal request (for on-device models, a sentence read by the system voice) to check connectivity and response time.
 - `native` is Direct, `local` is Hybrid, `private` is Offline.
 - Direct providers: `gemini` / `openai` / `bailian`.
 - Refine providers: `deepseek` / `bailian` / `moonshot` / `zhipu` / `minimax` / `custom`; a custom service also takes `--url <url>`, and optionally `--params '<JSON>'` for extra request parameters.
 - Voice translation targets: `config set translate.to`; the selection translation model and target: `config set lookup.model`, `config set lookup.to`, or the Engine page and Settings in the app.
-- Piped input example: `pbpaste | speakmore key` (Windows: `Get-Clipboard | speakmore key`).
+- Piped input example: `pbpaste | speakmax key` (Windows: `Get-Clipboard | speakmax key`).
 
 </details>
 
@@ -587,15 +587,15 @@ flowchart LR
 | `localModelMemory` | `resident` | On-device transcription model memory: `resident` / `1m` / `5m` / `10m` / `30m` |
 | `barHint` | `on` | Hint line above the voice bar: `on` / `off` |
 | `livePreview` | `on` | Preview words on the voice bar while speaking (on-device recognition only, last few seconds): `on` / `off` |
-| `dockIcon` | `on` | Show SpeakMore in the Mac Dock: `on` / `off` (menu bar only) |
+| `dockIcon` | `on` | Show SpeakMax in the Mac Dock: `on` / `off` (menu bar only) |
 | `outputScript` | `simplified` | Script of dictated Chinese: `simplified` / `traditional-hk` / `traditional-tw` |
 | `theme` | `ink` | Theme: `ink` / `cinnabar` / `indigo` |
 | `language` | `system` | Language: `system` / `en` / `zh-CN` / `zh-TW` |
 
-- Settings are stored in `~/.speakmore/settings.json`.
-- A hotkey value is a list of combinations. Keys use [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values) names (e.g. `AltRight`, `MetaRight`, `ControlRight`, `Fn`, `Space`, `Enter`, `KeyK`, `F13`), with two keys joined by `+`. A single combination can be written as is: `speakmore config set hotkey.dictate ControlRight+F9`; several go in a JSON array: `'["AltRight","ControlRight"]'`.
+- Settings are stored in `~/.speakmax/settings.json`.
+- A hotkey value is a list of combinations. Keys use [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values) names (e.g. `AltRight`, `MetaRight`, `ControlRight`, `Fn`, `Space`, `Enter`, `KeyK`, `F13`), with two keys joined by `+`. A single combination can be written as is: `speakmax config set hotkey.dictate ControlRight+F9`; several go in a JSON array: `'["AltRight","ControlRight"]'`.
 - A combination has at most two keys; cancel takes a single non-modifier key. Combinations that clash with system or common shortcuts can't be bound (⌘ or ⌃ with a letter, the Windows key, and on Windows Left Alt + Space and Left Alt + Enter), nor can combinations of left-hand modifiers only, or Shift or Caps Lock on its own.
-- Target languages are language codes such as `en`, `ja` and `zh-CN`; `translate.to` takes several: `speakmore config set translate.to en,ja`.
+- Target languages are language codes such as `en`, `ja` and `zh-CN`; `translate.to` takes several: `speakmax config set translate.to en,ja`.
 - A `hotkey` setting from 0.13 or earlier is converted on upgrade; the old form, such as `config set hotkey right_command`, still works.
 - Gemini thinking levels: `MINIMAL` / `LOW` / `MEDIUM` / `HIGH`.
 - On a machine short of memory, set `localModelMemory` to release the transcription model after 1, 5, 10, or 30 idle minutes (Settings › On-device models › Memory). The model loads when you start speaking, while you talk; it stays loaded through recording and refinement and is released once idle that long. The default keeps it in memory.
@@ -604,10 +604,10 @@ flowchart LR
 - Extra parameters a custom service needs go in `customParams` (`lookup.customParams` for selection translation), e.g. `{"reasoning_effort": "minimal"}`. They are sent with both checks and requests; `model`, `messages`, and `stream` cannot be overridden. When capping a reasoning model's output, leave room for its thinking (e.g. `{"max_completion_tokens": 4096}`), or long passages get cut off.
 - A local Ollama or LM Studio can also release its model when idle, set through `customParams`: `{"keep_alive": "5m"}` for Ollama (0.35 or newer), `{"ttl": 300}` (seconds) for LM Studio.
 - In Windows PowerShell, put a backslash before each double quote in `--params`: `--params '{\"reasoning_effort\": \"minimal\"}'`.
-- Switching through the app or `speakmore mode`, `model`, `transcriber` and `polish` is checked first and takes effect immediately.
+- Switching through the app or `speakmax mode`, `model`, `transcriber` and `polish` is checked first and takes effect immediately.
 - `config set` writes values directly, without checks.
-- Temporary overrides: set environment variables such as `SPEAKMORE_HOTKEY_DICTATE`, `SPEAKMORE_HOTKEY_TRANSLATE`, `SPEAKMORE_HOTKEY_LOOKUP`, `SPEAKMORE_HOTKEY_CANCEL`, `SPEAKMORE_MODE`, `SPEAKMORE_MODEL`, `SPEAKMORE_TRANSLATE_TO` and `SPEAKMORE_LOOKUP_MODEL` at startup. Hotkeys are written as in the settings file; the old `SPEAKMORE_HOTKEY` means `SPEAKMORE_HOTKEY_DICTATE`.
-- Keys in environment variables take precedence over stored keys: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `BAILIAN_API_KEY`, `MOONSHOT_API_KEY` (Kimi), `ZHIPU_API_KEY`, `MINIMAX_API_KEY`, `SPEAKMORE_CUSTOM_API_KEY`, `SPEAKMORE_LOOKUP_CUSTOM_API_KEY` (the selection translation custom service).
+- Temporary overrides: set environment variables such as `SPEAKMAX_HOTKEY_DICTATE`, `SPEAKMAX_HOTKEY_TRANSLATE`, `SPEAKMAX_HOTKEY_LOOKUP`, `SPEAKMAX_HOTKEY_CANCEL`, `SPEAKMAX_MODE`, `SPEAKMAX_MODEL`, `SPEAKMAX_TRANSLATE_TO` and `SPEAKMAX_LOOKUP_MODEL` at startup. Hotkeys are written as in the settings file; the old `SPEAKMAX_HOTKEY` means `SPEAKMAX_HOTKEY_DICTATE`.
+- Keys in environment variables take precedence over stored keys: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `BAILIAN_API_KEY`, `MOONSHOT_API_KEY` (Kimi), `ZHIPU_API_KEY`, `MINIMAX_API_KEY`, `SPEAKMAX_CUSTOM_API_KEY`, `SPEAKMAX_LOOKUP_CUSTOM_API_KEY` (the selection translation custom service).
 
 </details>
 
@@ -617,7 +617,7 @@ flowchart LR
 - Every model call is recorded with its tokens (including audio and thinking), model, cost and latency; voice translation and selection translation are included.
 - The home window shows the spending trend and each model's share for today, this month and all time; hover a bar for its breakdown.
 - On-device transcription appears as a separate, free entry.
-- `speakmore usage` provides further detail.
+- `speakmax usage` provides further detail.
 - Costs are estimates in US dollars at each vendor's list price; platforms priced in yuan are converted at 6.71.
 - Gemini's prompt cache bills repeated prompt content at one tenth of the standard price; the cache is created as soon as dictation starts.
 
@@ -633,7 +633,7 @@ flowchart LR
 | Accessibility | Inserting text with a simulated ⌘V; reading the selected text (selection translation); holding back `esc`, combination hotkeys and keys pressed while recording, so they don't reach the active app |
 
 - The app requests these permissions during onboarding; once Input Monitoring is on, one press of the voice input hotkey confirms it works.
-- With the terminal installation, permissions are granted to the terminal that runs SpeakMore.
+- With the terminal installation, permissions are granted to the terminal that runs SpeakMax.
 - On Windows, only microphone access is required (Settings › Privacy & security › Microphone).
 
 </details>
@@ -652,13 +652,13 @@ flowchart LR
 | `models/` | On-device models |
 | `bin/`, `app/`, `runtime/` | Program files of the terminal installation |
 
-- All files are stored in the storage location (by default `~/.speakmore/`, `%USERPROFILE%\.speakmore\` on Windows) and are readable only by the current user.
+- All files are stored in the storage location (by default `~/.speakmax/`, `%USERPROFILE%\.speakmax\` on Windows) and are readable only by the current user.
 - The key decryption secret is held in the Keychain (bound to the account by DPAPI on Windows); a copied key file cannot be decrypted.
 - Logs contain lengths, timings and usage only; dictated content, selected text and keys are never logged.
 - On-device models are downloaded on request and verified against SHA-256.
-- Outside this directory: the Keychain entry, granted system permissions, and SpeakMore in Applications.
+- Outside this directory: the Keychain entry, granted system permissions, and SpeakMax in Applications.
 - On Windows, also the Start menu shortcut, a Path entry and the open-at-login entry.
-- When the storage location is not the default, a location file records it: `~/Library/Application Support/com.zephyrxiang.speakmore/location.json` (`%LOCALAPPDATA%\SpeakMore\location.json` on Windows).
+- When the storage location is not the default, a location file records it: `~/Library/Application Support/com.maxfire.speakmax/location.json` (`%LOCALAPPDATA%\SpeakMax\location.json` on Windows).
 
 </details>
 
@@ -667,20 +667,20 @@ flowchart LR
 
 | Symptom | Resolution |
 | --- | --- |
-| A key shows "not verified" | Run `speakmore status` once online |
-| A check fails although the key is correct | Run `speakmore model check` to see the response |
-| The hotkey has no effect | Run `speakmore status`, then `speakmore restart` |
+| A key shows "not verified" | Run `speakmax status` once online |
+| A check fails although the key is correct | Run `speakmax model check` to see the response |
+| The hotkey has no effect | Run `speakmax status`, then `speakmax restart` |
 | Voice translation says it isn't available in Offline mode | Switch to Direct or Hybrid on the Engine page |
 | The selection card says "Select some text first" or "Couldn't read the selection" | Select the text and press again; on macOS, turn on Accessibility |
 | The selection card says "No key set" | Click "Add key" on the card and enter the key for the chosen model |
 | On macOS, some combination hotkeys stop working for a while | Another app has secure input on (a password field, or Secure Keyboard Entry in a terminal); they work again once it's off, and the voice bar says so |
 | On Windows, the hotkey or selection translation doesn't work in some windows | That window runs as administrator, and Windows doesn't pass its keys or selection to other programs; the voice bar or card says so |
-| A command times out | Run `speakmore stop`, then `speakmore` |
-| No menu bar icon | Run `speakmore settings` |
-| SpeakMore's folder can't be found | If the storage location is on an external drive, connect it first |
+| A command times out | Run `speakmax stop`, then `speakmax` |
+| No menu bar icon | Run `speakmax settings` |
+| SpeakMax's folder can't be found | If the storage location is on an external drive, connect it first |
 
 - "Not verified" means the vendor was unreachable at startup and the stored key is in use.
-- A failed check is usually caused by an incorrect model name or thinking level; `speakmore config unset model` restores the default.
+- A failed check is usually caused by an incorrect model name or thinking level; `speakmax config unset model` restores the default.
 - On MacBooks with a notch, surplus menu bar icons are hidden behind it; hold ⌘ and drag some icons out of the menu bar.
 
 </details>
@@ -688,11 +688,11 @@ flowchart LR
 <details>
 <summary><b>🔄 Updating and uninstalling</b></summary>
 
-- **Update**: in the app, Settings › General › Software update checks for and installs new versions; `speakmore update` in a terminal does the same. Both use one update process: download and verify in the background first, then replace the terminal installation and SpeakMore.app, and reopen whichever was running. SpeakMore stops only while the files are being replaced. Updates download only what changed, usually a few MB.
+- **Update**: in the app, Settings › General › Software update checks for and installs new versions; `speakmax update` in a terminal does the same. Both use one update process: download and verify in the background first, then replace the terminal installation and SpeakMax.app, and reopen whichever was running. SpeakMax stops only while the files are being replaced. Updates download only what changed, usually a few MB.
 - **0.10.1 and earlier**: these versions cannot detect later releases; reinstall once. On a Mac, download the new dmg and install it over the existing copy, or run the terminal install command again; on Windows, run the installer or the install command again.
 - **Preserved on update**: settings, keys, history, recordings and the dictionary.
-- **Downgrading to 0.11.0 or earlier**: older versions only know the default place; run `speakmore move ~` first to move back to it.
-- **Uninstall**: `speakmore uninstall` stops SpeakMore and removes the entire directory, the command, the location file and the Keychain entry.
+- **Downgrading to 0.11.0 or earlier**: older versions only know the default place; run `speakmax move ~` first to move back to it.
+- **Uninstall**: `speakmax uninstall` stops SpeakMax and removes the entire directory, the command, the location file and the Keychain entry.
 - **Uninstall on Windows**: also removes the Path entry, Start menu shortcut and open-at-login entry.
 - **Keep data**: add `--keep-data` to preserve settings, keys, history, recordings and the dictionary.
 - **Uninstall, app only**: quit it from the menu bar and move it to the Trash.
@@ -704,4 +704,4 @@ flowchart LR
 - [MIT](LICENSE).
 - Files under `.claude/skills/` are from [REA](https://github.com/morluto/rea) and are covered by its own MIT license.
 - The three avatars in the onboarding demo (`src/renderer/onboarding/avatars/`) are free stock photos: [Pexels 7705905](https://www.pexels.com/photo/7705905/) (ShotPot), [Pexels 3936894](https://www.pexels.com/photo/3936894/) (Татьяна Танатова) and [Unsplash 0-LBoX_pAiA](https://unsplash.com/photos/0-LBoX_pAiA) (Adi Probo), under the Pexels and Unsplash licenses.
-- The name pays tribute to Typeless. SpeakMore is an independent implementation based on reverse-engineering notes and is not affiliated with Typeless.
+- The name pays tribute to Typeless. SpeakMax is an independent implementation based on reverse-engineering notes and is not affiliated with Typeless.

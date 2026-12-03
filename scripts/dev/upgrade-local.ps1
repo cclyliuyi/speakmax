@@ -1,6 +1,6 @@
 ﻿param(
   [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-  [string]$HomeDir = (Join-Path $env:USERPROFILE '.speakmore')
+  [string]$HomeDir = (Join-Path $env:USERPROFILE '.speakmax')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,11 +33,11 @@ if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{8}$') {
 $targetName = "$version-$commit"
 $versionsDir = Join-Path $HomeDir 'versions'
 $currentFile = Join-Path $HomeDir 'current'
-$cmd = Join-Path $HomeDir 'bin\speakmore.cmd'
+$cmd = Join-Path $HomeDir 'bin\speakmax.cmd'
 $newDir = Join-Path $versionsDir $targetName
 
 if (-not (Test-Path -LiteralPath $versionsDir)) {
-  throw "未找到本机 SpeakMore 安装目录：$versionsDir"
+  throw "未找到本机 SpeakMax 安装目录：$versionsDir"
 }
 
 $oldName = ''
@@ -79,7 +79,7 @@ if (Test-Path -LiteralPath $cmd) {
 $tempRuntime = $null
 $sourceBase = $oldDir
 if ($oldName -eq $targetName) {
-  $tempRuntime = Join-Path ([IO.Path]::GetTempPath()) "speakmore-runtime-$commit"
+  $tempRuntime = Join-Path ([IO.Path]::GetTempPath()) "speakmax-runtime-$commit"
   if (Test-Path -LiteralPath $tempRuntime) { Remove-Item -LiteralPath $tempRuntime -Recurse -Force }
   New-Item -ItemType Directory -Path "$tempRuntime\app" -Force | Out-Null
   Copy-Item -LiteralPath "$oldDir\runtime" -Destination "$tempRuntime\runtime" -Recurse -Force
@@ -114,13 +114,13 @@ foreach ($file in @('package.json', 'LICENSE', 'install.ps1')) {
 }
 
 # 3. 通过官方 install.ps1 的受控本地树模式切换 current 与启动入口
-$env:SPEAKMORE_INSTALL_FROM = $newDir
-$env:SPEAKMORE_NO_START = '1'
+$env:SPEAKMAX_INSTALL_FROM = $newDir
+$env:SPEAKMAX_NO_START = '1'
 try {
   & "$newDir\app\install.ps1"
 } finally {
-  $env:SPEAKMORE_INSTALL_FROM = $null
-  $env:SPEAKMORE_NO_START = $null
+  $env:SPEAKMAX_INSTALL_FROM = $null
+  $env:SPEAKMAX_NO_START = $null
 }
 
 # 4. 启动新版本并核对运行状态与文件完整性
@@ -139,4 +139,4 @@ foreach ($p in $beforeHashes.Keys) {
   }
 }
 
-Write-Host "==> 升级成功并校验通过：SpeakMore $($statusObj.status.version) 运行中，用户配置与密钥零改动。" -ForegroundColor Green
+Write-Host "==> 升级成功并校验通过：SpeakMax $($statusObj.status.version) 运行中，用户配置与密钥零改动。" -ForegroundColor Green

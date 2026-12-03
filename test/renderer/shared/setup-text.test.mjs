@@ -37,10 +37,10 @@ test('麦克风从没问过时按钮写"授权"：要先让系统弹框，系统
 });
 
 test("数据目录给人看：Mac 上家目录写成 ~，Windows 上（主进程不给 userHome）照写完整路径", () => {
-  assert.equal(homeText({ home: "/Users/kim/.speakmore", userHome: "/Users/kim" }), "~/.speakmore");
+  assert.equal(homeText({ home: "/Users/kim/.speakmax", userHome: "/Users/kim" }), "~/.speakmax");
   assert.equal(homeText({ home: "/Users/kim", userHome: "/Users/kim" }), "~");
   // 搬到别的盘、或者名字只是开头一样的目录：不缩写
-  assert.equal(homeText({ home: "/Volumes/Data/.speakmore", userHome: "/Users/kim" }), "/Volumes/Data/.speakmore");
-  assert.equal(homeText({ home: "/Users/kimberly/.speakmore", userHome: "/Users/kim" }), "/Users/kimberly/.speakmore");
-  assert.equal(homeText({ home: "C:\\Users\\kim\\.speakmore", userHome: null }), "C:\\Users\\kim\\.speakmore");
+  assert.equal(homeText({ home: "/Volumes/Data/.speakmax", userHome: "/Users/kim" }), "/Volumes/Data/.speakmax");
+  assert.equal(homeText({ home: "/Users/kimberly/.speakmax", userHome: "/Users/kim" }), "/Users/kimberly/.speakmax");
+  assert.equal(homeText({ home: "C:\\Users\\kim\\.speakmax", userHome: null }), "C:\\Users\\kim\\.speakmax");
 });

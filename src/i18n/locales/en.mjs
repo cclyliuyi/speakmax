@@ -148,7 +148,7 @@ export default {
   hotkeyProblem: {
     chord: "{action}'s {chord} doesn't work: {reason}",
     fallback: "{action} uses the default {chord} for now",
-    needsTrusted: "SpeakMore needs Accessibility access in System Settings first",
+    needsTrusted: "SpeakMax needs Accessibility access in System Settings first",
     registerFailed: "the system wouldn't register it; another app may be using it",
     invalid: "the helper doesn't recognize this combination",
   },
@@ -241,10 +241,10 @@ export default {
     describe: {
       mode: "Recognition mode: native (Direct) sends the recording to a model that takes audio; local (Hybrid) turns speech into text first, then has any LLM refine it; private (Offline) only transcribes on this Mac and uploads nothing",
       model:
-        "Which provider and model refines your words, as provider/model; a provider alone uses its default. Switch with speakmore model",
+        "Which provider and model refines your words, as provider/model; a provider alone uses its default. Switch with speakmax model",
       thinking: "Gemini's thinking level; higher is slower. Other providers don't use it",
       transcriber:
-        "In local (Hybrid) mode, which model turns speech into text; on-device models need downloading first (speakmore transcriber download)",
+        "In local (Hybrid) mode, which model turns speech into text; on-device models need downloading first (speakmax transcriber download)",
       privateTranscriber:
         "In private (Offline) mode, which on-device model transcribes; on-device models only, download it first",
       polish:
@@ -265,9 +265,9 @@ export default {
       livePreview:
         "Whether the voice bar shows provisional text while you speak, updated every few seconds: only on-device recognition has this, and the finished result still comes out the usual way",
       contextAware:
-        "Whether SpeakMore reads text around your cursor and the active window title when dictation starts to improve names and technical terms (disabled in offline privacy mode)",
+        "Whether SpeakMax reads text around your cursor and the active window title when dictation starts to improve names and technical terms (disabled in offline privacy mode)",
       autoLearn:
-        "Whether SpeakMore watches briefly after pasting and automatically adds corrected names or technical terms to your local dictionary",
+        "Whether SpeakMax watches briefly after pasting and automatically adds corrected names or technical terms to your local dictionary",
       memoryResurfacing:
         "After a long dictation is pasted, quietly check past voice logs and authorized local notes and show a gentle reminder on the voice bar when a strong match is found",
       memoryFolders:
@@ -279,7 +279,7 @@ export default {
       memoryEmbedModel: "Cloud Embedding model name, e.g. BAAI/bge-m3 or text-embedding-3-small",
       memoryThreshold:
         "Match strictness for memory resurfacing: high (strict, close match only), medium (recommended), or low (relaxed, broad match)",
-      dockIcon: "Whether SpeakMore shows in the Mac Dock: on to show, off to stay in the menu bar only",
+      dockIcon: "Whether SpeakMax shows in the Mac Dock: on to show, off to stay in the menu bar only",
       lookup: {
         to: "What selection translation translates into: one language; the card can switch to another for one go",
         model:
@@ -336,7 +336,7 @@ export default {
     modelLoading: "The local model is loading; give it a few seconds",
     modelFailed: "The local model couldn't be set up: {reason}",
     modelMissing:
-      "The local model {model} isn't downloaded: download it on the Engine page, or run speakmore transcriber download {id}",
+      "The local model {model} isn't downloaded: download it on the Engine page, or run speakmax transcriber download {id}",
     undecodable: "Couldn't read the recording: {reason}",
     transcribeFailed: "On-device transcription failed: {reason}",
   },
@@ -418,7 +418,7 @@ export default {
     paramsNotJson:
       'the extra parameters aren\'t valid JSON: keys and strings need straight double quotes, e.g. {"reasoning_effort": "minimal"}',
     paramsNotObject: 'the extra parameters must be one JSON object in braces, e.g. {"reasoning_effort": "minimal"}',
-    paramsReserved: "the extra parameters can't set {name}: SpeakMore sends {names} itself",
+    paramsReserved: "the extra parameters can't set {name}: SpeakMax sends {names} itself",
   },
 
   setup: {
@@ -452,15 +452,15 @@ export default {
     unreadableFor: "The saved {provider} key can't be read anymore. Enter it again",
     notSaved: "The key works but wasn't saved ({reason}). You'll need to enter it again after quitting",
     keychainUnavailable: "The system keychain isn't available, so the key can't be stored safely",
-    external: "Connected to a separately started server (SPEAKMORE_SERVER_URL); set the key there",
-    externalModel: "Connected to a separately started server (SPEAKMORE_SERVER_URL); the model is chosen there",
+    external: "Connected to a separately started server (SPEAKMAX_SERVER_URL); set the key there",
+    externalModel: "Connected to a separately started server (SPEAKMAX_SERVER_URL); the model is chosen there",
     noKeyFor: "No {provider} key",
-    noKeyForCli: "No {provider} key yet: run speakmore key {id}",
+    noKeyForCli: "No {provider} key yet: run speakmax key {id}",
     unknownProvider: "Unknown model provider: {id}",
     noKeyService:
-      "No {provider} API key yet: run speakmore key in a terminal, or open Settings from the SpeakMore menu bar icon",
+      "No {provider} API key yet: run speakmax key in a terminal, or open Settings from the SpeakMax menu bar icon",
     noKeyServiceFor:
-      "No {provider} API key yet: run speakmore key {id} in a terminal, or open Settings from the SpeakMore menu bar icon",
+      "No {provider} API key yet: run speakmax key {id} in a terminal, or open Settings from the SpeakMax menu bar icon",
     failedFor: "{provider} key failed: {reason}",
     whichVendor: "Offline mode doesn't use a key; to save one, say which provider it's for",
   },
@@ -569,7 +569,7 @@ export default {
     noMicrophone: "No microphone found",
     noSignal: "The microphone isn't picking anything up: check the input device and mute",
     recordError: "Recording error: {reason}",
-    helperStopped: "Key listener stopped; {hotkey} won't work. Try restarting SpeakMore",
+    helperStopped: "Key listener stopped; {hotkey} won't work. Try restarting SpeakMax",
     secureInput: "Secure input is on in another app, so some shortcuts won't work for now",
     // 只有 Windows 有：系统不把发给管理员窗口的按键交给我们
     elevatedForeground: "The window in front runs as administrator, so shortcuts won't work in it",
@@ -582,18 +582,18 @@ export default {
     ready: "Ready · press {keycap} to talk",
     missing: "Missing: {items}",
     preparing: "Getting ready…",
-    open: "Open SpeakMore",
+    open: "Open SpeakMax",
     history: "History",
     settings: "Settings…",
     version: "Version {version}",
     updateAvailable: "Version {version} is available…",
-    quit: "Quit SpeakMore",
+    quit: "Quit SpeakMax",
     fallbackTitle: "Dictate",
   },
 
   appMenu: {
-    about: "About SpeakMore",
-    hide: "Hide SpeakMore",
+    about: "About SpeakMax",
+    hide: "Hide SpeakMax",
     hideOthers: "Hide Others",
     showAll: "Show All",
     edit: "Edit",
@@ -1054,7 +1054,7 @@ export default {
       experimental: "Experimental",
       title: "Authorized note folders",
       safetyNote:
-        "Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMore's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.",
+        "Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMax's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.",
       stats: "Indexed {dictations} past dictations · {files} notes ({chunks} chunks)",
       statsModel: " · Index model: {engine}",
       statsMixed: " · Index model: {engine} (mixed with older model; rebuild recommended)",
@@ -1129,12 +1129,12 @@ export default {
       title: "Storage location",
       change: "Change…",
       pickTitle: "Choose a new storage location",
-      pickMessage: "SpeakMore moves into .speakmore inside the folder you choose",
+      pickMessage: "SpeakMax moves into .speakmax inside the folder you choose",
       pickButton: "Choose",
       confirm: "Move to {to}?",
       confirmDetail:
-        "{size} ({count} files) will be copied, including the program, on-device models, recordings, and settings. SpeakMore quits while it moves and reopens when done; if the move fails, everything stays as it was.",
-      unknown: "Files in the current location that aren't SpeakMore's are neither moved nor deleted: {items}",
+        "{size} ({count} files) will be copied, including the program, on-device models, recordings, and settings. SpeakMax quits while it moves and reopens when done; if the move fails, everything stays as it was.",
+      unknown: "Files in the current location that aren't SpeakMax's are neither moved nor deleted: {items}",
       move: "Move",
       cancel: "Cancel",
       failed: "Couldn't change it: {reason}",
@@ -1148,7 +1148,7 @@ export default {
       otherBehind: "{copy} is still v{current}; it can be updated to v{latest} too",
       updateTo: "Update to v{version}",
       downloading: "Downloading v{version}…",
-      installing: "Installing; SpeakMore will reopen automatically…",
+      installing: "Installing; SpeakMax will reopen automatically…",
       cliRunning: "The command line is updating to v{version}…",
       updated: "Updated to v{version}",
       failed: "The update didn't finish: {problem}",
@@ -1164,13 +1164,13 @@ export default {
   firstRun: {
     title: "Choose a storage location",
     detail:
-      "SpeakMore keeps its program data, on-device models, recordings, and settings in one folder.\n\nDefault location: {home}\n\nEach on-device model is about 0.2–1.6 GB. To keep them on another disk, choose a location now; you can also change it later in Settings › General › Storage location.",
+      "SpeakMax keeps its program data, on-device models, recordings, and settings in one folder.\n\nDefault location: {home}\n\nEach on-device model is about 0.2–1.6 GB. To keep them on another disk, choose a location now; you can also change it later in Settings › General › Storage location.",
     useDefault: "Use Default Location",
     choose: "Choose Another Location…",
     pickTitle: "Choose a storage location",
-    pickMessage: "SpeakMore is saved in .speakmore inside the folder you choose",
+    pickMessage: "SpeakMax is saved in .speakmax inside the folder you choose",
     pickButton: "Choose",
-    existing: "{home} already has SpeakMore data",
+    existing: "{home} already has SpeakMax data",
     existingDetail: "Its settings, history, and recordings will be used as they are.",
     reuse: "Use It",
     again: "Choose Again",
@@ -1189,15 +1189,15 @@ export default {
     from: "From",
     to: "To",
     step: {
-      preparing: "Getting ready; SpeakMore quits for a moment…",
+      preparing: "Getting ready; SpeakMax quits for a moment…",
       switching: "Switching to the new location…",
       done: "All files are in the new location.",
     },
     copying: "Copying {done} / {total} ({percent}%) · keep the disk connected until it's done",
     removed: "The files in the old location were deleted.",
     later: "The files in the old location will be deleted after this window closes.",
-    left: "Files in the old location that aren't SpeakMore's were left alone: {items}",
-    unchanged: "SpeakMore is still in its old location; nothing changed.",
+    left: "Files in the old location that aren't SpeakMax's were left alone: {items}",
+    unchanged: "SpeakMax is still in its old location; nothing changed.",
     done: "Done",
     close: "Close",
   },
@@ -1277,11 +1277,11 @@ export default {
     },
   },
 
-  // The SpeakMore running in this home (src/instance.mjs): what to say when it can't be stopped
+  // The SpeakMax running in this home (src/instance.mjs): what to say when it can't be stopped
   instance: {
     stuckNoPid:
-      "SpeakMore is stuck and not answering, and its process can't be identified. Find the process named Electron or SpeakMore in Activity Monitor and quit it.",
-    cantStop: "Can't stop SpeakMore (PID {pid}). Quit it in Activity Monitor.",
+      "SpeakMax is stuck and not answering, and its process can't be identified. Find the process named Electron or SpeakMax in Activity Monitor and quit it.",
+    cantStop: "Can't stop SpeakMax (PID {pid}). Quit it in Activity Monitor.",
   },
 
   // Version checks and updates (src/update): both the command line and the app say these
@@ -1299,237 +1299,237 @@ export default {
     badManifest:
       "The update manifest ({manifest}) on the download server is invalid. Try again later; if it keeps happening, please report it.",
     noTarget: "The {version} release has no update for this computer ({target}).",
-    appWrongPackage: "What was put together isn't SpeakMore.app {version}, so nothing was installed.",
-    appUnsigned: "The new SpeakMore.app isn't properly signed, so it wasn't installed: {reason}",
+    appWrongPackage: "What was put together isn't SpeakMax.app {version}, so nothing was installed.",
+    appUnsigned: "The new SpeakMax.app isn't properly signed, so it wasn't installed: {reason}",
     appOtherDeveloper:
-      "The new SpeakMore.app is signed by a different developer ({found}; the installed one is {installed}), so it wasn't installed.",
+      "The new SpeakMax.app is signed by a different developer ({found}; the installed one is {installed}), so it wasn't installed.",
     appReplace: "Couldn't replace {path}: {reason}. You can download {url} and drag it into Applications yourself.",
     busy: "Another update is in progress (PID {pid}). Wait for it to finish.",
     installFailed: "The installation didn't finish (installer exit code {code}); see its output or the log for why.",
     recordFailed: "Couldn't write the update record to {file} ({reason}); the progress shown in Settings may be off.",
     exitedEarly: "The update process quit unexpectedly (exit code {code}); details are in {log}.",
-    reopenUnknown: "The new version is installed, but SpeakMore.app's location is unknown. Open it from Applications.",
+    reopenUnknown: "The new version is installed, but SpeakMax.app's location is unknown. Open it from Applications.",
     reopenFailed:
-      "The new version is installed, but SpeakMore.app couldn't be reopened ({reason}). Open it from Applications.",
+      "The new version is installed, but SpeakMax.app couldn't be reopened ({reason}). Open it from Applications.",
     restartFailed:
-      "The new version is installed, but SpeakMore couldn't be restarted (exit code {code}). Run speakmore in a terminal to start it; details are in {log}.",
+      "The new version is installed, but SpeakMax couldn't be restarted (exit code {code}). Run speakmax in a terminal to start it; details are in {log}.",
     interrupted: "The last update was interrupted; details are in {log}. You can update again.",
     downloading: "Downloading the update: {percent}%",
     delta: "Downloaded {download}; the other {reused} came from files already on this computer.",
     prepareFailed: "Couldn't prepare the new version in {dir}: {reason}",
-    updating: "Updating SpeakMore {current} → {latest}",
-    updatingApp: "Updating SpeakMore.app {current} → {latest}",
-    appDone: "SpeakMore.app is now {version}.",
-    reopened: "Reopened SpeakMore.app.",
+    updating: "Updating SpeakMax {current} → {latest}",
+    updatingApp: "Updating SpeakMax.app {current} → {latest}",
+    appDone: "SpeakMax.app is now {version}.",
+    reopened: "Reopened SpeakMax.app.",
     leftover: "Couldn't remove the temporary files at {dir} ({reason}); you can delete them yourself.",
-    copies: { home: "The terminal install of SpeakMore", bundle: "SpeakMore.app" },
+    copies: { home: "The terminal install of SpeakMax", bundle: "SpeakMax.app" },
   },
 
   paths: {
-    homeNotAbsolute: "The SPEAKMORE_HOME env var must be an absolute path; it's {home}",
+    homeNotAbsolute: "The SPEAKMAX_HOME env var must be an absolute path; it's {home}",
     homeTooLong:
-      "The SpeakMore folder path is too long for the control socket: {home}\nMove this folder somewhere with a shorter path, then run the install command and choose the folder that holds it.",
+      "The SpeakMax folder path is too long for the control socket: {home}\nMove this folder somewhere with a shorter path, then run the install command and choose the folder that holds it.",
     homeParentMissing:
-      "Can't find the SpeakMore folder {home}: {parent} doesn't exist. If it's on an external or another drive, connect that drive first.",
+      "Can't find the SpeakMax folder {home}: {parent} doesn't exist. If it's on an external or another drive, connect that drive first.",
     homeMoved:
-      "SpeakMore has moved to {to}; this ({home}) is the old folder that hasn't been fully removed yet. Open SpeakMore from its new place.",
+      "SpeakMax has moved to {to}; this ({home}) is the old folder that hasn't been fully removed yet. Open SpeakMax from its new place.",
     homeMissing:
-      "Can't find the SpeakMore folder {home} (the location file {file} says it's there).\nIf it's on an external or another drive, connect that drive. If you no longer use that place, delete the location file to use the default one.",
+      "Can't find the SpeakMax folder {home} (the location file {file} says it's there).\nIf it's on an external or another drive, connect that drive. If you no longer use that place, delete the location file to use the default one.",
   },
 
   move: {
     notFull: "Use a full path, like {example}: {folder}",
     noFolder: "{folder} doesn't exist or isn't a folder. Create it first, then choose it again.",
-    sameHome: "SpeakMore is already in {home}; nothing to move.",
-    insideHome: "SpeakMore can't move into its own folder ({home}). Choose another folder.",
+    sameHome: "SpeakMax is already in {home}; nothing to move.",
+    insideHome: "SpeakMax can't move into its own folder ({home}). Choose another folder.",
     notEmpty:
-      "{home} isn't empty. SpeakMore only moves into an empty place: choose another folder, or empty that one first.",
+      "{home} isn't empty. SpeakMax only moves into an empty place: choose another folder, or empty that one first.",
     tooLongBytes: "That path is too long: {home}\nIt can be at most {max} bytes. Choose a shorter place.",
     tooLongChars: "That path is too long: {home}\nIt can be at most {max} characters. Choose a shorter place.",
-    inProgress: "SpeakMore is moving from {home} to {to}; it will reopen when the move is done.",
+    inProgress: "SpeakMax is moving from {home} to {to}; it will reopen when the move is done.",
     unfinishedCopy:
-      "This folder ({home}) was copied by a move that didn't finish; SpeakMore is still in {from}. Open SpeakMore from there and it will clean up the unfinished move.",
+      "This folder ({home}) was copied by a move that didn't finish; SpeakMax is still in {from}. Open SpeakMax from there and it will clean up the unfinished move.",
     interrupted: "The move stopped halfway (the process quit unexpectedly)",
     notRecorded:
-      "The folder in use, {home}, was set just for this run by SPEAKMORE_HOME; SpeakMore's recorded place is {recorded}. Only the recorded one can be moved.",
+      "The folder in use, {home}, was set just for this run by SPEAKMAX_HOME; SpeakMax's recorded place is {recorded}. Only the recorded one can be moved.",
     homeTooOld:
-      "The SpeakMore program in {home} is too old to move. Update it first (speakmore update, or run the install command again), then move.",
+      "The SpeakMax program in {home} is too old to move. Update it first (speakmax update, or run the install command again), then move.",
     appTooOld:
-      "{app} is still version {version} and won't find the new place. Run speakmore update to update it too, then move.",
+      "{app} is still version {version} and won't find the new place. Run speakmax update to update it too, then move.",
     noSpace: "Not enough space on the disk of {folder}: {need} needed, {free} free.",
-    recovered: "The last move to {to} didn't finish and has been cleaned up: SpeakMore is still in {home}.",
+    recovered: "The last move to {to} didn't finish and has been cleaned up: SpeakMax is still in {home}.",
     copying: "Copying to {to}…",
     switching: "Switching to the new place…",
     rehomeFailed: "The program in the new place couldn't be set up (installer exit code {code}).",
-    restoreFailed: "Couldn't point SpeakMore back to {home} (installer exit code {code}).",
-    putBack: "The move to {home} didn't finish; SpeakMore has been put back in {from}. Open SpeakMore again.",
+    restoreFailed: "Couldn't point SpeakMax back to {home} (installer exit code {code}).",
+    putBack: "The move to {home} didn't finish; SpeakMax has been put back in {from}. Open SpeakMax again.",
     notOurCopy: "{to} doesn't hold this move's copy, so it was left alone.",
     copyBroken: "The copied files are incomplete: {reason}",
     cleanupProblem: "Something went wrong while putting things back: {problem}",
-    recordFailed: "Couldn't write the move record ({reason}); SpeakMore works as usual.",
+    recordFailed: "Couldn't write the move record ({reason}); SpeakMax works as usual.",
     leftover: "Couldn't fully delete {dir} ({reason}); you can delete it yourself.",
-    clearedEnv: "Removed the SPEAKMORE_HOME environment variable that pointed to the old place.",
-    reopened: "Reopened SpeakMore.",
-    reopenFailed: "SpeakMore didn't reopen by itself ({reason}); please open it.",
+    clearedEnv: "Removed the SPEAKMAX_HOME environment variable that pointed to the old place.",
+    reopened: "Reopened SpeakMax.",
+    reopenFailed: "SpeakMax didn't reopen by itself ({reason}); please open it.",
     restartFailed: "the start command exited with code {code}",
     unsupportedDrive:
-      "The disk of {home} can't hold SpeakMore: {what} ({reason}). exFAT and FAT32, common on USB sticks and external drives, aren't supported; choose a disk formatted as APFS or Mac OS Extended.",
+      "The disk of {home} can't hold SpeakMax: {what} ({reason}). exFAT and FAT32, common on USB sticks and external drives, aren't supported; choose a disk formatted as APFS or Mac OS Extended.",
     probe: {
       create: "can't create a folder",
       restrict: "can't make it private to you",
       symlink: "can't create symbolic links",
-      socket: "can't create the local socket SpeakMore talks through",
+      socket: "can't create the local socket SpeakMax talks through",
     },
   },
 
   location: {
     invalid:
-      "SpeakMore's location file is invalid: {file}\nIt should hold the full path of the SpeakMore folder. Deleting it makes SpeakMore use the default location.",
-    unreadable: "Can't read SpeakMore's location file {file} ({reason})",
+      "SpeakMax's location file is invalid: {file}\nIt should hold the full path of the SpeakMax folder. Deleting it makes SpeakMax use the default location.",
+    unreadable: "Can't read SpeakMax's location file {file} ({reason})",
   },
 
   control: {
-    notRunning: "SpeakMore isn't running",
-    timeout: "SpeakMore didn't reply within {seconds} seconds (command {command})",
-    unreadable: "Couldn't understand SpeakMore's reply (command {command})",
+    notRunning: "SpeakMax isn't running",
+    timeout: "SpeakMax didn't reply within {seconds} seconds (command {command})",
+    unreadable: "Couldn't understand SpeakMax's reply (command {command})",
   },
 
   storage: {
     historyTooNew:
       "The history database is version {found}, newer than this program knows ({known}), so it won't touch it",
     historyTooOld:
-      "The history database is version {found}, but this program expects {known}: start SpeakMore once, or update to the latest version",
+      "The history database is version {found}, but this program expects {known}: start SpeakMax once, or update to the latest version",
     legacyRunning:
-      "An old version of SpeakMore is still running, so its data can't be moved. Quit it first (menu bar → Quit), then run this again.",
+      "An old version of SpeakMax is still running, so its data can't be moved. Quit it first (menu bar → Quit), then run this again.",
     settingsMigrateFailed:
       "Can't update the old shortcut in the settings file {file} ({reason}). Make the file writable, then run this again.",
   },
 
   cli: {
-    help: `SpeakMore: press a hotkey, speak, and refined text is pasted into the current text box.
+    help: `SpeakMax: press a hotkey, speak, and refined text is pasted into the current text box.
 
-  speakmore                     Start (just shows status if already running). First run asks for an API key (Gemini by default)
-  speakmore start               Same as above
-  speakmore stop                Stop
-  speakmore restart             Restart
-  speakmore status [--json]     Status: running or not, key, system permissions, how much you said today and in total
-  speakmore update              Update to the latest version (on a Mac, SpeakMore.app too if you have it). Settings, keys, the dictionary, history, and recordings are kept
+  speakmax                     Start (just shows status if already running). First run asks for an API key (Gemini by default)
+  speakmax start               Same as above
+  speakmax stop                Stop
+  speakmax restart             Restart
+  speakmax status [--json]     Status: running or not, key, system permissions, how much you said today and in total
+  speakmax update              Update to the latest version (on a Mac, SpeakMax.app too if you have it). Settings, keys, the dictionary, history, and recordings are kept
 
-  speakmore history [-n count] [--json]
+  speakmax history [-n count] [--json]
                                 What you said and looked up, grouped by day, newest first (latest {limit} by default)
-  speakmore dict [--json]       The dictionary: names, products and terms you say often, spelled as written. Stored on this device only
-  speakmore dict add|remove <word>…
+  speakmax dict [--json]       The dictionary: names, products and terms you say often, spelled as written. Stored on this device only
+  speakmax dict add|remove <word>…
                                 Add or delete words, several at once (quote words with spaces)
-  speakmore dict import <file>  Import a one-column CSV or a one-word-per-line text file; existing words are skipped
-  speakmore usage [--json]      What it cost: spend and tokens today, this month, and in total, model reply times, per model
-  speakmore mode                The three recognition modes and what each uses: native (Direct) sends the recording to the model; local (Hybrid) transcribes, then a model refines it; private (Offline) transcribes with an on-device model and uploads nothing
-  speakmore mode <native|local|private> [--model …] [--transcriber …] [--polish … --url … --params …]
+  speakmax dict import <file>  Import a one-column CSV or a one-word-per-line text file; existing words are skipped
+  speakmax usage [--json]      What it cost: spend and tokens today, this month, and in total, model reply times, per model
+  speakmax mode                The three recognition modes and what each uses: native (Direct) sends the recording to the model; local (Hybrid) transcribes, then a model refines it; private (Offline) transcribes with an on-device model and uploads nothing
+  speakmax mode <native|local|private> [--model …] [--transcriber …] [--polish … --url … --params …]
                                 Switch mode, live. Can bring that mode's own settings, e.g. a custom service on first entering local
-  speakmore model               Native mode: available providers ({providers}), whether each has a key, which one is in use
-  speakmore model <provider>[/<model>]
-                                Switch provider or model in native mode, e.g. speakmore model openai. Asks for its key if missing
-  speakmore transcriber [<model>]
+  speakmax model               Native mode: available providers ({providers}), whether each has a key, which one is in use
+  speakmax model <provider>[/<model>]
+                                Switch provider or model in native mode, e.g. speakmax model openai. Asks for its key if missing
+  speakmax transcriber [<model>]
                                 Local mode, speech to text: list or switch the on-device model. Asks before downloading one you don't have
-  speakmore transcriber download|cancel|delete <model> [--yes]
+  speakmax transcriber download|cancel|delete <model> [--yes]
                                 Download, stop downloading, or delete an on-device model (in any mode; the one in use can't be deleted)
-  speakmore transcriber check [<model>]
+  speakmax transcriber check [<model>]
                                 Check an on-device model: the system voice reads a sentence and the model transcribes it. Defaults to the selected one
-  speakmore polish [<provider>[/<model>] [--url <url>] [--params <JSON>]]
+  speakmax polish [<provider>[/<model>] [--url <url>] [--params <JSON>]]
                                 Local mode, refining: list or switch the refining model ({polishers}). custom is any OpenAI-compatible service;
                                 --params adds request parameters for it, e.g. '{"reasoning_effort": "minimal"}'
-  speakmore polish check [<provider>[/<model>] [--url <url>] [--params <JSON>]]
+  speakmax polish check [<provider>[/<model>] [--url <url>] [--params <JSON>]]
                                 Check the refining step works
-  speakmore model check [<provider>[/<model>]]
+  speakmax model check [<provider>[/<model>]]
                                 Check it works: sends that provider a minimal request with its key. Defaults to the current one
-  speakmore key [<provider>]    Replace a key; defaults to the current provider (input is hidden; can also be piped in)
-  speakmore key --forget [<provider>]
+  speakmax key [<provider>]    Replace a key; defaults to the current provider (input is hidden; can also be piped in)
+  speakmax key --forget [<provider>]
                                 Delete the saved key
-  speakmore config              Settings: hotkey, model, thinking level, theme, language, and where data and logs live
-  speakmore config set <name> <value>
+  speakmax config              Settings: hotkey, model, thinking level, theme, language, and where data and logs live
+  speakmax config set <name> <value>
                                 Change one directly, with no checks (the mode and model commands above check first)
-  speakmore config unset <name> Reset to the default
-  speakmore theme               List themes and the one in use
-  speakmore theme <name>        Switch theme ({themes}); applies right away, no restart
-  speakmore settings            Open Settings (to grant macOS permissions)
-  speakmore logs [-n lines] [-f]
+  speakmax config unset <name> Reset to the default
+  speakmax theme               List themes and the one in use
+  speakmax theme <name>        Switch theme ({themes}); applies right away, no restart
+  speakmax settings            Open Settings (to grant macOS permissions)
+  speakmax logs [-n lines] [-f]
                                 Show logs; -f keeps following
-  speakmore move [<folder>] [--yes]
-                                Move SpeakMore's folder (program, on-device models, recordings, settings) into .speakmore
-                                inside that folder, e.g. on another disk. speakmore move ~ moves it back to the default
+  speakmax move [<folder>] [--yes]
+                                Move SpeakMax's folder (program, on-device models, recordings, settings) into .speakmax
+                                inside that folder, e.g. on another disk. speakmax move ~ moves it back to the default
                                 place. Without a folder, shows where it is now
-  speakmore uninstall [--keep-data] [--yes]
-                                Uninstall: stop it and delete the whole SpeakMore folder. --keep-data keeps settings, keys, the dictionary, history, and recordings
+  speakmax uninstall [--keep-data] [--yes]
+                                Uninstall: stop it and delete the whole SpeakMax folder. --keep-data keeps settings, keys, the dictionary, history, and recordings
 
-  speakmore help                This help
-  speakmore --version           Version
+  speakmax help                This help
+  speakmax --version           Version
 `,
     macOnly:
-      "SpeakMore only supports macOS and Windows for now: listening for the hotkey and pasting rely on each system's own APIs.",
-    nodeVersion: "SpeakMore needs Node 22.13 or newer (23.4 or newer on the 23 line); this is {version}.",
+      "SpeakMax only supports macOS and Windows for now: listening for the hotkey and pasting rely on each system's own APIs.",
+    nodeVersion: "SpeakMax needs Node 22.13 or newer (23.4 or newer on the 23 line); this is {version}.",
     unknownCommand: "There's no command called {name}.",
-    seeHelp: "Run speakmore help to see all commands.",
-    stuck: "It may be stuck. Run speakmore stop to force it to stop, then run speakmore to start it again.",
+    seeHelp: "Run speakmax help to see all commands.",
+    stuck: "It may be stuck. Run speakmax stop to force it to stop, then run speakmax to start it again.",
     migrated: "Moved the old version's data to {home} ({items}).",
     badArgs: "Invalid arguments: {reason}",
     extraArgs: "Unexpected argument {args}. Usage: {usage}",
     positiveInteger: "{flag} needs a positive integer",
-    starting: "Starting SpeakMore…",
-    runRestart: "run speakmore restart",
-    packagedRelaunch: "click the SpeakMore menu bar icon → Quit SpeakMore, then open SpeakMore.app again",
+    starting: "Starting SpeakMax…",
+    runRestart: "run speakmax restart",
+    packagedRelaunch: "click the SpeakMax menu bar icon → Quit SpeakMax, then open SpeakMax.app again",
     syntax: {
-      start: "speakmore start",
-      stop: "speakmore stop",
-      restart: "speakmore restart",
-      status: "speakmore status [--json]",
-      history: "speakmore history [-n count] [--json]",
-      usage: "speakmore usage [--json]",
-      logs: "speakmore logs [-n lines] [-f]",
-      settings: "speakmore settings",
-      uninstall: "speakmore uninstall [--keep-data] [--yes]",
-      move: "speakmore move [<folder>] [--yes]",
-      config: "Usage: speakmore config | speakmore config set <name> <value> | speakmore config unset <name>",
-      theme: "Usage: speakmore theme | speakmore theme <name>",
+      start: "speakmax start",
+      stop: "speakmax stop",
+      restart: "speakmax restart",
+      status: "speakmax status [--json]",
+      history: "speakmax history [-n count] [--json]",
+      usage: "speakmax usage [--json]",
+      logs: "speakmax logs [-n lines] [-f]",
+      settings: "speakmax settings",
+      uninstall: "speakmax uninstall [--keep-data] [--yes]",
+      move: "speakmax move [<folder>] [--yes]",
+      config: "Usage: speakmax config | speakmax config set <name> <value> | speakmax config unset <name>",
+      theme: "Usage: speakmax theme | speakmax theme <name>",
       model:
-        "Usage: speakmore model | speakmore model <provider>[/<model>] | speakmore model check [<provider>[/<model>]]",
-      mode: "Usage: speakmore mode | speakmore mode <native|local|private> [--model …] [--transcriber …] [--polish … --url … --params …]",
+        "Usage: speakmax model | speakmax model <provider>[/<model>] | speakmax model check [<provider>[/<model>]]",
+      mode: "Usage: speakmax mode | speakmax mode <native|local|private> [--model …] [--transcriber …] [--polish … --url … --params …]",
       transcriber:
-        "Usage: speakmore transcriber | speakmore transcriber <model> | speakmore transcriber download|cancel|delete <model> [--yes] | speakmore transcriber check [<model>]",
+        "Usage: speakmax transcriber | speakmax transcriber <model> | speakmax transcriber download|cancel|delete <model> [--yes] | speakmax transcriber check [<model>]",
       polish:
-        "Usage: speakmore polish | speakmore polish <provider>[/<model>] [--url <url>] [--params <JSON>] | speakmore polish check [<provider>[/<model>] [--url <url>] [--params <JSON>]]",
+        "Usage: speakmax polish | speakmax polish <provider>[/<model>] [--url <url>] [--params <JSON>] | speakmax polish check [<provider>[/<model>] [--url <url>] [--params <JSON>]]",
     },
     update: {
       upToDate: "Already up to date ({version}).",
-      available: "SpeakMore {latest} is out (you have {current}): run speakmore update.",
-      otherAvailable: "{copy} is still {current}; {latest} is out: run speakmore update.",
-      startHint: "Updated to {version}. Run speakmore to start it.",
+      available: "SpeakMax {latest} is out (you have {current}): run speakmax update.",
+      otherAvailable: "{copy} is still {current}; {latest} is out: run speakmax update.",
+      startHint: "Updated to {version}. Run speakmax to start it.",
       inProgress: "Updating to {version}…",
       lastFailed: "The last update didn't finish: {problem}",
     },
 
     lifecycle: {
       openedOnboarding:
-        "Opened the setup guide. Grant the missing permissions there, then run speakmore status to check.",
-      openedSettings: "Opened Settings. Grant the missing permissions there, then run speakmore status to check.",
-      notRunning: "SpeakMore wasn't running.",
-      stopped: "SpeakMore stopped.",
-      killed: "SpeakMore was stuck and has been force-quit.",
+        "Opened the setup guide. Grant the missing permissions there, then run speakmax status to check.",
+      openedSettings: "Opened Settings. Grant the missing permissions there, then run speakmax status to check.",
+      notRunning: "SpeakMax wasn't running.",
+      stopped: "SpeakMax stopped.",
+      killed: "SpeakMax was stuck and has been force-quit.",
       packagedRestart:
-        "The running SpeakMore is SpeakMore.app in Applications. Restarting it from the command line would swap in a terminal-launched copy with separate permissions and keys.",
+        "The running SpeakMax is SpeakMax.app in Applications. Restarting it from the command line would swap in a terminal-launched copy with separate permissions and keys.",
       howToRestart: "To restart it: {relaunch}.",
     },
     key: {
       prompt: "Paste the key and press Enter (input is hidden): ",
-      need: "SpeakMore needs a {provider} API key: recordings are sent to {provider} to become text.",
+      need: "SpeakMax needs a {provider} API key: recordings are sent to {provider} to become text.",
       getOne: "Don't have one? Get one here: {url}",
       storage: "It's encrypted with the system keychain and stays on this Mac.",
       skip: "Press Enter to skip for now.",
       legacyDaemon:
-        "The running SpeakMore is an old version that doesn't know {provider} keys yet: {restart} first, then try again.",
+        "The running SpeakMax is an old version that doesn't know {provider} keys yet: {restart} first, then try again.",
       verifying: "Verifying…",
       saved: "Key saved and verified.",
       rejected: "This key didn't pass: {problem}",
       notInline:
-        "Don't put the key after the command: it would stay in your shell history. Run speakmore key and paste it, or pipe it in: pbpaste | speakmore key. To set one for a specific provider, add its name: {providers}",
+        "Don't put the key after the command: it would stay in your shell history. Run speakmax key and paste it, or pipe it in: pbpaste | speakmax key. To set one for a specific provider, add its name: {providers}",
       forgotten: "Deleted the saved {provider} key.",
       whichVendor: "Offline mode doesn't use a key. To set one for a provider, add its name: {providers}",
       cancelled: "Cancelled; the key is unchanged.",
@@ -1539,31 +1539,30 @@ export default {
       needText:
         "You need a {provider} API key: recordings are transcribed on this Mac, and only the text goes to {provider} for refining.",
       customWithModel:
-        "A custom service's key goes in together with its model and address: speakmore polish custom/<model> --url <url> (not in local mode yet: speakmore mode local --polish custom/<model> --url <url>)",
+        "A custom service's key goes in together with its model and address: speakmax polish custom/<model> --url <url> (not in local mode yet: speakmax mode local --polish custom/<model> --url <url>)",
     },
     config: {
       nextLaunch: "Takes effect next launch.",
-      packaged: "The running SpeakMore is SpeakMore.app in Applications. To apply the new settings: {relaunch}.",
-      restarting: "Restarting SpeakMore to apply…",
+      packaged: "The running SpeakMax is SpeakMax.app in Applications. To apply the new settings: {relaunch}.",
+      restarting: "Restarting SpeakMax to apply…",
       restartedBroken: "Restarted, but it can't be used now: {problem}",
       undo: "To undo this change: {undo}",
-      restartedKeyBad:
-        "Restarted, but the {provider} key doesn't work: {problem}. Run speakmore key {id} to replace it",
-      restartedNoKey: "Restarted, but there's no {provider} key yet, so it can't be used: run speakmore key {id}",
-      restartedStarting: "Restarted, but not ready yet: run speakmore status to check.",
+      restartedKeyBad: "Restarted, but the {provider} key doesn't work: {problem}. Run speakmax key {id} to replace it",
+      restartedNoKey: "Restarted, but there's no {provider} key yet, so it can't be used: run speakmax key {id}",
+      restartedStarting: "Restarted, but not ready yet: run speakmax status to check.",
       restartedUnverified:
-        "Restarted, but couldn't reach {provider}, so the new settings aren't verified yet: run speakmore status in a bit.",
+        "Restarted, but couldn't reach {provider}, so the new settings aren't verified yet: run speakmax status in a bit.",
       applied: "Applied.",
-      oldDaemonLive: "The running SpeakMore is an old version and won't switch on the fly: run speakmore restart.",
+      oldDaemonLive: "The running SpeakMax is an old version and won't switch on the fly: run speakmax restart.",
       appliedLive: "Applied, no restart needed.",
       themeOverridden:
-        "The running SpeakMore still uses {theme}: {variable} is set where it was started, and it overrides the settings file.",
+        "The running SpeakMax still uses {theme}: {variable} is set where it was started, and it overrides the settings file.",
       languageOverridden:
-        "The running SpeakMore still uses {language}: {variable} is set where it was started, and it overrides the settings file.",
+        "The running SpeakMax still uses {language}: {variable} is set where it was started, and it overrides the settings file.",
       modelSourceOverridden:
-        "The running SpeakMore still uses {source}: {variable} is set where it was started, and it overrides the settings file.",
+        "The running SpeakMax still uses {source}: {variable} is set where it was started, and it overrides the settings file.",
       hotkeyOverridden:
-        "The running SpeakMore still uses {hotkey}: {variable} is set where it was started, and it overrides the settings file.",
+        "The running SpeakMax still uses {hotkey}: {variable} is set where it was started, and it overrides the settings file.",
       envWarning: "Note: the {variable} env var is set and overrides this value.",
       warning: "Note: {warning}",
       changed: "{name} set to {value}.",
@@ -1572,19 +1571,19 @@ export default {
       otherMode: "You're in {current} mode now; this takes effect when you switch to {mode} mode.",
       unset: "{name} reset to the default, {value}.",
       themeChanged: "Theme set to {theme}.",
-      notRunning: "SpeakMore isn't running. Run speakmore to start it first.",
+      notRunning: "SpeakMax isn't running. Run speakmax to start it first.",
       settingsOpened: "Settings opened.",
       title: "Settings",
       choices: "{describe}. Options: {choices}",
-      hintSet: "Change one: speakmore config set hotkey.dictate Fn+Space",
-      hintUnset: "Reset one: speakmore config unset hotkey.dictate",
-      hintKey: "Replace the key: speakmore key",
-      hintTheme: "Switch theme: speakmore theme",
+      hintSet: "Change one: speakmax config set hotkey.dictate Fn+Space",
+      hintUnset: "Reset one: speakmax config unset hotkey.dictate",
+      hintKey: "Replace the key: speakmax key",
+      hintTheme: "Switch theme: speakmax theme",
       folder: "Folder",
       settingsFile: "Settings file",
       log: "Log",
       oneFolder: "The program, settings, keys, dictionary, history, and recordings all live in this one folder.",
-      uninstallHint: "Done with it? speakmore uninstall stops it and deletes the whole folder.",
+      uninstallHint: "Done with it? speakmax uninstall stops it and deletes the whole folder.",
     },
     source: {
       default: "default",
@@ -1595,31 +1594,31 @@ export default {
     themes: {
       title: "Themes",
       current: "Using {theme} · {source}",
-      switch: "Switch: speakmore theme {id} (applies right away, no restart)",
+      switch: "Switch: speakmax theme {id} (applies right away, no restart)",
     },
     modes: {
       title: "Recognition modes",
-      notIn: "You're in {current} mode; {what} can only be changed in {mode} mode: run speakmore mode {mode} first",
+      notIn: "You're in {current} mode; {what} can only be changed in {mode} mode: run speakmax mode {mode} first",
       notSwitched: "Not switched: {problem}",
       applied: "Switched, no restart needed.",
       notUsable: "But it doesn't work yet: {problem}",
       downloading:
-        "The local model is downloading in the background ({percent}%); it'll work once it's done. Progress: speakmore status",
+        "The local model is downloading in the background ({percent}%); it'll work once it's done. Progress: speakmax status",
       loading: "The local model is loading; a few seconds.",
-      switch: "Switch: speakmore mode {mode} (takes effect right away)",
-      nativeModels: "Change the model in native: speakmore model",
-      localHops: "The two steps of local: speakmore transcriber (speech to text) · speakmore polish (refining)",
+      switch: "Switch: speakmax mode {mode} (takes effect right away)",
+      nativeModels: "Change the model in native: speakmax model",
+      localHops: "The two steps of local: speakmax transcriber (speech to text) · speakmax polish (refining)",
       withSettings:
-        "Use a custom service on first entering local: speakmore mode local --polish custom/<model> --url <url>",
+        "Use a custom service on first entering local: speakmax mode local --polish custom/<model> --url <url>",
       flagsFor: "{flag} isn't a {mode} setting; switching to {mode} can bring {flags}",
       already: "Already in {mode} mode: {route}.",
       switched: "Switched to {mode} mode: {route}.",
       localRoute: "{transcriber} → {polish}",
       privateRoute: "{transcriber} on this Mac; no refining, nothing uploaded",
-      privateModel: "The on-device model in private: speakmore transcriber (on-device models only)",
+      privateModel: "The on-device model in private: speakmax transcriber (on-device models only)",
     },
     local: {
-      notInLocal: "You're in {current} mode, so these aren't in use: switch first (speakmore mode local or private)",
+      notInLocal: "You're in {current} mode, so these aren't in use: switch first (speakmax mode local or private)",
       cloudNoDownload: "{model} is a cloud model; there's nothing to download",
       cloudCheckOk: "{model} works; the request took {seconds}.",
       transcribersTitle: "On-device speech-to-text models (the first step of local, the model of private)",
@@ -1631,56 +1630,56 @@ export default {
       summary: "{count} of {all} downloaded on this Mac, {size} in total",
       freeSpace: "{size} free on disk",
       transcriberCurrent: "In use: {model}",
-      transcriberSwitch: "Switch: speakmore transcriber {id}",
-      transcriberManage: "Download: speakmore transcriber download {id} · stop: cancel · remove: delete · check: check",
+      transcriberSwitch: "Switch: speakmax transcriber {id}",
+      transcriberManage: "Download: speakmax transcriber download {id} · stop: cancel · remove: delete · check: check",
       downloadStart: "Downloading {model} ({size}, from {source})…",
       downloadBackground:
-        "SpeakMore is downloading it in the background: Ctrl-C only stops watching; to stop the download, run speakmore transcriber cancel {id}",
+        "SpeakMax is downloading it in the background: Ctrl-C only stops watching; to stop the download, run speakmax transcriber cancel {id}",
       downloadProgress: "Downloading {percent}% ({received} / {total})",
       downloadDone: "{model} is downloaded.",
       downloadAlready: "{model} is already downloaded.",
       downloadStopped:
         "The {model} download stopped (cancelled elsewhere). Finished files are kept; a half-done file starts over next time.",
       downloadInterrupted:
-        "SpeakMore quit during the download. Finished files are kept; run speakmore transcriber download {id} to continue.",
+        "SpeakMax quit during the download. Finished files are kept; run speakmax transcriber download {id} to continue.",
       nothingToCancel: "{model} isn't downloading.",
       cancelled: "Stopped downloading {model}. Finished files are kept; a half-done file starts over next time.",
       notOnDisk: "{model} isn't downloaded, so there's nothing to delete.",
       deleteConfirm: "Delete {model} ({size})? You'll need to download it again to use it. Type y to confirm: ",
       deleteNeedsConfirm:
-        "Deleting needs confirmation: run it in a terminal, or add --yes (speakmore transcriber delete {id} --yes)",
+        "Deleting needs confirmation: run it in a terminal, or add --yes (speakmax transcriber delete {id} --yes)",
       deleteAborted: "Nothing deleted.",
       deleted: "Deleted {model}, freeing {size}.",
       oldDaemonDelete:
-        "The running SpeakMore is an old version that can't tell which model is in use, so nothing was deleted: run speakmore restart, then try again.",
+        "The running SpeakMax is an old version that can't tell which model is in use, so nothing was deleted: run speakmax restart, then try again.",
       checking: "Checking {model}: reading it a sentence…",
       checkOk: "{model} works. Read “{said}”, got “{text}”, transcribed in {seconds}.",
       checkLoaded: "It wasn't in use: loading it took {seconds}, and it's unloaded again.",
       oldDaemonCheck:
-        "The running SpeakMore is an old version that can't check on-device models: run speakmore restart, then check again.",
+        "The running SpeakMax is an old version that can't check on-device models: run speakmax restart, then check again.",
       notDownloadedAsk: "{model} isn't downloaded yet ({size}, from {source}). Download it now? Type y to download: ",
-      notDownloadedHint: "{model} isn't downloaded yet: run speakmore transcriber download {id} first",
+      notDownloadedHint: "{model} isn't downloaded yet: run speakmax transcriber download {id} first",
       notDownloadedLater:
-        "Nothing downloaded or switched. To download it later, run speakmore transcriber download {id}",
+        "Nothing downloaded or switched. To download it later, run speakmax transcriber download {id}",
       transcriberSwitched: "Speech to text now uses {model}.",
       polishTitle: "Refining models (the second step of local mode)",
       customName: "Custom service",
       customModel: "your own model and address",
       alsoModels: "also: {models}",
       polishCurrent: "In use: {model}",
-      polishSwitch: "Switch: speakmore polish deepseek/deepseek-v4-pro",
+      polishSwitch: "Switch: speakmax polish deepseek/deepseek-v4-pro",
       polishCustom:
-        "Custom service (OpenAI-compatible): speakmore polish custom/<model> --url <url> [--params '<JSON>']",
+        "Custom service (OpenAI-compatible): speakmax polish custom/<model> --url <url> [--params '<JSON>']",
       polishParams: "Extra parameters: {params}",
-      polishCheck: "Check it works: speakmore polish check",
+      polishCheck: "Check it works: speakmax polish check",
       polishSwitched: "Refining now uses {model}.",
       urlNeeded: "A custom refining service needs its address: --url <url> (OpenAI-compatible; most end in /v1)",
       paramsCustomOnly: "--params is only for the custom service: use it when refining goes to custom/<model>",
       sourceCurrent: "Downloads from: {source}",
-      sourceSwitch: "Change: speakmore config set modelSource {other} (falls back to the other if one stalls)",
+      sourceSwitch: "Change: speakmax config set modelSource {other} (falls back to the other if one stalls)",
     },
     choose: {
-      question: "First, pick how recordings become text (change it later with speakmore mode or speakmore model):",
+      question: "First, pick how recordings become text (change it later with speakmax mode or speakmax model):",
       native: "native (Direct) mode: the recording goes straight to the model",
       local:
         "local (Hybrid) mode: transcribed on this Mac, only the text goes to a model for refining (first use downloads a {size} local model)",
@@ -1688,28 +1687,27 @@ export default {
         "private (Offline) mode: transcribed on this Mac only; no refining, nothing uploaded (first use downloads a {size} local model)",
       privateOption: "Offline    no key needed",
       custom:
-        "  To use another service (OpenAI-compatible): after setup, run speakmore mode local --polish custom/<model> --url <url>",
+        "  To use another service (OpenAI-compatible): after setup, run speakmax mode local --polish custom/<model> --url <url>",
     },
     model: {
       textOnly:
-        "{provider} only takes text; it refines in local mode: speakmore polish {id} (not in local mode yet? speakmore mode local first)",
-      notInNative: "You're in {current} mode, so these models aren't in use: switch back first (speakmore mode native)",
+        "{provider} only takes text; it refines in local mode: speakmax polish {id} (not in local mode yet? speakmax mode local first)",
+      notInNative: "You're in {current} mode, so these models aren't in use: switch back first (speakmax mode native)",
       unknownProvider: "Unknown provider {name}; available: {providers}. To pick a model, write provider/model",
       invalid: "Model is {value}: {reason}",
       describe: "{provider} {model}",
       option: "default {model}",
       optionWithKey: "default {model}, key already set",
-      choose: "First, pick whose model turns your recordings into text (change it later with speakmore model):",
+      choose: "First, pick whose model turns your recordings into text (change it later with speakmax model):",
       choosePrompt: "Enter a number and press Enter (just Enter picks {fallback}): ",
       choosePromptAgain: "Enter a number and press Enter: ",
       choiceItem: "{number} ({name})",
       noSuchChoice: "There's no option {answer}; choose {choices}.",
-      noKeyNonInteractive: "No {provider} key yet, so nothing changed: run speakmore key {id} first, then switch.",
+      noKeyNonInteractive: "No {provider} key yet, so nothing changed: run speakmax key {id} first, then switch.",
       notSwitched: "Not switched: no {provider} key yet.",
       switched: "Model switched to {model}.",
       checking: "Checking {model}…",
-      oldDaemonCheck:
-        "The running SpeakMore is an old version and can't check: run speakmore restart, then check again.",
+      oldDaemonCheck: "The running SpeakMax is an old version and can't check: run speakmax restart, then check again.",
       unusable: "Not usable: {problem}",
       usable: "Works: {model}, using {from}, round trip {seconds}s.",
       fromEnv: "the key in the {variable} env var",
@@ -1722,9 +1720,9 @@ export default {
       keyEnv: "key from the {variable} env var",
       noKey: "no key yet",
       current: "Using {provider} {model} · {source}",
-      switch: "Switch provider: speakmore model {id} (asks for its key if missing)",
-      pick: "Pick a model: speakmore model {id}/{model}",
-      check: "Check it works: speakmore model check (no argument checks the current one)",
+      switch: "Switch provider: speakmax model {id} (asks for its key if missing)",
+      pick: "Pick a model: speakmax model {id}/{model}",
+      check: "Check it works: speakmax model check (no argument checks the current one)",
     },
     status: {
       notRunning: "not running",
@@ -1751,7 +1749,7 @@ export default {
       localDownloading: "downloading {percent}% ({received} / {total} MB)",
       localLoading: "loading",
       localIdle: "released while idle, loads when you speak",
-      localMissing: "not downloaded: speakmore transcriber download {id}",
+      localMissing: "not downloaded: speakmax transcriber download {id}",
       modelInUse: "{provider} {model}",
       modelWithThinking: "{provider} {model} ({thinking})",
       keyEnv: "Using the one in the {variable} env var this run, not saved",
@@ -1762,15 +1760,15 @@ export default {
       keySaved: "Saved and verified",
       keySavedUnverified: "Saved; couldn't reach {provider} at launch, so it isn't verified yet",
       keyChecking: "Verifying…",
-      keyCheckFailed: "Check failed: {problem}. The key may be fine; check the {what} first: speakmore config",
+      keyCheckFailed: "Check failed: {problem}. The key may be fine; check the {what} first: speakmax config",
       modelAndLevel: "model and thinking level",
       modelOnly: "model",
       keyEnvRejected:
         "The key in the {variable} env var doesn't work: {problem}. Fix it or remove the variable, then restart",
-      keyRejected: "Not working: {problem}. Run speakmore key to replace it",
-      keyUnreadable: "{problem}: run speakmore key",
-      keyMissing: "Not set: run speakmore key",
-      keyMissingFor: "{provider} key not set: run speakmore key {id}",
+      keyRejected: "Not working: {problem}. Run speakmax key to replace it",
+      keyUnreadable: "{problem}: run speakmax key",
+      keyMissing: "Not set: run speakmax key",
+      keyMissingFor: "{provider} key not set: run speakmax key {id}",
       dictations: { one: "{count} dictation", other: "{count} dictations" },
       characters: { one: "{count} character", other: "{count} characters" },
       pace: "{count} characters/min",
@@ -1778,19 +1776,19 @@ export default {
       costUnknown: "cost unknown",
       pending: "Changed in settings but not applied yet ({names}): {relaunch}.",
       helperStopped:
-        "The key-listening helper stopped, so the hotkey won't work: {relaunch}. If it keeps happening, see speakmore logs.",
+        "The key-listening helper stopped, so the hotkey won't work: {relaunch}. If it keeps happening, see speakmax logs.",
       openSettings:
         "Run {command} to open the permissions page in Settings: each permission has a button to System Settings; after turning it on, click “Check again”.",
-      ownerApp: "Permissions belong to the app itself; look for “SpeakMore” in the System Settings lists.",
+      ownerApp: "Permissions belong to the app itself; look for “SpeakMax” in the System Settings lists.",
       ownerTerminal:
-        "Permissions belong to the terminal app that started SpeakMore (e.g. Terminal or iTerm); look for it in the System Settings lists.",
-      footer: `speakmore history  what you said     speakmore config  view and change settings
-speakmore usage    what it cost      speakmore stop    stop it
-speakmore help     all commands`,
+        "Permissions belong to the terminal app that started SpeakMax (e.g. Terminal or iTerm); look for it in the System Settings lists.",
+      footer: `speakmax history  what you said     speakmax config  view and change settings
+speakmax usage    what it cost      speakmax stop    stop it
+speakmax help     all commands`,
     },
     dict: {
-      usage: "Usage: speakmore dict [--json] | speakmore dict add|remove <word>… | speakmore dict import <file>",
-      empty: "The dictionary is empty. Add words: speakmore dict add <word>…",
+      usage: "Usage: speakmax dict [--json] | speakmax dict add|remove <word>… | speakmax dict import <file>",
+      empty: "The dictionary is empty. Add words: speakmax dict add <word>…",
       header: {
         one: "{count} word in the dictionary ({file}, stored on this device only):",
         other: "{count} words in the dictionary ({file}, stored on this device only):",
@@ -1812,7 +1810,7 @@ speakmore help     all commands`,
       recording: "Recording {seconds}s, kept at {path}",
       notSaved: "(not saved)",
       source: "{label}: {text}",
-      more: "Showing the latest {shown} of {total}. Run speakmore history -n {total} to see all.",
+      more: "Showing the latest {shown} of {total}. Run speakmax history -n {total} to see all.",
     },
     usage: {
       empty: "No usage yet. Say something first: every model call's cost, tokens, and reply time get recorded.",
@@ -1841,43 +1839,43 @@ speakmore help     all commands`,
         "Costs are USD estimates at each provider's standard price; Gemini use within the free tier is actually free.",
     },
     logs: {
-      none: "No logs yet: SpeakMore writes them to {file} once it has started",
+      none: "No logs yet: SpeakMax writes them to {file} once it has started",
     },
     move: {
-      where: "SpeakMore is in {home}.",
-      how: "To move it elsewhere (another disk, say): speakmore move <folder>; it goes into .speakmore inside that folder. To move it back to the default place: speakmore move ~",
+      where: "SpeakMax is in {home}.",
+      how: "To move it elsewhere (another disk, say): speakmax move <folder>; it goes into .speakmax inside that folder. To move it back to the default place: speakmax move ~",
       needsConfirm: "Moving needs a confirmation. Add --yes when not running in a terminal.",
-      plan: "About to move SpeakMore from {from} to {to}: {size} to copy ({count} files), with the program, on-device models, recordings and settings.\nSpeakMore stops while it moves and reopens when done; if the move fails, everything stays as it was.",
-      unknown: "Things in the old folder that aren't SpeakMore's are neither moved nor deleted: {items}",
+      plan: "About to move SpeakMax from {from} to {to}: {size} to copy ({count} files), with the program, on-device models, recordings and settings.\nSpeakMax stops while it moves and reopens when done; if the move fails, everything stays as it was.",
+      unknown: "Things in the old folder that aren't SpeakMax's are neither moved nor deleted: {items}",
       confirm: "Move it? Type y and press Enter: ",
       aborted: "Nothing changed.",
       progress: "Copied {percent}% ({done} / {total})",
-      done: "SpeakMore has moved to {to} ({count} files, {size}).",
+      done: "SpeakMax has moved to {to} ({count} files, {size}).",
       removed: "Deleted the old folder {dir}.",
       later: "The old folder {dir} is in use by this command; it will be deleted a few seconds after it exits.",
-      left: "The old folder {dir} still has things that aren't SpeakMore's; they were left alone: {items}",
+      left: "The old folder {dir} still has things that aren't SpeakMax's; they were left alone: {items}",
     },
     uninstall: {
       yours: "settings, keys, dictionary, history, and recordings",
       needsConfirm: "Uninstalling needs confirmation. Add --yes when not running in a terminal.",
-      planKeep: "About to uninstall SpeakMore: delete the program and runtime in {home}, keeping your {yours}.",
+      planKeep: "About to uninstall SpeakMax: delete the program and runtime in {home}, keeping your {yours}.",
       planAll:
-        "About to uninstall SpeakMore: delete all of {home}, including the program, runtime, and your {yours}. This can't be undone.",
+        "About to uninstall SpeakMax: delete all of {home}, including the program, runtime, and your {yours}. This can't be undone.",
       confirm: "Are you sure? Type y and press Enter: ",
       aborted: "Nothing changed.",
       removedKeep: "the program, runtime, logs, and cache in {home}",
       keychainItem: "the keychain item used to encrypt keys",
       keychainFailed:
-        "The keychain item used to encrypt keys wasn't deleted ({reason}): search for SpeakMore in Keychain Access and delete it by hand",
+        "The keychain item used to encrypt keys wasn't deleted ({reason}): search for SpeakMax in Keychain Access and delete it by hand",
       pathEntry: "{entry} in your user Path",
       loginItem: "Open at login",
       afterExit: "The program files are in use by this command; they're removed a few seconds after it exits",
       removedAll: "{home} (the program, runtime, and your {yours})",
-      locationFile: "SpeakMore's location file {file}",
+      locationFile: "SpeakMax's location file {file}",
       locationUnreadable:
         "The location file {file} couldn't be read ({reason}) and wasn't deleted; you can delete it yourself",
       halfCopy: "{dir} (a copy left by a move that didn't finish)",
-      done: "SpeakMore uninstalled.",
+      done: "SpeakMax uninstalled.",
       removed: "Deleted: {item}",
       kept: "Kept: your {yours} in {home}. Reinstall to pick up where you left off; delete the folder if you don't need them",
       leftovers: "Still on your system:",
@@ -1898,8 +1896,8 @@ speakmore help     all commands`,
       signal: "ended by signal {signal}",
       exitCode: "exit code {code}",
       exitedEarly: "exited midway",
-      failed: "SpeakMore failed to start ({reason}). Last lines of the log {file}:\n{tail}",
-      noAnswer: "SpeakMore didn't respond within {seconds} seconds of starting. Check the log: {file}",
+      failed: "SpeakMax failed to start ({reason}). Last lines of the log {file}:\n{tail}",
+      noAnswer: "SpeakMax didn't respond within {seconds} seconds of starting. Check the log: {file}",
       needXcode:
         "Building the key-listening helper needs the Xcode Command Line Tools. Run this first: xcode-select --install",
       buildFailed:
@@ -1935,23 +1933,23 @@ speakmore help     all commands`,
     },
     instance: {
       stuckNoPid:
-        "SpeakMore is stuck and not answering, and its process can't be identified. In Task Manager's Details tab, find electron.exe and end it.",
-      cantStop: "Can't stop SpeakMore (PID {pid}). End it in Task Manager.",
+        "SpeakMax is stuck and not answering, and its process can't be identified. In Task Manager's Details tab, find electron.exe and end it.",
+      cantStop: "Can't stop SpeakMax (PID {pid}). End it in Task Manager.",
     },
     update: {
       restartFailed:
-        "The new version is installed, but SpeakMore couldn't be restarted (exit code {code}). Open SpeakMore from the Start menu; details are in {log}.",
+        "The new version is installed, but SpeakMax couldn't be restarted (exit code {code}). Open SpeakMax from the Start menu; details are in {log}.",
     },
     move: {
       unsupportedDrive:
-        "The disk of {home} can't hold SpeakMore: {what} ({reason}). exFAT and FAT32, common on USB sticks and external drives, aren't supported; choose a disk formatted as NTFS.",
+        "The disk of {home} can't hold SpeakMax: {what} ({reason}). exFAT and FAT32, common on USB sticks and external drives, aren't supported; choose a disk formatted as NTFS.",
     },
     cli: {
       key: { storage: "It's encrypted with Windows data protection and stays on this PC." },
-      config: { hintSet: "Change one: speakmore config set hotkey.dictate ControlRight" },
+      config: { hintSet: "Change one: speakmax config set hotkey.dictate ControlRight" },
     },
     permissions: { openSettings: "Settings" },
-    // PowerShell strips double quotes from arguments it passes to speakmore.cmd; they need a backslash
+    // PowerShell strips double quotes from arguments it passes to speakmax.cmd; they need a backslash
     chat: {
       paramsNotJson:
         'the extra parameters aren\'t valid JSON: keys and strings need straight double quotes, e.g. {"reasoning_effort": "minimal"}. In PowerShell, put a backslash before each double quote in --params: \'{\\"reasoning_effort\\": \\"minimal\\"}\'',
@@ -1970,9 +1968,9 @@ speakmore help     all commands`,
     key: {
       keychainUnavailable: "Windows' encrypted storage isn't available, so the key can't be stored safely",
       noKeyService:
-        "No {provider} API key yet: run speakmore key in a terminal, or open Settings from the SpeakMore icon in the taskbar tray",
+        "No {provider} API key yet: run speakmax key in a terminal, or open Settings from the SpeakMax icon in the taskbar tray",
       noKeyServiceFor:
-        "No {provider} API key yet: run speakmore key {id} in a terminal, or open Settings from the SpeakMore icon in the taskbar tray",
+        "No {provider} API key yet: run speakmax key {id} in a terminal, or open Settings from the SpeakMax icon in the taskbar tray",
     },
     delivery: { pasteFailed: "Couldn't paste: text copied, press Ctrl+V to paste" },
     bar: { noMicPermission: "No microphone access: Settings › Privacy & security › Microphone" },

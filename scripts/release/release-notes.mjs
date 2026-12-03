@@ -26,9 +26,9 @@ export function changesIn(subjects) {
   });
 }
 
-/** 标签说明的第一行去掉开头的版本号（"SpeakMore 0.20.0：…""0.19.0：…"两种都有） */
+/** 标签说明的第一行去掉开头的版本号（"SpeakMax 0.20.0：…""0.19.0：…"两种都有） */
 export const summaryOf = (subject, version) =>
-  subject.replace(new RegExp(`^(?:SpeakMore )?v?${version.replaceAll(".", "\\.")}：`), "");
+  subject.replace(new RegExp(`^(?:SpeakMax )?v?${version.replaceAll(".", "\\.")}：`), "");
 
 /**
  * @param {{ version: string, summary: string, changes: readonly string[] }} release
@@ -48,7 +48,7 @@ export function releaseNotes({ version, summary, changes }) {
     "",
     ...packages,
     "",
-    "终端安装（附带 `speakmore` 命令行工具）：",
+    "终端安装（附带 `speakmax` 命令行工具）：",
     "",
     "```bash",
     "# macOS",
@@ -60,7 +60,7 @@ export function releaseNotes({ version, summary, changes }) {
     `irm ${DOWNLOAD_URL}/install.ps1 | iex`,
     "```",
     "",
-    "已安装的在「设置 › 通用」中更新，或执行 `speakmore update`。Assets 中只有源码。",
+    "已安装的在「设置 › 通用」中更新，或执行 `speakmax update`。Assets 中只有源码。",
     "",
   ].join("\n");
 }

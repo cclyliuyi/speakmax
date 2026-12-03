@@ -11,7 +11,7 @@ usage="用法：scripts/release/github-release.sh draft|publish v0.21.0"
 mode="${1:?${usage}}"
 tag="${2:?${usage}}"
 version="${tag#v}"
-DOWNLOAD_URL="https://dl.zephyrxiang.com/speakmore"
+DOWNLOAD_URL="https://github.com/cclyliuyi/speakmax/releases/download"
 
 fail() {
   echo "github-release：$1" >&2
@@ -37,9 +37,9 @@ draft() {
   state="$(release_state)" || exit 1
   if [ -n "${state}" ]; then
     # 重跑（比如标签挪过）：只换标题和说明，公开过的不收回成草稿
-    gh release edit "${tag}" --title "SpeakMore ${version}" --notes-file "${notes}" --prerelease="${prerelease}" >/dev/null
+    gh release edit "${tag}" --title "SpeakMax ${version}" --notes-file "${notes}" --prerelease="${prerelease}" >/dev/null
   else
-    gh release create "${tag}" --verify-tag --draft --title "SpeakMore ${version}" --notes-file "${notes}" \
+    gh release create "${tag}" --verify-tag --draft --title "SpeakMax ${version}" --notes-file "${notes}" \
       --prerelease="${prerelease}" >/dev/null
   fi
   rm -f "${notes}"
@@ -49,7 +49,7 @@ draft() {
 publish() {
   scripts/checks/check-gh-account.sh || fail "核对 gh 账号没通过（原因在上一行），Release 没动"
   # 每个版本的文件里 Windows 安装程序最后传（release-layout.mjs 的 planUpload），它在就是齐了
-  curl -fsI --retry 3 --max-time 30 "${DOWNLOAD_URL}/${tag}/SpeakMore-Setup-x64.exe.sha256" >/dev/null ||
+  curl -fsI --retry 3 --max-time 30 "${DOWNLOAD_URL}/${tag}/SpeakMax-Setup-x64.exe.sha256" >/dev/null ||
     fail "下载地址上 ${tag} 的包还没齐，Release 不公开"
   state="$(release_state)" || exit 1
   if [ -z "${state}" ]; then

@@ -483,7 +483,7 @@ function collectLocalTerms(pastedText, editedSegment, { onlyHighConfidence = fal
     if (!span.to || stripIgnored(span.to) === "") continue;
     if (isPureInsertionSpan(span, chars)) continue;
 
-    // 检查是不是落在了英文/数字/技术词上（含混排替换如“瑞艾克特→React”“Speakmore→SpeakMore”“Claude→Carbon”）
+    // 检查是不是落在了英文/数字/技术词上（含混排替换如“瑞艾克特→React”“Speakmore→SpeakMax”“Claude→Carbon”）
     const touchesTech =
       [...span.to].some((c) => TECH_CHAR.test(c)) ||
       (span.start > 0 && TECH_CHAR.test(chars[span.start - 1])) ||
@@ -533,7 +533,7 @@ export const LEARN_SYSTEM_PROMPT = `你是语音输入法词典学习助手。�
 必须严格遵守以下规则：
 1. 只有当“识别原文”里有对应片段被替换掉，且“用户修改后”与被换掉的片段发音相近/同音/音译或拼写误识（如 次时代→次世代、语意→语义、玉老师→于老师、画梅太→华镁钛、错误音射→错误映射、章伟→张伟、K metal→Kymeta、Adobe→Anthropic、Claude→Carbon），才提取改后的词条。
 2. 中文人名必须连姓带名完整提取（如 章伟→张伟 提取“张伟”，司马意→司马懿 提取“司马懿”），绝不提取单字。
-3. 英文词、品牌名、代码/框架名保留正确大小写（如 GitHub、TypeScript、SpeakMore、Carbon、Neon）。
+3. 英文词、品牌名、代码/框架名保留正确大小写（如 GitHub、TypeScript、SpeakMax、Carbon、Neon）。
 4. 【严禁提取】纯补充/漏说后手动插入的词（原文里根本没念过那几个字，如 匹配→语义匹配、开会→下午开会、系统→本地系统）。
 5. 【严禁提取】用户自己改写表达/换用含义完全不同的近义或不同词（语音发音差异很大、非识别错误，如 测试→验证、方案→思路、不错→很好、删掉重写等）。
 6. 只改了标点、语气词、语法措辞或末尾接着新打的普通句子时，返回空数组 []。

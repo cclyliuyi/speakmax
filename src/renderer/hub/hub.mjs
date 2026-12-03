@@ -80,7 +80,7 @@ function renderBanner(current) {
 }
 
 async function refreshSetup() {
-  setup = await window.speakmore.getSetup();
+  setup = await window.speakmax.getSetup();
   renderBanner(setup);
   settings.render(setup);
   engine.render(setup);
@@ -94,9 +94,9 @@ async function refreshSetup() {
 async function refreshData() {
   try {
     const [usage, insights, app] = await Promise.all([
-      window.speakmore.usageReport(),
-      window.speakmore.insights(),
-      window.speakmore.appInfo(),
+      window.speakmax.usageReport(),
+      window.speakmax.insights(),
+      window.speakmax.appInfo(),
     ]);
     home.render({ insights, usage, app });
     // 历史自己管搜索和筛选（history.mjs）：这里只请它重读，搜索的字、选了哪个功能都由它自己带
@@ -134,11 +134,11 @@ content.addEventListener("scroll", () => content.toggleAttribute("data-scrolled"
 
 // ---------- 主进程来的 ----------
 
-window.speakmore.onHistoryChanged(refreshData);
-window.speakmore.onSetupChanged(refreshSetup);
-window.speakmore.onVocabularyChanged?.(() => vocabulary.shown());
+window.speakmax.onHistoryChanged(refreshData);
+window.speakmax.onSetupChanged(refreshSetup);
+window.speakmax.onVocabularyChanged?.(() => vocabulary.shown());
 // 菜单栏、命令行、首次引导要打开某一页（"显示历史记录"、"设置…"、"前往引擎"）
-window.speakmore.onNavigate(({ route, pane, engine: section, presets }) => {
+window.speakmax.onNavigate(({ route, pane, engine: section, presets }) => {
   if (route) navigate(route);
   // 引擎页的哪一段（划词卡片上的"配置密钥"要划词那一段）
   if (section) engine.show({ section });

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:" />
-    <title>SpeakMore</title>
+    <title>SpeakMax</title>
     <link rel="stylesheet" href="../shared/tokens.css" />
     <link rel="stylesheet" href="../shared/window.css" />
     <link rel="stylesheet" href="../shared/hotkey-editor.css" />
@@ -88,7 +88,7 @@
 
     <div class="app">
       <aside class="sidebar">
-        <p class="brand"><img src="../../../assets/icon.svg" alt="" width="22" height="22" />SpeakMore</p>
+        <p class="brand"><img src="../../../assets/icon.svg" alt="" width="22" height="22" />SpeakMax</p>
         <nav data-i18n-aria-label="hub.pages">
           <ul class="nav">
             <li>
@@ -510,7 +510,7 @@
             <div class="setting memory-block" id="memory-folders-block">
               <div class="setting-text">
                 <p class="setting-title" data-i18n="preferences.memory.title">Authorized note folders</p>
-                <p class="setting-desc" data-i18n="preferences.memory.safetyNote">Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMore's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.</p>
+                <p class="setting-desc" data-i18n="preferences.memory.safetyNote">Strictly read-only scan of Markdown (.md / .markdown) files. Your note folders are never written to or modified; index lives solely in SpeakMax's data directory (memory.db). Automatically performs an incremental scan twice a day (09:00 / 21:00), or anytime via manual rescan.</p>
                 <p class="setting-desc" id="memory-stats"></p>
                 <ul class="memory-folders" id="memory-folders"></ul>
                 <div class="memory-actions">
@@ -579,7 +579,7 @@
             <input type="checkbox" class="switch" id="dock-icon" />
           </div>
           <p class="setting-note" id="dock-icon-note" role="status" hidden></p>
-          <!-- 存储位置：程序、本机模型、录音和设置所在的那一个文件夹。更改走搬家（src/move），和命令行的 speakmore move 同一套 -->
+          <!-- 存储位置：程序、本机模型、录音和设置所在的那一个文件夹。更改走搬家（src/move），和命令行的 speakmax move 同一套 -->
           <div class="setting update-setting" id="storage-row">
             <div class="setting-text">
               <p class="setting-title" data-i18n="preferences.storage.title">Storage location</p>
@@ -588,7 +588,7 @@
             <button type="button" class="button" id="storage-change" data-i18n="preferences.storage.change">Change…</button>
           </div>
           <p class="setting-note" id="storage-note" role="alert" hidden></p>
-          <!-- 软件更新：查和换都是内核的事（src/update），命令行的 speakmore update 走的是同一套、看的是同一份记录 -->
+          <!-- 软件更新：查和换都是内核的事（src/update），命令行的 speakmax update 走的是同一套、看的是同一份记录 -->
           <div class="setting update-setting" id="update-row">
             <div class="setting-text">
               <p class="setting-title" data-i18n="preferences.update.title">Software update</p>

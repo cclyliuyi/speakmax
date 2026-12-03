@@ -77,7 +77,7 @@ export function createRerunDialog({ getSetup }) {
     dialog.close();
     toast(t("rerun.running"));
     try {
-      const result = await window.speakmore.rerunHistory({ id, mode, settings });
+      const result = await window.speakmax.rerunHistory({ id, mode, settings });
       toast(result.ok ? t("rerun.done") : t("rerun.failed", { reason: t.text(result.problem) }));
     } catch (error) {
       toast(t("rerun.failed", { reason: describeError(error) }));
@@ -90,7 +90,7 @@ export function createRerunDialog({ getSetup }) {
     async open(id) {
       let options;
       try {
-        options = await window.speakmore.rerunOptions(id);
+        options = await window.speakmax.rerunOptions(id);
       } catch (error) {
         toast(t("rerun.optionsFailed", { reason: describeError(error) }));
         return;

@@ -119,7 +119,7 @@ export function createHistory({ getSetup }) {
     if (again) return;
     const token = ++playToken;
     try {
-      const bytes = await window.speakmore.historyAudio(id);
+      const bytes = await window.speakmax.historyAudio(id);
       if (token !== playToken) return;
       playing = { id, url: URL.createObjectURL(new Blob([bytes], { type: "audio/webm" })) };
       player.src = playing.url;
@@ -170,7 +170,7 @@ export function createHistory({ getSetup }) {
   async function refresh() {
     const token = ++loadToken;
     try {
-      const rows = await window.speakmore.listHistory(filtered());
+      const rows = await window.speakmax.listHistory(filtered());
       if (token !== loadToken) return;
       latest = rows;
       $("history-error").hidden = true;
@@ -182,7 +182,7 @@ export function createHistory({ getSetup }) {
 
   $("history-export").addEventListener("click", async () => {
     try {
-      const done = await window.speakmore.exportHistory(filtered());
+      const done = await window.speakmax.exportHistory(filtered());
       if (done) toast(t("history.exportDone", { count: done.count }));
     } catch (error) {
       toast(t("history.exportFailed", { reason: describeError(error) }));
@@ -230,7 +230,7 @@ export function createHistory({ getSetup }) {
       text.textContent = row.refinedText;
       copy.addEventListener("click", async () => {
         try {
-          await window.speakmore.copyText(row.refinedText);
+          await window.speakmax.copyText(row.refinedText);
           copy.dataset.done = "";
           copy.title = t("history.copied");
         } catch (error) {

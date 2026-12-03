@@ -1,10 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- macOS 图标的画法：1024 的画布里放一个 824 的圆角方块，四周留白 -->
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="#29486f" />
-  <!-- 一方印：刻出来的五道是一段声音的波形。两头斜着切、左右不完全对称，是刀刻的样子，别把它们摆正 -->
-  <polygon fill="#f7f4ed" points="197,469 271,437 271,644 197,611" />
-  <polygon fill="#c7563c" points="329,348 398,315 411,354 411,701 395,743 329,712" />
-  <polygon fill="#f7f4ed" points="469,219 517,187 547,226 547,814 526,842 469,811" />
-  <polygon fill="#d69d43" points="606,372 672,342 686,359 686,674 677,720 606,685" />
-  <polygon fill="#f7f4ed" points="745,439 820,469 820,609 745,641" />
+  <defs>
+    <linearGradient id="bg" x1="100" y1="100" x2="924" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171b2e" />
+      <stop offset="55%" stop-color="#0f121e" />
+      <stop offset="100%" stop-color="#090b12" />
+    </linearGradient>
+    <radialGradient id="aura" cx="28%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.30" />
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="peak" x1="512" y1="230" x2="512" y2="794" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a5b4fc" />
+      <stop offset="45%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#4338ca" />
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="300" x2="0" y2="724" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+    <linearGradient id="rim" x1="100" y1="100" x2="924" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04" />
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" />
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#aura)" />
+  <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="url(#rim)" stroke-width="4" />
+  <!-- SpeakMax 五道极简声波峰尖：对称而富有呼吸感 -->
+  <rect x="224" y="424" width="76" height="176" rx="38" fill="url(#wing)" opacity="0.92" />
+  <rect x="349" y="330" width="76" height="364" rx="38" fill="#818cf8" />
+  <rect x="474" y="230" width="76" height="564" rx="38" fill="url(#peak)" />
+  <rect x="599" y="330" width="76" height="364" rx="38" fill="#818cf8" />
+  <rect x="724" y="424" width="76" height="176" rx="38" fill="url(#wing)" opacity="0.92" />
 </svg>

@@ -1,4 +1,4 @@
-module speakmore/setup
+module speakmax/setup
 
 go 1.27
 

@@ -40,7 +40,7 @@ export function permissionText(name, value, t) {
 }
 
 /**
- * 数据目录给人看的写法：家目录写成 ~（~/.speakmore），悬停再看完整路径。
+ * 数据目录给人看的写法：家目录写成 ~（~/.speakmax），悬停再看完整路径。
  * userHome 由主进程给，只有 Mac 给：Windows 上没有 ~ 这个说法，照写 C:\\Users\\…
  * @param {{ home: string, userHome: string | null }} setup
  */
