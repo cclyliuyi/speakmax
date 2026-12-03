@@ -25,17 +25,51 @@
 
 ---
 
+## Design Philosophy: Why SpeakMax Makes Two-Hop Recognition Unusually Accurate
+
+Many voice tools that combine a **small on-device ASR model (Hop 1) + a cloud LLM refiner (Hop 2)** hit the same fundamental wall: **once Hop 1 mishears a proper noun or bilingual term as a homophone, the original acoustic signal is gone**—leaving Hop 2 (e.g., DeepSeek) staring at garbled text with no reliable way to guess what you actually meant.
+
+This mirrors **Friis' formula for cascade noise figure** in RF and communications engineering: **front-end distortion and SNR loss are virtually irreversible downstream, no matter how powerful the second stage is**. When front-end channel bandwidth is severely constrained, antennas and RF front-ends rely on **adaptive spatial/frequency filtering**—focusing maximum gain strictly onto the target direction and band of interest.
+
+SpeakMax applies that same systems-engineering discipline as a **Two-Hop Cascaded Decoupling + Adaptive Context Hotword Injection** architecture:
+
+```mermaid
+flowchart LR
+    CTX["Window title + Cursor tokens/bigrams + Domain hints + corrections.json"] -->|"Dynamic scoring (rank.mjs)"| ASR["Hop 1: On-Device ASR (e.g. Qwen3-ASR)\nTop 20 pinned + Dynamic hotword window"]
+    MIC["Voice Input"] --> ASR
+    ASR -->|"High-fidelity draft"| LLM["Hop 2: Cloud LLM Refiner (e.g. DeepSeek)\nStatic dictionary prefix for Prompt Cache hits"]
+    DICT["Personal Dictionary"] -->|"Static prefix"| LLM
+    DICT -->|"Top 20 pinned + Ranked tail"| ASR
+    LLM --> OUT["Polished Paste Output"]
+    OUT -->|"Post-paste edit tracking"| FB["Self-learning terms & mistake-map feedback"]
+    FB --> DICT
+```
+
+- **Hop 1 | Physical Injection at On-Device ASR (Adaptive Filtering for Accuracy)**:
+  Local ASR models (such as Qwen3-ASR) have a tightly bounded hotword budget (typically `800–1200` characters). Stuffing hundreds of terms into it causes truncation or attention dilution. In [`src/vocabulary/rank.mjs`](src/vocabulary/rank.mjs), SpeakMax locks the **Top 20** pinned or most recently learned terms, and dynamically scores and re-ranks the rest of your personal dictionary at dictation start using the active window title, cursor-adjacent English tokens and CJK bigrams, domain hints, and historical correction targets (`corrections.json`). Just like adaptive beamforming, it steers the narrow ASR hotword window toward the exact terms you are most likely to speak right now.
+- **Hop 2 | LLM Semantic Refinement + Prompt Cache (Dynamic/Static Decoupling for Speed & Cost)**:
+  A subtle but decisive engineering choice is **keeping dynamism in Hop 1 while keeping the LLM dictionary prefix strictly static in Hop 2**. Cloud LLM APIs (DeepSeek, SiliconFlow, etc.) rely heavily on **Prompt Caching** to slash Time-To-First-Token (TTFT) and token cost; passing a freshly shuffled dictionary to the LLM on every utterance would cause constant Cache Misses. Isolating dynamism to Hop 1 and prefix stability to Hop 2 delivers both sharp term accuracy and snappy output.
+- **Closed-Loop Self-Learning Feedback**:
+  Right after pasting, SpeakMax observes your manual edits to capture new terminology and persist `"mistake -> target"` mappings, feeding directly back into future Hop 1 ranking and Hop 2 refinement.
+
+> **Engineering Takeaway**: Surface domains differ, yet system principles travel remarkably well. Taking first-principles methodology mastered in one discipline—cascade bottleneck analysis, adaptive filtering under tight bandwidth, and dynamic/static decoupling—and applying it to solve a hard problem in another field is one of the surest ways to build something genuinely better and verify that you truly own the underlying craft.
+
+---
+
 ## What's New & Core Highlights
 
 Built on a fast, local-first voice input core, **SpeakMax** introduces major upgrades in contextual intelligence, personal knowledge retrieval, and modern desktop aesthetics:
 
-### 1. Ambient Memory Resonance (Cross-Time Semantic Retrieval)
-- **Read-Only Note + Dictation Dual Index**: Authorize local Markdown / Obsidian folders for strictly read-only scanning. Indexes stay isolated inside SpeakMax's `memory.db`—your original notes are never modified. Scheduled incremental scans run twice daily (09:00 / 21:00) plus one-click manual rebuilds.
+### 1. Ambient Memory Resonance & Notebook Indexing
+- **Read-Only Note + Dictation Dual Index**: Once enabled under **Settings › Intelligence › Ambient Memory Resonance**, you can authorize local Markdown / Obsidian folders (`.md` / `.markdown`). SpeakMax performs strictly read-only scans and stores chunks and vector indexes inside `~/.speakmax/memory.db`—**your original note files are never written to or modified**. Scheduled incremental scans run twice daily (09:00 / 21:00) alongside manual **Rebuild index** triggers, keeping both ambient resurfacing and voice-command note lookup up to date.
 - **Streaming Worker + SQLite WAL**: Vector retrieval across large vaults runs off the main thread in a streaming Worker backed by SQLite WAL mode for stutter-free performance.
 - **Silent Pill & Diff Comparison Card**: When a dictation resonates with past voice notes or Markdown documents, a subtle pill appears on the floating bar. Click to inspect highlighted excerpts, full file path tooltips, side-by-side diff insertion, or open the source note directly.
-- **Offline & Cloud Embeddings with Tunable Strictness**: Includes **High / Medium (Recommended) / Low** strictness presets, live retrieval testing in Settings, and two vectorization modes (click **Rebuild Index** in Settings after switching models):
-  - **Built-in Lightweight Offline Embedding (`local`, Default)**: Zero-download, zero-dependency, and 100% offline—works out of the box for indexing dictation history and small note folders in strict privacy environments, with basic semantic matching capability.
-  - **SiliconFlow Free Cloud Embedding (`api`, Recommended)**: For larger Obsidian / Markdown vaults and noticeably higher semantic recall accuracy across paraphrased expressions, switch to Cloud Embedding API under **Settings › Intelligence & Context › Memory Resonance**, set the endpoint to `https://api.siliconflow.cn/v1`, and use SiliconFlow's free OpenAI-compatible `/embeddings` models (such as `BAAI/bge-m3`, `BAAI/bge-large-zh-v1.5`, or `Qwen/Qwen3-Embedding-8B`).
+- **Default Offline Indexing & Dedicated Embedding Options (with Tunable Threshold)**: Includes **High / Medium (recommended) / Low** match threshold presets and live **Test retrieval** in Settings, supporting two vectorization modes:
+  - **Default Built-in Offline Model (`local`)**: Out of the box, SpeakMax uses its zero-download, zero-dependency local vector model (`local-hash-v1`, 512-dim signed feature hashing + CJK/English term overlap scoring). It works **100% offline** in air-gapped or strict privacy environments without configuring any API key, and also acts as an automatic fallback if an external Embedding endpoint is temporarily unreachable. Note that its semantic generalization across paraphrased wording is relatively basic.
+  - **Load a Dedicated Embedding Model (`api`, OpenAI-compatible `/embeddings`)**: For large Obsidian / Markdown vaults and significantly stronger semantic recall across paraphrased expressions, switch **Embedding method** to **Cloud Embedding API (OpenAI-compatible)** and connect either a cloud or local dedicated Embedding model:
+    - **Cloud (Recommended free option)**: Use SiliconFlow (`https://api.siliconflow.cn/v1`) with free models such as `BAAI/bge-m3` (recommended for bilingual CN/EN), `BAAI/bge-large-zh-v1.5`, or `Qwen/Qwen3-Embedding-8B` (also compatible with OpenAI `text-embedding-3-small`, DashScope/Bailian, etc.).
+    - **Dedicated Local Offline Embedding (Ollama / LM Studio, etc.)**: If you want **both 100% offline privacy and neural semantic embeddings**, run Ollama or LM Studio locally with models like `bge-m3` or `nomic-embed-text`, set the API Base URL to your local endpoint (e.g., `http://127.0.0.1:11434/v1` for Ollama), and enter any placeholder string (such as `ollama`) as the API Key.
+  - After entering the URL, model name, and key, click **Test connection** to verify vector dimensions, then click **Save settings**—SpeakMax automatically rebuilds your index in the background with the active model (you can also click **Rebuild index** anytime and verify hits via **Test retrieval**).
 
 ### 2. Voice-Command Note Lookup
 - Press the dictation hotkey and speak one of the built-in Chinese trigger patterns below to query your local notes and voice history directly. Matched commands **do not paste into the active text box**—SpeakMax strips filler phrases (such as `有没有 / 关于 / 一下`), verifies at least 2 meaningful characters remain, and pops up the Top 5 memory cards (regular sentences merely mentioning notes will not trigger lookup):
@@ -106,6 +140,40 @@ irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 |
 # macOS (Apple Silicon / Intel)
 curl -fsSL https://github.com/cclyliuyi/speakmax/releases/latest/download/install.sh | bash
 ```
+
+---
+
+## First-Time Setup Guide (Step-by-Step)
+
+After a fresh install on a new machine, follow these 6 steps for the best out-of-the-box experience:
+
+1. **Complete First-Run Onboarding & System Permissions**:
+   - **Choose Data Storage Location**: On Windows, pick your install/data directory in the setup wizard (default `~/.speakmax`). On macOS, first launch from *Applications* prompts for your storage folder (on-device ASR models take ~`0.2–1.6 GB`, so choose another drive if your system disk is tight).
+   - **Grant OS Permissions**: Onboarding walks through features and tests your shortcuts. On **macOS**, grant **Microphone**, **Input Monitoring**, and **Accessibility** permissions (required for auto-pasting and selection lookup) during onboarding or under **Settings › Permissions**. **Windows** requires no manual permission grants.
+2. **Select Your Speech Pipeline & Add an API Key (`Engine` Page)**:
+   - **Option A — Hybrid Mode (Recommended Daily Driver)**: Under **Engine › Voice**, choose **Hybrid**—pick an on-device ASR model such as **Qwen3-ASR 0.6B / 1.7B** (or a cloud ASR) for **Transcribe**, and pair it with **DeepSeek / Kimi / Zhipu / MiniMax / Bailian / Custom OpenAI-compatible** for **Refine** along with your API key. Delivers low latency, minimal cost, strong bilingual accuracy, and live voice-bar preview.
+   - **Option B — Direct Mode (Zero Local Model Download)**: Keep the default **Direct** mode, pick a **Gemini** or **OpenAI** model, and enter your API key to start immediately.
+   - **Option C — Offline Mode (100% On-Device Privacy)**: Switch to **Offline** and download a local ASR model (e.g., Qwen3-ASR). Requires no API key and sends zero audio or text externally (LLM refinement and voice translation are unavailable in this mode).
+   - *Tip*: Adjust model download mirrors, GPU/CPU acceleration, and memory residency (**Always keep loaded** vs idle unload after `1m / 5m / 10m / 30m`) under **Settings › General › On-device models**.
+3. **Verify or Customize Global Shortcuts (`Settings › Shortcuts`)**:
+   - Default bindings:
+     - **Dictate**: Right `Alt` (Right `Option` on macOS)
+     - **Voice translation**: Right `Alt + Space` (Right `Option + Space` on macOS)
+     - **Selection translation**: Right `Alt + Enter` (Right `Option + Enter` on macOS)
+     - **Cancel recording / close card**: `Esc`
+   - If your laptop lacks a Right `Alt` key or a combo conflicts with another app, click the binding to record a custom shortcut.
+4. **Keep Smart Input & Personal Dictionary Enabled (`Settings › Intelligence › Smart Input`)**:
+   - Keep **Read text around cursor for context** and **Auto-learn edits into dictionary** turned on (enabled by default; context reading is automatically bypassed in Offline mode).
+   - If you regularly dictate specific names, project codenames, or technical acronyms, import or **pin** them on the **Dictionary** page.
+5. **Enable Ambient Memory Resonance & Index Your Notebook (Optional, Recommended)**:
+   - Open **Settings › Intelligence › Ambient Memory Resonance** and turn on **Ambient memory resurfacing** (off by default).
+   - Click **Authorize folder…** to add your Obsidian / local Markdown folders (strictly read-only).
+   - Choose your **Embedding method**:
+     - **Zero-setup / Offline**: Keep the default **On-device offline lightweight model**—works immediately with no network or API key.
+     - **Higher Semantic Accuracy (Recommended)**: Switch to **Cloud Embedding API (OpenAI-compatible)** using e.g. SiliconFlow's free tier (`https://api.siliconflow.cn/v1` with `BAAI/bge-m3`), or a local Ollama / LM Studio server (`http://127.0.0.1:11434/v1`) for offline neural embeddings. Click **Test connection** → **Save settings**.
+   - Once background indexing finishes, run a query under **Test retrieval** to confirm hits and tune **Match threshold** (default **Medium (recommended)**).
+6. **Optional Personalization**:
+   - Set default target languages for voice and selection translation under **Settings › Translation**, pick from 5 themes under **Settings › Appearance** (or the sidebar theme switcher), and toggle **Launch at login** under **Settings › General**.
 
 ---
 

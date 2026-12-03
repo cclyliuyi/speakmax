@@ -111,9 +111,18 @@ const deepseek = {
   models: ["deepseek-flash", "deepseek-v4-pro"],
 };
 
-const settings = resolveSettings({ file: join(workDir, "none.json"), env: {} });
+const ONLY_ENGINE = process.argv.includes("--only=engine");
+
+const settings = resolveSettings({
+  file: join(workDir, "none.json"),
+  env: {
+    SPEAKMAX_MODE: "local",
+    SPEAKMAX_TRANSCRIBER: "qwen3-asr-1.7b-q8",
+    SPEAKMAX_POLISH: "deepseek/deepseek-flash",
+  },
+});
 const plaza = describePlaza({
-  mode: "native",
+  mode: "local",
   chosen: {
     native: settings.model.value,
     transcriber: settings.transcriber.value,
@@ -123,7 +132,10 @@ const plaza = describePlaza({
     customParams: settings.customParams.value,
   },
   keys: { gemini: "stored", openai: "stored", deepseek: "stored" },
-  status: {},
+  status: {
+    "qwen3-asr-1.7b-q8": { installed: true, download: null, partial: 0, problem: null },
+    "qwen3-asr-0.6b-q8": { installed: true, download: null, partial: 0, problem: null },
+  },
   chip: "apple-silicon",
   freeBytes: 1e11,
   prices: await loadPriceBook(),
@@ -148,7 +160,7 @@ ipcMain.handle("vocabulary:get", () => ({
   support: { kind: "prompt", limit: null },
 }));
 ipcMain.handle("setup:get", () => ({
-  providerName: "Gemini",
+  providerName: "DeepSeek",
   helper: "running",
   key: { state: "ready", source: "stored" },
   permissions: { microphone: "granted", listen: true, trusted: true },
@@ -188,8 +200,8 @@ ipcMain.handle("setup:get", () => ({
   },
   home: "~/.speakmax",
   version: VERSION,
-  provider: gemini,
-  mode: { value: "native", choices: ["native", "local", "private"] },
+  provider: deepseek,
+  mode: { value: "local", choices: ["native", "local", "private"] },
   native: { model: "gemini/gemini-3.6-flash", providers: [gemini, openai] },
   local: {
     transcriber: "qwen3-asr-1.7b-q8",
@@ -276,111 +288,116 @@ app.whenReady().then(async () => {
     if (level >= 2) console.error("[renderer]", msg);
   });
   try {
-    // 1. Typeless 浅色 & 深色 Bento 首页
-    currentTheme = findTheme("typeless");
-    nativeTheme.themeSource = "light";
-    await win.loadFile(hubHtml);
-    await wait(900);
-    writeFileSync(join(OUT_DIR, "home-typeless-light.png"), (await win.webContents.capturePage()).toPNG());
-    console.log("Saved home-typeless-light.png");
-
-    nativeTheme.themeSource = "dark";
-    await win.loadFile(hubHtml);
-    await wait(900);
-    writeFileSync(join(OUT_DIR, "home-typeless-dark.png"), (await win.webContents.capturePage()).toPNG());
-    console.log("Saved home-typeless-dark.png");
-
-    // 2. 4 套 Agent 主题对比拼图
-    const themeSamples = [
-      { id: "warm-paper", scheme: "light" },
-      { id: "cyber-indigo", scheme: "dark" },
-      { id: "pastel-synth", scheme: "dark" },
-      { id: "neon-terminal", scheme: "dark" },
-    ];
-    const themeImages = [];
-    for (const sample of themeSamples) {
-      currentTheme = findTheme(sample.id);
-      nativeTheme.themeSource = sample.scheme;
+    if (!ONLY_ENGINE) {
+      // 1. Typeless 浅色 & 深色 Bento 首页
+      currentTheme = findTheme("typeless");
+      nativeTheme.themeSource = "light";
       await win.loadFile(hubHtml);
-      await wait(750);
-      themeImages.push(await win.webContents.capturePage());
-    }
-    writeFileSync(join(OUT_DIR, "themes-gallery.png"), await makeGalleryCollage(themeImages));
-    console.log("Saved themes-gallery.png");
+      await wait(900);
+      writeFileSync(join(OUT_DIR, "home-typeless-light.png"), (await win.webContents.capturePage()).toPNG());
+      console.log("Saved home-typeless-light.png");
 
-    const waitReady = () =>
-      win.webContents.executeJavaScript(
+      nativeTheme.themeSource = "dark";
+      await win.loadFile(hubHtml);
+      await wait(900);
+      writeFileSync(join(OUT_DIR, "home-typeless-dark.png"), (await win.webContents.capturePage()).toPNG());
+      console.log("Saved home-typeless-dark.png");
+
+      // 2. 4 套 Agent 主题对比拼图
+      const themeSamples = [
+        { id: "warm-paper", scheme: "light" },
+        { id: "cyber-indigo", scheme: "dark" },
+        { id: "pastel-synth", scheme: "dark" },
+        { id: "neon-terminal", scheme: "dark" },
+      ];
+      const themeImages = [];
+      for (const sample of themeSamples) {
+        currentTheme = findTheme(sample.id);
+        nativeTheme.themeSource = sample.scheme;
+        await win.loadFile(hubHtml);
+        await wait(750);
+        themeImages.push(await win.webContents.capturePage());
+      }
+      writeFileSync(join(OUT_DIR, "themes-gallery.png"), await makeGalleryCollage(themeImages));
+      console.log("Saved themes-gallery.png");
+
+      const waitReady = () =>
+        win.webContents.executeJavaScript(
+          "new Promise((resolve) => { const tick = () => document.getElementById('mode-chip')?.children.length ? resolve() : setTimeout(tick, 50); tick(); })",
+        );
+
+      // 3. 新设置页：外观与 5 主题选择器（Typeless 深色）
+      currentTheme = findTheme("typeless");
+      nativeTheme.themeSource = "dark";
+      await win.loadFile(hubHtml);
+      await waitReady();
+      await win.webContents.insertCSS(
+        "*, *::before, *::after { animation: none !important; transition: none !important; }",
+      );
+      await win.webContents.executeJavaScript(`(() => {
+        localStorage.setItem("settings.pane", "appearance");
+        document.getElementById("open-settings").click();
+        document.querySelector('.menu-item[data-pane="appearance"]').click();
+        const d = document.getElementById("settings");
+        if (d.open) d.close();
+        d.show();
+        d.style.position = "fixed";
+        d.style.inset = "0";
+        d.style.margin = "auto";
+        d.style.zIndex = "999";
+      })()`);
+      await wait(500);
+      writeFileSync(join(OUT_DIR, "settings-appearance.png"), (await win.webContents.capturePage()).toPNG());
+      console.log("Saved settings-appearance.png");
+
+      // 4. 新设置页：智能与跨时间语义共振（Typeless 浅色）
+      const intelWin = new BrowserWindow({
+        ...HUB,
+        useContentSize: true,
+        show: false,
+        webPreferences: { preload, sandbox: true, contextIsolation: true },
+      });
+      nativeTheme.themeSource = "light";
+      await intelWin.loadFile(hubHtml);
+      await intelWin.webContents.executeJavaScript(
         "new Promise((resolve) => { const tick = () => document.getElementById('mode-chip')?.children.length ? resolve() : setTimeout(tick, 50); tick(); })",
       );
+      await intelWin.webContents.insertCSS(
+        "*, *::before, *::after { animation: none !important; transition: none !important; }",
+      );
+      const intelState = await intelWin.webContents.executeJavaScript(`(() => {
+        localStorage.setItem("settings.pane", "intelligence");
+        document.getElementById("open-settings").click();
+        document.querySelector('.menu-item[data-pane="intelligence"]').click();
+        const d = document.getElementById("settings");
+        if (d.open) d.close();
+        d.show();
+        d.style.position = "fixed";
+        d.style.inset = "0";
+        d.style.margin = "auto";
+        d.style.zIndex = "999";
+        const s = getComputedStyle(d);
+        const r = d.getBoundingClientRect();
+        return { open: d.open, display: s.display, opacity: s.opacity, rect: { x: r.x, y: r.y, w: r.width, h: r.height } };
+      })()`);
+      console.log("intelState:", intelState);
+      intelWin.webContents.invalidate();
+      await intelWin.webContents.executeJavaScript(
+        "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+      );
+      await wait(600);
+      writeFileSync(join(OUT_DIR, "settings-intelligence.png"), (await intelWin.webContents.capturePage()).toPNG());
+      intelWin.destroy();
+      console.log("Saved settings-intelligence.png");
+    }
 
-    // 3. 新设置页：外观与 5 主题选择器（Typeless 深色）
+    // 5. 引擎路由画布（Typeless 深色，混合模式：Qwen3-ASR 1.7B + DeepSeek）
     currentTheme = findTheme("typeless");
-    nativeTheme.themeSource = "dark";
-    await win.loadFile(hubHtml);
-    await waitReady();
-    await win.webContents.insertCSS(
-      "*, *::before, *::after { animation: none !important; transition: none !important; }",
-    );
-    await win.webContents.executeJavaScript(`(() => {
-      localStorage.setItem("settings.pane", "appearance");
-      document.getElementById("open-settings").click();
-      document.querySelector('.menu-item[data-pane="appearance"]').click();
-      const d = document.getElementById("settings");
-      if (d.open) d.close();
-      d.show();
-      d.style.position = "fixed";
-      d.style.inset = "0";
-      d.style.margin = "auto";
-      d.style.zIndex = "999";
-    })()`);
-    await wait(500);
-    writeFileSync(join(OUT_DIR, "settings-appearance.png"), (await win.webContents.capturePage()).toPNG());
-    console.log("Saved settings-appearance.png");
-
-    // 4. 新设置页：智能与跨时间语义共振（Typeless 浅色）
-    const intelWin = new BrowserWindow({
-      ...HUB,
-      useContentSize: true,
-      show: false,
-      webPreferences: { preload, sandbox: true, contextIsolation: true },
-    });
-    nativeTheme.themeSource = "light";
-    await intelWin.loadFile(hubHtml);
-    await intelWin.webContents.executeJavaScript(
-      "new Promise((resolve) => { const tick = () => document.getElementById('mode-chip')?.children.length ? resolve() : setTimeout(tick, 50); tick(); })",
-    );
-    await intelWin.webContents.insertCSS(
-      "*, *::before, *::after { animation: none !important; transition: none !important; }",
-    );
-    const intelState = await intelWin.webContents.executeJavaScript(`(() => {
-      localStorage.setItem("settings.pane", "intelligence");
-      document.getElementById("open-settings").click();
-      document.querySelector('.menu-item[data-pane="intelligence"]').click();
-      const d = document.getElementById("settings");
-      if (d.open) d.close();
-      d.show();
-      d.style.position = "fixed";
-      d.style.inset = "0";
-      d.style.margin = "auto";
-      d.style.zIndex = "999";
-      const s = getComputedStyle(d);
-      const r = d.getBoundingClientRect();
-      return { open: d.open, display: s.display, opacity: s.opacity, rect: { x: r.x, y: r.y, w: r.width, h: r.height } };
-    })()`);
-    console.log("intelState:", intelState);
-    intelWin.webContents.invalidate();
-    await intelWin.webContents.executeJavaScript(
-      "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
-    );
-    await wait(600);
-    writeFileSync(join(OUT_DIR, "settings-intelligence.png"), (await intelWin.webContents.capturePage()).toPNG());
-    intelWin.destroy();
-    console.log("Saved settings-intelligence.png");
-
-    // 5. 引擎路由画布（Typeless 深色）
     nativeTheme.themeSource = "dark";
     await win.loadFile(hubHtml, { query: { route: "models" } });
     await wait(900);
+    await win.webContents.executeJavaScript("document.getElementById('zoom-fit')?.click()");
+    await wait(450);
     writeFileSync(join(OUT_DIR, "engine-canvas.png"), (await win.webContents.capturePage()).toPNG());
     console.log("Saved engine-canvas.png");
   } finally {
