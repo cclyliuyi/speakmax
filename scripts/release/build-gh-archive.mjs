@@ -8,11 +8,12 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { downloadArtifact } from "@electron/get";
 import { buildHelper } from "../../src/cli/native-helper.mjs";
-import { archiveName, WINDOWS_ARCHIVE } from "../../src/update/layout.mjs";
+import { archiveName, WINDOWS_ARCHIVE, WINDOWS_SETUP } from "../../src/update/layout.mjs";
 import { ELECTRON_MIRROR } from "../build/electron-mirror.mjs";
 import { trimWindowsLocales } from "../build/slim.mjs";
 import { APP_ENTRIES, stageApp } from "../build/stage-app.mjs";
 import { TAR_ANONYMOUS } from "../build/tar.mjs";
+import { buildWindowsSetup } from "../build/windows-setup.mjs";
 import { sha256 } from "./release-layout.mjs";
 
 const TARGETS = {
@@ -95,9 +96,32 @@ try {
 
   const digest = sha256(archivePath);
   writeFileSync(`${archivePath}.sha256`, `${digest}  ${basename(archivePath)}\n`);
+
+  let setup = null;
+  if (platform === "win32") {
+    const setupPath = join(outDir, WINDOWS_SETUP);
+    rmSync(setupPath, { force: true });
+    await buildWindowsSetup({ packageDir, version, tree, out: setupPath });
+    const setupDigest = sha256(setupPath);
+    writeFileSync(`${setupPath}.sha256`, `${setupDigest}  ${basename(setupPath)}\n`);
+    setup = { file: basename(setupPath), sha256: setupDigest };
+    console.log(`Built ${target} setup: ${setupPath} (${setupDigest})`);
+  }
+
   writeFileSync(
     join(outDir, `${target}.json`),
-    `${JSON.stringify({ target, version, electron: electronVersion, file: basename(archivePath), sha256: digest }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        target,
+        version,
+        electron: electronVersion,
+        file: basename(archivePath),
+        sha256: digest,
+        ...(setup ? { setup } : {}),
+      },
+      null,
+      2,
+    )}\n`,
   );
   console.log(`Built ${target}: ${archivePath} (${digest})`);
 } finally {

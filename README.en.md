@@ -85,12 +85,14 @@ Built on a fast, local-first voice input core, **SpeakMax** introduces major upg
 
 ---
 
-## Quick Install (Recommended)
+## Download & Quick Install (Recommended)
 
 Supports automatic version checks & updates via [GitHub Releases](https://github.com/cclyliuyi/speakmax/releases/latest) while preserving all settings and `~/.speakmax` data:
 
+- **Windows (x86_64 / 64-bit Installer `.exe`)**: [SpeakMax-Setup-x64.exe](https://github.com/cclyliuyi/speakmax/releases/latest/download/SpeakMax-Setup-x64.exe)
+
 ```powershell
-# Windows (PowerShell)
+# Windows (PowerShell one-liner)
 irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex
 ```
 

@@ -92,6 +92,7 @@ jobs:
           );
           const electron = metas[0].electron;
           const archives = Object.fromEntries(metas.map((m) => [m.target, { file: m.file, sha256: m.sha256 }]));
+          const winSetup = metas.find((m) => m.target === "win32-x64")?.setup;
           writeFileSync(
             "dist/gh-release/channel.json",
             `${JSON.stringify({ format: 1, version, electron, targets: {}, archives }, null, 2)}\n`,
@@ -104,10 +105,16 @@ jobs:
             "",
             "## 下载与一键安装",
             "",
+            ...(winSetup
+              ? [
+                  `- **Windows (x86_64 / 64-bit 安装程序)**：https://github.com/cclyliuyi/speakmax/releases/download/${tag}/${winSetup.file}`,
+                  "",
+                ]
+              : []),
             "安装或更新（保留设置与 `~/.speakmax` 数据，支持自动检测更新）：",
             "",
             "```powershell",
-            "# Windows（PowerShell）",
+            "# Windows（PowerShell 一键安装）",
             "irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex",
             "```",
             "",
@@ -117,7 +124,7 @@ jobs:
             "```",
             "",
             "离线压缩包资产：",
-            `- Windows (x64)：\`${archives["win32-x64"].file}\``,
+            `- Windows (x64 压缩包)：\`${archives["win32-x64"].file}\``,
             `- macOS (Apple Silicon)：\`${archives["darwin-arm64"].file}\``,
             `- macOS (Intel)：\`${archives["darwin-x64"].file}\``,
           ].join("\n");

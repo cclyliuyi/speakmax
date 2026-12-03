@@ -85,12 +85,14 @@ SpeakMax 在轻量化系统级语音输入体验之上，围绕「**更懂上下
 
 ---
 
-## 一键安装（推荐）
+## 下载与一键安装（推荐）
 
 支持从 [GitHub Releases](https://github.com/cclyliuyi/speakmax/releases/latest) 自动检测并更新版本，设置与 `~/.speakmax` 数据保留不丢失：
 
+- **Windows（x86_64 / 64 位直装 `.exe`）**：[SpeakMax-Setup-x64.exe](https://github.com/cclyliuyi/speakmax/releases/latest/download/SpeakMax-Setup-x64.exe)
+
 ```powershell
-# Windows（PowerShell）
+# Windows（PowerShell 一键安装）
 irm https://github.com/cclyliuyi/speakmax/releases/latest/download/install.ps1 | iex
 ```
 
