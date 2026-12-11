@@ -146,13 +146,13 @@ function handleConnection(
   /** 正在收音频的那一次录音；end_audio 之后清空，整理在后台继续 */
   let session = null;
   /** 正在进行的整理，连接断开时用来取消 */
-  const refining = new Set();
+  const refining = new Map();
   /**
    * 录音时先听一眼：一次只跑一条，跑的时候来了新块只留最新那一份快照。
-   * 预览和正式整理用的是同一个本机模型，不能同时跑：停口时正式整理排在 previewChain 后面
+   * 松键后停止派发预览。已经进原生引擎的那一段由转写进程串行收尾。
    */
   let previewPending = null;
-  let previewChain = Promise.resolve();
+  let previewRunning = false;
 
   const send = (kind, value) => {
     if (socket.readyState !== WebSocket.OPEN) {
@@ -177,6 +177,7 @@ function handleConnection(
         if (session) {
           // 客户端取消录音时不发 end_audio，直接开始下一次
           log.info("session_abandoned", { audio_id: session.audioId, chunks: session.chunkCount });
+          session.previewAbort.abort();
           refiner.abandon?.(session.audioId);
         }
         const definition = taskOfMode(message.mode ?? DEFAULT_MODE);
@@ -212,12 +213,22 @@ function handleConnection(
       case ClientType.END: {
         const finished = requireSession(message.audioId);
         session = null;
-        // 不再排新的预览；正在跑的那一眼让它跑完，正式整理要排在它后面
+        // 已提交的分句由正式整理复用，尚未提交的预览不再派发新的推理
+        finished.previewAbort.abort();
         previewPending = null;
         // 整理要等上游一两秒，不能卡住这条连接上后面的消息
         finish(finished).catch((error) => failConnection(error));
         break;
       }
+      case ClientType.CANCEL:
+        if (session?.audioId === message.audioId) {
+          session.previewAbort.abort();
+          refiner.abandon?.(session.audioId);
+          session = null;
+          previewPending = null;
+        }
+        refining.get(message.audioId)?.abort();
+        break;
     }
   };
 
@@ -262,7 +273,6 @@ function handleConnection(
     previewPending = {
       current,
       mode: canPreview ? "preview" : "ingest",
-      audio: current.merge(),
       mimeType: current.mimeType,
       vocabulary: current.previewVocabulary,
       corrections: current.previewCorrections,
@@ -271,39 +281,53 @@ function handleConnection(
       // 这一块到的时候的任务：要繁体的话转字形这一步在任务的收尾里，预览也得按同一份来
       task: current.task,
     };
-    previewChain = previewChain.then(runPreview);
+    if (!previewRunning) void drainPreviews();
+  };
+
+  const drainPreviews = async () => {
+    previewRunning = true;
+    try {
+      while (previewPending) {
+        const job = previewPending;
+        previewPending = null;
+        await runPreview(job);
+      }
+    } finally {
+      previewRunning = false;
+    }
   };
 
   /** 跑一眼预览或后台增量定稿。失败只是这一次少定稿一段，不影响正式整理兜底，也不写历史 */
-  const runPreview = async () => {
-    const job = previewPending;
-    if (!job) return;
-    previewPending = null;
+  const runPreview = async (job) => {
+    const { signal } = job.current.previewAbort;
     try {
+      const audio = job.current.merge();
       const commonOptions = {
         mimeType: job.mimeType,
         audioId: job.current.audioId,
         vocabulary: job.vocabulary,
+        signal,
         ...(job.context ? { context: job.context } : {}),
         ...(job.corrections?.length > 0 ? { corrections: job.corrections } : {}),
         ...(job.affinity && Object.keys(job.affinity).length > 0 ? { affinity: job.affinity } : {}),
       };
       if (job.mode === "ingest") {
-        await refiner.ingest(job.audio, commonOptions);
+        await refiner.ingest(audio, commonOptions);
         return;
       }
-      const { text } = await refiner.preview(job.audio, {
+      const result = await refiner.preview(audio, {
         ...commonOptions,
         task: job.task,
       });
       // 跑这段时间里录音结束了、换了新的一次、或者切成了语音翻译：这份文字已经过时，不发
       if (job.current !== session || session.definition.id !== "dictate") return;
+      const text = result?.text;
       if (typeof text === "string" && text.length > 0) {
         send(ServerType.AUDIO_TRANSCRIPT_PARTIAL, { audio_id: session.audioId, text });
       }
     } catch (error) {
       // 同一次录音只记第一条，免得每块刷一条
-      if (!job.current.previewFailed) {
+      if (!signal.aborted && !job.current.previewFailed) {
         job.current.previewFailed = true;
         log.warn("preview_failed", { audio_id: job.current.audioId, error: String(error?.message ?? error) });
       }
@@ -318,6 +342,7 @@ function handleConnection(
   };
 
   const finish = async (finished) => {
+    const startedAt = performance.now();
     const context = {
       audio_id: finished.audioId,
       task: finished.definition.id,
@@ -351,12 +376,8 @@ function handleConnection(
       failed_chunks: 0,
     });
 
-    // 预览还在跑就先等它跑完：同一个本机模型不能同时跑两份推理，正式整理排队跟在后面
-    await previewChain;
-
     const abort = new AbortController();
-    refining.add(abort);
-    const startedAt = performance.now();
+    refining.set(finished.audioId, abort);
     const vocabulary = vocabularyFor(finished.audioId);
     const stableVocabulary = stableVocabularyFor(finished.audioId);
     const affinity = affinityFor(finished.audioId);
@@ -373,6 +394,7 @@ function handleConnection(
         task: finished.task,
         mimeType: finished.mimeType,
         signal: abort.signal,
+        interactive: true,
         audioId: finished.audioId,
         vocabulary,
         ...(stableVocabulary ? { stableVocabulary } : {}),
@@ -381,6 +403,7 @@ function handleConnection(
         ...(corrections.length > 0 ? { corrections } : {}),
         ...(typeof recallNoteEntities === "function" ? { recallNoteEntities } : {}),
       });
+      abort.signal.throwIfAborted();
       if (finished.definition.id === "dictate" && finished.context && result.text?.trim()) {
         rollingMemory?.record(finished.context, result.text);
       }
@@ -417,14 +440,14 @@ function handleConnection(
         status: true,
         run_index: 1,
         web_metadata: null,
-        delivery: null,
+        delivery: result.fallback ? "asr_fallback" : null,
         action: null,
         user_prompt: null,
         external_action: null,
       });
     } catch (error) {
       if (abort.signal.aborted) {
-        log.info("refine_cancelled", { ...context, reason: "连接已断开" });
+        log.info("refine_cancelled", context);
         return;
       }
       log.error("refine_failed", {
@@ -443,7 +466,7 @@ function handleConnection(
         ...(error?.problem ? { problem: error.problem } : {}),
       });
     } finally {
-      refining.delete(abort);
+      if (refining.get(finished.audioId) === abort) refining.delete(finished.audioId);
     }
   };
 
@@ -474,9 +497,10 @@ function handleConnection(
     if (session) {
       log.info("session_abandoned", { audio_id: session.audioId, chunks: session.chunkCount, code });
       refiner.abandon?.(session.audioId);
+      session.previewAbort.abort();
     }
     session = null;
     previewPending = null;
-    for (const abort of refining) abort.abort();
+    for (const abort of refining.values()) abort.abort();
   });
 }

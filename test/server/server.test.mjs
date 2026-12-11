@@ -601,11 +601,13 @@ test("语音翻译不预览：本机能预览也不发（译的是别的话，�
   assert.deepEqual(previews, []);
 });
 
-test("说完了才跑完的那一眼：不发，成品照常（迟到的字不能盖到已经结束的录音上）", async () => {
+test("松键后不等尾部预览，已取消的预览不再出字", { timeout: 1000 }, async () => {
   let release;
+  let previewSignal;
   const port = await start({
-    preview: () =>
+    preview: (_audio, { signal }) =>
       new Promise((resolve) => {
+        previewSignal = signal;
         release = resolve;
       }),
     async refine() {
@@ -619,11 +621,29 @@ test("说完了才跑完的那一眼：不发，成品照常（迟到的字不�
   client.sendJson({ type: "end_audio", audio_id: "s1", total_duration: 5 });
   const ending = await client.next();
   assert.equal(ending.K, "audio_session_ending");
-  // 正式整理排在预览后面：这一眼跑完，成品才出来；这一眼的结果不往回发
-  release({ text: "迟到的字" });
   const completed = await client.next();
   assert.equal(completed.K, "audio_processing_completed");
   assert.equal(completed.V.refined_text, "成品");
+  assert.equal(previewSignal.aborted, true);
+  release({ text: "迟到的字" });
+});
+
+test("实时听写原稿回退通过 WebSocket 返回，并标记为降级交付", async () => {
+  const port = await start({
+    async refine(_audio, { interactive }) {
+      return { ...done("本地原稿"), fallback: interactive };
+    },
+  });
+  const client = await connect(port);
+  client.sendJson({ type: "start_audio", audio_id: "fallback" });
+  await client.next();
+  await sendChunk(client, "fallback", 1, ogg("one"));
+  client.sendJson({ type: "end_audio", audio_id: "fallback", total_duration: 2 });
+  await client.next();
+  const completed = await client.next();
+  assert.equal(completed.K, "audio_processing_completed");
+  assert.equal(completed.V.refined_text, "本地原稿");
+  assert.equal(completed.V.delivery, "asr_fallback");
 });
 
 test("暂定文字按这一次的字形来：要繁体时回来的也是繁体（和成品同一处收尾）", async () => {

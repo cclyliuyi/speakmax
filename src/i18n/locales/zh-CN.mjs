@@ -529,6 +529,7 @@ export default {
 
   delivery: {
     silent: "没有听到声音",
+    asrFallback: "润色暂不可用，已贴出本地识别原稿",
     noAccessibility: "没有辅助功能权限：文字已复制，按 ⌘V 粘贴",
     pasteFailed: "没能自动粘贴：文字已复制，按 ⌘V 粘贴",
     // 只有 Windows 有：系统不让模拟的按键进以管理员身份运行的窗口

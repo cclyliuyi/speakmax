@@ -83,8 +83,11 @@ export function createDelivery({ recordingsDir, history, paste, writeClipboard, 
         return { notice: msg("delivery.silent") };
       }
       let notice = null;
+      let pasted = false;
+      const pasteStarted = performance.now();
       try {
         const result = await paste(payload.text);
+        pasted = result.ok === true;
         if (!result.ok) {
           log.warn("paste_not_permitted", { audio_id: payload.audioId, reason: result.reason });
           if (result.reason === "not_trusted") notice = msg("delivery.noAccessibility");
@@ -99,8 +102,22 @@ export function createDelivery({ recordingsDir, history, paste, writeClipboard, 
         writeClipboard(payload.text);
         notice = msg("delivery.pasteFailed");
       }
+      const stopToAckMs = Date.now() - payload.stoppedAt;
+      log.info?.("dictation_paste", {
+        audio_id: payload.audioId,
+        paste_ack_ms: Math.round(performance.now() - pasteStarted),
+        ...(Number.isFinite(stopToAckMs) && stopToAckMs >= 0 ? { stop_to_paste_ack_ms: stopToAckMs } : {}),
+        ...(Number.isFinite(payload.captureStopMs) && payload.captureStopMs >= 0
+          ? { capture_stop_ms: payload.captureStopMs }
+          : {}),
+        ...(Number.isFinite(payload.resultWaitMs) && payload.resultWaitMs >= 0
+          ? { result_wait_ms: payload.resultWaitMs }
+          : {}),
+        pasted,
+        fallback: payload.fallback === true,
+      });
       safeRecord(payload, { status: "completed", refinedText: payload.text, error: null });
-      return { notice };
+      return { notice: notice ?? (payload.fallback === true ? msg("delivery.asrFallback") : null) };
     },
 
     /** 这次听写失败了：录音和原因记进历史 */

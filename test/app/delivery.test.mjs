@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function setup(paste = async () => ({ ok: true, reason: null })) {
+function setup(paste = async () => ({ ok: true, reason: null }), log = { warn() {}, error() {} }) {
   const rows = [];
   const pasted = [];
   const clipboard = [];
@@ -30,7 +30,7 @@ function setup(paste = async () => ({ ok: true, reason: null })) {
       return paste(text);
     },
     writeClipboard: (text) => clipboard.push(text),
-    log: { warn() {}, error() {} },
+    log,
     now: () => new Date("2026-10-13T08:00:00.000Z"),
   });
   return { delivery, rows, pasted, clipboard };
@@ -42,6 +42,33 @@ const payload = (overrides = {}) => ({
   durationSeconds: 4.2,
   audio: audio(),
   ...overrides,
+});
+
+test("原稿贴出后提示润色回退，投递日志只记录分段耗时和状态", async () => {
+  const events = [];
+  const { delivery, rows, pasted } = setup(undefined, {
+    info: (...event) => events.push(event),
+    warn() {},
+    error() {},
+  });
+  const { notice } = await delivery.completed(
+    payload({
+      fallback: true,
+      stoppedAt: Date.now() - 40,
+      captureStopMs: 10,
+      resultWaitMs: 20,
+    }),
+  );
+  assert.equal(notice?.key, "delivery.asrFallback");
+  assert.deepEqual(pasted, ["我们后天开会。"]);
+  assert.equal(rows[0].status, "completed");
+  const [event, metrics] = events[0];
+  assert.equal(event, "dictation_paste");
+  assert.equal(metrics.audio_id, AUDIO_ID);
+  assert.equal(metrics.fallback, true);
+  assert.equal(metrics.result_wait_ms, 20);
+  assert.ok(metrics.stop_to_paste_ack_ms >= 40);
+  assert.ok(!JSON.stringify(metrics).includes("开会"));
 });
 
 test("成品：存录音、记历史、贴出去", async () => {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { createTranslator } from "../../../src/i18n/index.mjs";
 import { ModelError } from "../../../src/server/providers/errors.mjs";
 import { createLocalRefiner } from "../../../src/server/refine/local.mjs";
@@ -119,6 +120,47 @@ test("润色出的错原样往上报（已经是分好类的）", async () => {
     await refiner.refine(Buffer.from("x"), { task: DICTATION, mimeType: "audio/webm" }).catch((e) => e),
     failure,
   );
+});
+
+test("实时听写遇到润色失败仍返回本地原稿，翻译仍报告失败", async () => {
+  const failure = new ModelError({ kind: "unavailable", problem: { key: "model.timeout" }, detail: "503" });
+  const { decode, transcriber, polisher } = parts({ transcript: " DeepSeek这次正常。 ", polishError: failure });
+  const log = recordingLog();
+  const refiner = createLocalRefiner({ transcriber, polisher, log, decode });
+  const options = { task: DICTATION, interactive: true, audioId: "a-fallback" };
+  const result = await refiner.refine(Buffer.from("x"), options);
+  assert.deepEqual(result, { text: "DeepSeek这次正常", source: null, fallback: true });
+  assert.ok(log.events.some((entry) => entry.event === "local_polish_fallback" && entry.audio_id === "a-fallback"));
+  const translation = findTask("translate").bind({ output_language: "en" });
+  await assert.rejects(
+    refiner.refine(Buffer.from("x"), { ...options, task: translation }),
+    (error) => error === failure,
+  );
+});
+
+test("听写取消后，晚到的润色错误也不能触发原稿回退", async () => {
+  const abort = new AbortController();
+  const base = parts();
+  base.polisher.polish = async () => {
+    abort.abort(new Error("用户已取消"));
+    throw new Error("润色失败");
+  };
+  const refiner = createLocalRefiner({ ...base, log: recordingLog() });
+  await assert.rejects(
+    refiner.refine(Buffer.from("x"), { task: DICTATION, signal: abort.signal, interactive: true }),
+    /用户已取消/,
+  );
+});
+
+test("实时听写的二跳到预算后取消请求并交付原稿", async () => {
+  const base = parts();
+  base.polisher.polish = async (_text, { signal }) => {
+    await delay(500, null, { signal });
+    return { text: "迟到的润色", source: null };
+  };
+  const refiner = createLocalRefiner({ ...base, log: recordingLog(), polishBudgetFor: () => 10 });
+  const result = await refiner.refine(Buffer.from("x"), { task: DICTATION, interactive: true });
+  assert.deepEqual(result, { text: "原文", source: null, fallback: true });
 });
 
 test("录音解不开：报 ModelError，不让解码的原始错误直接冒出去", async () => {
@@ -367,7 +409,7 @@ test("开口预热与短句免二跳快贴：prepare 触发二跳连接预热；
   assert.equal(homo.seen.polished.length, 1);
 
   // 含口头禅或数字也严禁跳过二跳
-  for (const risky of ["嗯好的收到", "下午三点见", "看一下 React"]) {
+  for (const risky of ["嗯好的收到", "下午三点见", "看一下 React", "我们去不去", "你先检查完"]) {
     const p = parts({ transcript: risky });
     const r = createLocalRefiner({
       transcriber: p.transcriber,
@@ -426,8 +468,8 @@ test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完
     },
     polisher: {
       async warmUp() {},
-      async polish(text) {
-        polishedInputs.push(text);
+      async polish(text, { segments }) {
+        polishedInputs.push({ text, segments });
         return { text: `润色后：${text}`, source: null };
       },
     },
@@ -460,7 +502,9 @@ test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完
   assert.equal(transcribeCalls.length - callsBeforeStop, 1);
   const tailSec = transcribeCalls.at(-1);
   assert.ok(tailSec < 2.5, `expected post-stop ASR only on short tail (<2.5s), got ${tailSec}s`);
-  assert.match(polishedInputs[0], /^第一点性能要稳，.*明天上线。$/);
+  assert.match(polishedInputs[0].text, /^第一点性能要稳，.*明天上线。$/);
+  assert.equal(polishedInputs[0].segments[0], "第一点性能要稳，");
+  assert.equal(polishedInputs[0].segments.at(-1), "明天上线。");
   assert.match(finalOut.text, /^润色后：第一点性能要稳，/);
 });
 

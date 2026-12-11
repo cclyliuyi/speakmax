@@ -570,6 +570,7 @@ export default {
   },
 
   delivery: {
+    asrFallback: "Polishing is unavailable. Pasted the local transcript.",
     silent: "Didn't hear anything",
     noAccessibility: "No Accessibility access: text copied, press ⌘V to paste",
     pasteFailed: "Couldn't paste: text copied, press ⌘V to paste",

@@ -4,7 +4,7 @@
 
 import { LocalizedError, msg } from "../../i18n/index.mjs";
 
-/** 原版听写等成品的超时：VOICE_TRANSCRIPT_REFINE_TIMEOUT_MS */
+/** 连接未回成品时，桌面端的最后兜底；实时润色另有更短的交互预算 */
 export const REFINE_TIMEOUT_MS = 20_000;
 const CONNECT_TIMEOUT_MS = 5_000;
 const CHUNK_SECONDS = 3;
@@ -139,10 +139,11 @@ export class VoiceSocket {
         mode: "voice_transcript",
       }),
     );
-    const timer = setTimeout(
-      () => this.#fail(new LocalizedError(msg("voice.timeout", { seconds: timeoutMs / 1000 }))),
-      timeoutMs,
-    );
+    const timer = setTimeout(() => {
+      if (this.#current !== current) return;
+      this.#cancel(current);
+      this.#fail(new LocalizedError(msg("voice.timeout", { seconds: timeoutMs / 1000 })));
+    }, timeoutMs);
     try {
       return await result;
     } finally {
@@ -151,9 +152,16 @@ export class VoiceSocket {
     }
   }
 
-  /** 丢弃当前这次录音。服务端在下一个 start_audio 或断开时清掉它那边的状态 */
+  /** 丢弃当前这次录音并通知服务端回收转写状态 */
   abandon() {
+    if (this.#current) this.#cancel(this.#current);
     this.#current = null;
+  }
+
+  #cancel(current) {
+    if (this.#socket?.readyState === WebSocket.OPEN) {
+      this.#socket.send(JSON.stringify({ type: "cancel_audio", audio_id: current.audioId }));
+    }
   }
 
   close() {
@@ -180,7 +188,11 @@ export class VoiceSocket {
         if (typeof value.text === "string" && value.text.length > 0) current.onPartial?.(value.text);
         break;
       case "audio_processing_completed":
-        current.settle?.resolve({ text: value.refined_text, source: value.source_text ?? null });
+        current.settle?.resolve({
+          text: value.refined_text,
+          source: value.source_text ?? null,
+          ...(value.delivery === "asr_fallback" ? { fallback: true } : {}),
+        });
         break;
       case "audio_processing_error":
       case "error":

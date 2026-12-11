@@ -45,3 +45,10 @@ test("他真的以英文开头的话不动：英文后面是空格或标点", ()
     assert.equal(textFromModelOutput(text), text);
   }
 });
+
+test("中英混说开头的产品名、缩写和独立标题保留", () => {
+  for (const text of ["DeepSeek这次正常", "API已经就绪", "GitHub\n把这个仓库提交一下", "thought实验明天发布"]) {
+    assert.equal(textFromModelOutput(text, text), text);
+  }
+  assert.equal(textFromModelOutput("DeepSeek这次正常", "迪普西克这次正常"), "DeepSeek这次正常");
+});

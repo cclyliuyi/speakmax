@@ -43,6 +43,19 @@ test("用户词典随这一次转写交给子进程", async () => {
   transcriber.dispose();
 });
 
+test("排队中的预览取消后，正式转写不会执行这份已过时的推理", async (t) => {
+  const transcriber = await spawn();
+  t.after(() => transcriber.dispose());
+  const first = transcriber.transcribe(new Float32Array(10));
+  const cancel = new AbortController();
+  // 2 个样本会让假 worker 卡死，因此它若入了 IPC 队列，正式转写就无法立即回话。
+  const stale = transcriber.transcribe(new Float32Array(2), { signal: cancel.signal });
+  cancel.abort(new Error("预览已过时"));
+  await assert.rejects(stale, /预览已过时/);
+  await first;
+  assert.deepEqual(await transcriber.transcribe(new Float32Array(8)), { text: "fake-model:8" });
+});
+
 test("配置表里的模型整项交给子进程装：带着词典的收法也复制得过去（2026-10-19 App 端到端里装不上过）", async () => {
   const model = MODELS.find((each) => each.vocabulary);
   const transcriber = await spawn({ model });

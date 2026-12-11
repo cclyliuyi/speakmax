@@ -224,23 +224,32 @@ function cancel() {
 }
 
 async function stop() {
+  const stoppedAt = Date.now();
+  const stopMark = performance.now();
   clearTimeout(maxDurationTimer);
   const current = session;
   session = null;
   let recorded = null;
   try {
     recorded = await current.recording.stop();
+    const captureStopMs = Math.round(performance.now() - stopMark);
     if (!recorded.hadSignal) {
       voice.abandon();
       throw new LocalizedError(msg("bar.noSignal"));
     }
     // 等服务端出成品的期间并行把本地录音 Blob 转成 ArrayBuffer，省掉收尾后的串行内存拷贝延迟
     const audioBytesPromise = recorded.blob.arrayBuffer();
+    const resultMark = performance.now();
     const result = await voice.finish({ durationSeconds: recorded.durationSeconds });
+    const resultWaitMs = Math.round(performance.now() - resultMark);
     const { notice } = await window.speakmax.deliver({
       audioId: current.audioId,
       kind: current.feature.id,
       text: result.text,
+      fallback: result.fallback === true,
+      stoppedAt,
+      captureStopMs,
+      resultWaitMs,
       ...current.feature.delivered(current.state, result),
       durationSeconds: recorded.durationSeconds,
       audio: await audioBytesPromise,

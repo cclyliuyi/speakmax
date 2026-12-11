@@ -67,7 +67,16 @@ export function createPolisher({
      */
     async polish(
       transcript,
-      { task, signal, audioId = null, vocabulary = [], stableVocabulary = null, context = null, corrections = [] },
+      {
+        task,
+        signal,
+        audioId = null,
+        vocabulary = [],
+        stableVocabulary = null,
+        context = null,
+        corrections = [],
+        segments,
+      },
     ) {
       // 没转出字（静音、只有噪声）就不必花这一次请求
       if (transcript.trim() === "") return { text: "", source: null };
@@ -91,11 +100,14 @@ export function createPolisher({
         const reply = await metered("dictation", audioId, () =>
           client.complete({
             system: task.polish.system(terms),
-            user: task.polish.input(transcript, context, effectiveCorrections),
+            user: task.polish.input(transcript, context, effectiveCorrections, segments),
             signal: withTimeout(signal),
           }),
         );
         if (reply.problem) throw new LocalizedError(reply.problem);
+        if (task.id === "dictate" && !reply.text?.trim()) {
+          throw new LocalizedError(msg("model.unfinished", { provider: endpoint.name, reason: "empty" }));
+        }
         return task.polish.finish(reply.text ?? "", transcript);
       } catch (error) {
         throw described(error);

@@ -43,6 +43,7 @@ const FAST_TAIL_REALTIME = 14;
 const INITIAL_PROBE_MAX_SECONDS = 3.2;
 const NOTE_ENTITY_TIMEOUT_MS = 15;
 const FAST_SHORT_MAX_SECONDS = 3.5;
+const FAST_SHORT_REPLY = /^(?:好的(?:[，,、 ]?收到)?|收到|明白了?|知道了|没问题|可以|谢谢|辛苦了)[。！!]?$/;
 
 function withHardTimeout(promise, ms, fallback) {
   return new Promise((resolve) => {
@@ -69,19 +70,8 @@ function withHardTimeout(promise, ms, fallback) {
     );
   });
 }
-const FAST_SHORT_MAX_CHARS = 12;
-const FILLER_OR_SELF_EDIT =
-  /(嗯|呃|啊|哦|噢|唉|那个|这个|就是|然后|对吧|不对|不是|应该是|我是说|说错了|讲错了|等一下我|先不做)/;
-const ALLOWED_ONE_COLLOQUIALS = /(一下|一起|一定|一样|一直|一般)/g;
-const SPOKEN_NUMBER_OR_ASCII = /[A-Za-z0-9零一二三四五六七八九十百千万亿两%]/;
-const ALLOWED_REDUPLICATION = /(谢谢|看看|试试|聊聊|说说|想想|等等|慢慢|早早|好好)/g;
-const CHAR_STUTTER = /(\p{Script=Han})\1/u;
-const UNPUNCTUATED_QUESTION_TAIL = /(吗|呢|什么|怎么|为什么|哪儿|哪里)$/;
-
 /**
- * 判断第一跳识别出的短句是否满足「免二跳直贴」快车道安全条件：
- * 仅限语音输入模式、录音 <= 3.5 秒、字数 2–12 字、纯中文日常回复、零口头禅/结巴/改口、零数字与英文格式转换需求、
- * 且未命中任何历史易错映射或词典同音词风险。
+ * 只给经过验证的固定回复免二跳。收到完整语义比限制字数更重要，短指令、问句照常润色。
  */
 export function canFastPasteShortTranscript(
   transcript,
@@ -90,22 +80,7 @@ export function canFastPasteShortTranscript(
   if (task?.id !== "dictate" || !task?.polish?.finish) return false;
   if (!(seconds > 0 && seconds <= FAST_SHORT_MAX_SECONDS)) return false;
   const trimmed = String(transcript ?? "").trim();
-  if (!trimmed) return false;
-  const totalLen = [...trimmed].length;
-  if (totalLen > FAST_SHORT_MAX_CHARS) return false;
-
-  const bare = trimmed.replace(/[\s\p{P}\p{S}]+/gu, "");
-  const bareLen = [...bare].length;
-  if (bareLen < 2 || !/^\p{Script=Han}+$/u.test(bare)) return false;
-  if (FILLER_OR_SELF_EDIT.test(trimmed)) return false;
-
-  const withoutSafeOne = bare.replace(ALLOWED_ONE_COLLOQUIALS, "");
-  if (SPOKEN_NUMBER_OR_ASCII.test(withoutSafeOne)) return false;
-
-  const withoutRedup = bare.replace(ALLOWED_REDUPLICATION, "");
-  if (CHAR_STUTTER.test(withoutRedup)) return false;
-
-  if (UNPUNCTUATED_QUESTION_TAIL.test(trimmed)) return false;
+  if (!FAST_SHORT_REPLY.test(trimmed)) return false;
 
   if (corrections.length > 0 && matchCorrectionsForTranscript(trimmed, corrections, { limit: 1 }).length > 0) {
     return false;
@@ -116,7 +91,15 @@ export function canFastPasteShortTranscript(
   return true;
 }
 
-export function createLocalRefiner({ transcriber, polisher, log, model, onCall = () => {}, decode = toSpeech }) {
+export function createLocalRefiner({
+  transcriber,
+  polisher,
+  log,
+  model,
+  onCall = () => {},
+  decode = toSpeech,
+  polishBudgetFor = (text) => Math.min(8_000, 2_000 + text.length * 12),
+}) {
   /** 说话期 VAD 增量切句定稿状态表（audioId → 已定稿样本游标、分句文本与轻量音频指纹），与正式转写共享零重算 */
   const clauseSessions = new Map();
   /** 实测本机硬件转写实时倍数（音频时长 / 转写耗时），用于自适应决定是否对未停顿尾句做探针预览 */
@@ -202,12 +185,14 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
     audio,
     { mimeType, signal, audioId, vocabulary = [], context = null, corrections = [], affinity = null },
   ) {
+    signal?.throwIfAborted();
     const state = getOrCreateClauseSession(audioId);
     let samples;
     if (sameAudioSnapshot(state, audio)) {
       samples = state.lastSamples;
     } else {
       samples = await decode(audio, mimeType);
+      signal?.throwIfAborted();
       if (Buffer.isBuffer(audio)) {
         state.lastBytes = audio.length;
         state.lastAudioHead = Buffer.from(audio.subarray(0, Math.min(64, audio.length)));
@@ -237,6 +222,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         audioId,
         vocabulary: rankedVocabulary,
       });
+      signal?.throwIfAborted();
       const elapsed = performance.now() - t0;
       updateRealtime(item.slice.length, elapsed);
       state.preMs += elapsed;
@@ -340,6 +326,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         corrections,
         affinity,
       });
+      signal?.throwIfAborted();
 
       const tailRaw = samples.subarray(Math.min(state.cursor, samples.length));
       const tailTrimmed = trimSilence(tailRaw, SPEECH_SAMPLE_RATE);
@@ -360,6 +347,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
           audioId,
           vocabulary: rankedVocabulary,
         });
+        signal?.throwIfAborted();
         updateRealtime(clip.length, performance.now() - t0);
         state.probeText = tailText.trim();
       } else if (tailTrimmed.length === 0) {
@@ -389,6 +377,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         corrections = [],
         fastShortPaste = false,
         recallNoteEntities = null,
+        interactive = false,
       },
     ) {
       const startedAt = performance.now();
@@ -468,6 +457,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         throw failed(problem, error);
       }
       const transcribedAt = performance.now();
+      signal?.throwIfAborted();
       const postStopTranscribeMs = Math.round(transcribedAt - decodedAt);
       const preMs = Math.round(hasIncremental ? cached.preMs : 0);
       const totalTranscribeMs = postStopTranscribeMs + preMs;
@@ -518,15 +508,32 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       const fittedStable =
         stableVocabulary && stableVocabulary.length > 0 ? orderTermsForPrompt(vocabulary, stableVocabulary) : null;
       const hasStableOverflow = Boolean(fittedStable && fittedStable.length < stableVocabulary.length);
-      const refined = await polisher.polish(transcript, {
-        task,
-        signal,
-        audioId,
-        vocabulary: hasStableOverflow ? vocabulary : (fittedStable ?? vocabulary),
-        ...(hasStableOverflow ? { stableVocabulary } : {}),
-        ...(enrichedContext === null ? {} : { context: enrichedContext }),
-        ...(corrections.length > 0 ? { corrections } : {}),
-      });
+      const preserveDraft = interactive && task.id === "dictate" && transcript.trim() !== "";
+      const budget = preserveDraft ? AbortSignal.timeout(polishBudgetFor(transcript)) : null;
+      const polishSignal = budget && signal ? AbortSignal.any([signal, budget]) : (budget ?? signal);
+      let refined;
+      try {
+        refined = await polisher.polish(transcript, {
+          task,
+          signal: polishSignal,
+          audioId,
+          vocabulary: hasStableOverflow ? vocabulary : (fittedStable ?? vocabulary),
+          ...(hasStableOverflow ? { stableVocabulary } : {}),
+          ...(enrichedContext === null ? {} : { context: enrichedContext }),
+          ...(corrections.length > 0 ? { corrections } : {}),
+          ...(task.id === "dictate" && parts.length > 1 ? { segments: parts } : {}),
+        });
+        polishSignal?.throwIfAborted();
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!preserveDraft) throw error;
+        log.warn("local_polish_fallback", {
+          audio_id: audioId,
+          reason: budget.aborted ? "budget" : (error?.kind ?? error?.name ?? "unknown"),
+          polish_ms: Math.round(performance.now() - transcribedAt),
+        });
+        refined = { ...task.polish.finish(transcript, transcript), fallback: true };
+      }
       // 只记长度和耗时：原文和成品都是用户说的话
       log.info("local_refined", {
         audio_id: audioId,
@@ -536,6 +543,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         ...incrementalFields,
         polish_ms: Math.round(performance.now() - transcribedAt),
         transcript_length: transcript.length,
+        ...(refined.fallback ? { fallback: true } : {}),
       });
       return refined;
     },

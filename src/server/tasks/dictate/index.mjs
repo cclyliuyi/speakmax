@@ -21,7 +21,7 @@ const NATIVE = Object.freeze({
 const POLISH = Object.freeze({
   system: (terms) => polishPromptWith(terms),
   input: polishInput,
-  finish: (output) => done(textFromModelOutput(output)),
+  finish: (output, transcript) => done(textFromModelOutput(output, transcript)),
 });
 
 /** 离线：转出来的文字去掉首尾空白直接交出，不经任何模型 */

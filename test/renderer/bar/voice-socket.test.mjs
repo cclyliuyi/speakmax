@@ -62,6 +62,13 @@ test("同一条连接上连着做两次", async () => {
   }
 });
 
+test("原稿回退到达桌面客户端时保留交付状态", async () => {
+  const socket = await start(async () => ({ text: "本地原稿", source: null, fallback: true }));
+  await socket.begin("a1");
+  socket.sendChunk(webm("x"));
+  assert.deepEqual(await socket.finish({ durationSeconds: 1 }), { text: "本地原稿", source: null, fallback: true });
+});
+
 test("服务端整理失败时，finish 抛出带原因的错误", async () => {
   const socket = await start(async () => {
     throw new Error("上游 503");
@@ -90,10 +97,24 @@ test("服务端不认的录音格式，在 finish 时报出来", async () => {
 });
 
 test("等成品超时", async () => {
-  const socket = await start(() => new Promise(() => {}));
+  const cancelled = Promise.withResolvers();
+  const socket = await start(
+    (_audio, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener(
+          "abort",
+          () => {
+            cancelled.resolve();
+            reject(signal.reason);
+          },
+          { once: true },
+        );
+      }),
+  );
   await socket.begin("a1");
   socket.sendChunk(webm("x"));
   await assert.rejects(socket.finish({ durationSeconds: 1, timeoutMs: 50 }), said(/没有等到成品/));
+  await cancelled.promise;
 });
 
 test("等成品时连接断了", async () => {
