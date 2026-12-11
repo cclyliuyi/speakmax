@@ -177,6 +177,7 @@ function handleConnection(
         if (session) {
           // 客户端取消录音时不发 end_audio，直接开始下一次
           log.info("session_abandoned", { audio_id: session.audioId, chunks: session.chunkCount });
+          refiner.abandon?.(session.audioId);
         }
         const definition = taskOfMode(message.mode ?? DEFAULT_MODE);
         if (!definition) {
@@ -244,19 +245,23 @@ function handleConnection(
   };
 
   /**
-   * 收完一块就试着听一眼：只有语音输入、本机识别（refiner 带 preview）才做。
+   * 收完一块就推进说话期处理：
+   * - 语音输入且开启了预览：走 refiner.preview（内部同步完成 VAD 句间增量定稿 + 返回悬浮条预览字）；
+   * - 语音翻译或关闭了悬浮条预览：若本机模型支持 refiner.ingest，仍在后台静默完成 VAD 句间增量定稿，不发 partial 消息。
    * 排队用一条链：来新块时只把最新的快照放进去，前面排着的链跑起来发现没活就立刻让开
    */
   const schedulePreview = (current) => {
-    if (typeof refiner.preview !== "function") return;
-    if (current.definition.id !== "dictate") return;
     if (current.chunkCount === 0) return;
+    const canPreview = current.definition.id === "dictate" && typeof refiner.preview === "function";
+    const canIngest = !canPreview && typeof refiner.ingest === "function";
+    if (!canPreview && !canIngest) return;
     // 词典、纠错和亲和度一次录音读一次：每块都读没必要，文件坏了还会每块记一条警告
     current.previewVocabulary ??= vocabularyFor(current.audioId);
     current.previewCorrections ??= correctionsFor(current.audioId);
     current.previewAffinity ??= affinityFor(current.audioId);
     previewPending = {
       current,
+      mode: canPreview ? "preview" : "ingest",
       audio: current.merge(),
       mimeType: current.mimeType,
       vocabulary: current.previewVocabulary,
@@ -269,19 +274,26 @@ function handleConnection(
     previewChain = previewChain.then(runPreview);
   };
 
-  /** 跑一眼预览。失败只是这一次没文字可看，不影响正式整理，也不写历史 */
+  /** 跑一眼预览或后台增量定稿。失败只是这一次少定稿一段，不影响正式整理兜底，也不写历史 */
   const runPreview = async () => {
     const job = previewPending;
     if (!job) return;
     previewPending = null;
     try {
-      const { text } = await refiner.preview(job.audio, {
+      const commonOptions = {
         mimeType: job.mimeType,
         audioId: job.current.audioId,
         vocabulary: job.vocabulary,
         ...(job.context ? { context: job.context } : {}),
         ...(job.corrections?.length > 0 ? { corrections: job.corrections } : {}),
         ...(job.affinity && Object.keys(job.affinity).length > 0 ? { affinity: job.affinity } : {}),
+      };
+      if (job.mode === "ingest") {
+        await refiner.ingest(job.audio, commonOptions);
+        return;
+      }
+      const { text } = await refiner.preview(job.audio, {
+        ...commonOptions,
         task: job.task,
       });
       // 跑这段时间里录音结束了、换了新的一次、或者切成了语音翻译：这份文字已经过时，不发
@@ -290,7 +302,7 @@ function handleConnection(
         send(ServerType.AUDIO_TRANSCRIPT_PARTIAL, { audio_id: session.audioId, text });
       }
     } catch (error) {
-      // 同一次录音只记第一条，免得每三秒刷一条
+      // 同一次录音只记第一条，免得每块刷一条
       if (!job.current.previewFailed) {
         job.current.previewFailed = true;
         log.warn("preview_failed", { audio_id: job.current.audioId, error: String(error?.message ?? error) });
@@ -459,7 +471,10 @@ function handleConnection(
   socket.on("error", (error) => log.warn("socket_error", { audio_id: session?.audioId, error: String(error) }));
 
   socket.on("close", (code) => {
-    if (session) log.info("session_abandoned", { audio_id: session.audioId, chunks: session.chunkCount, code });
+    if (session) {
+      log.info("session_abandoned", { audio_id: session.audioId, chunks: session.chunkCount, code });
+      refiner.abandon?.(session.audioId);
+    }
     session = null;
     previewPending = null;
     for (const abort of refining) abort.abort();

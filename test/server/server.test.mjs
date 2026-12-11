@@ -39,6 +39,7 @@ async function connect(port, { path = WS_PATH, origin } = {}) {
   return {
     sendJson: (value) => socket.send(JSON.stringify(value)),
     sendBinary: (buffer) => socket.send(buffer),
+    close: () => socket.close(),
     next: () => (inbox.length ? Promise.resolve(inbox.shift()) : new Promise((resolve) => waiters.push(resolve))),
   };
 }
@@ -704,4 +705,40 @@ test("同窗口 3 分钟滚动前文记忆：连续两次口述且输入框已�
 
   assert.equal(seenContexts[0].recentDictations, undefined);
   assert.deepEqual(seenContexts[1].recentDictations, ["第一点先把鉴权网关切过去"]);
+});
+
+test("关闭悬浮条预览或语音翻译时仍走后台 ingest 增量定稿，且取消/断连时调用 abandon 回收", async () => {
+  const ingested = [];
+  const abandoned = [];
+  const port = await start({
+    preview: null,
+    async ingest(audio, { audioId }) {
+      ingested.push({ audioId, bytes: audio.length });
+    },
+    abandon(audioId) {
+      abandoned.push(audioId);
+    },
+    async refine() {
+      return done("成品");
+    },
+  });
+
+  const client = await connect(port);
+  // 1. preview 为 null 时，收块应静默走 ingest 且不发 partial
+  client.sendJson({ type: "start_audio", audio_id: "bg1", mode: "voice_transcript" });
+  await until(client, "audio_session_started");
+  await sendChunk(client, "bg1", 1, ogg("one"));
+  client.sendJson({ type: "end_audio", audio_id: "bg1", total_duration: 2 });
+  await until(client, "audio_processing_completed");
+  assert.equal(ingested.length, 1);
+  assert.equal(ingested[0].audioId, "bg1");
+
+  // 2. 取消上一轮直接开始新一轮 + 断开连接，均应触发 abandon
+  client.sendJson({ type: "start_audio", audio_id: "ab1", mode: "voice_transcript" });
+  await until(client, "audio_session_started");
+  client.sendJson({ type: "start_audio", audio_id: "ab2", mode: "voice_transcript" });
+  await until(client, "audio_session_started");
+  client.close();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(abandoned, ["ab1", "ab2"]);
 });

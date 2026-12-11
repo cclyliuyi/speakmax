@@ -477,3 +477,78 @@ test("笔记实体事中注入在 local 层同样受 15ms 硬超时熔断保护�
   assert.ok(elapsed < 120, `expected 15ms circuit breaker to fire quickly, took ${elapsed}ms`);
   assert.equal(seen.polished[0].options.context, undefined);
 });
+
+test("后台静默增量定稿（ingest）、前序分句热词反馈、abandon 回收与预转写耗时日志", async () => {
+  const RATE = 16_000;
+  const tone = (sec, amp = 0.25) =>
+    Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) =>
+      amp === 0 ? 0 : amp * Math.sin((2 * Math.PI * 440 * i) / RATE),
+    );
+  const concatF32 = (...arrays) => {
+    const out = new Float32Array(arrays.reduce((s, a) => s + a.length, 0));
+    let off = 0;
+    for (const a of arrays) {
+      out.set(a, off);
+      off += a.length;
+    }
+    return out;
+  };
+
+  // 1.5s 说话 + 0.5s 停顿 + 0.8s 第二句
+  const full = concatF32(tone(1.5), tone(0.5, 0), tone(0.8));
+  const seenVocabs = [];
+  const log = recordingLog();
+  let callIndex = 0;
+  const refiner = createLocalRefiner({
+    decode: async () => full,
+    transcriber: {
+      async transcribe(_samples, { vocabulary }) {
+        seenVocabs.push(vocabulary);
+        callIndex += 1;
+        return { text: callIndex === 1 ? "关于 Kymeta 的架构" : "明天发版" };
+      },
+    },
+    polisher: {
+      async warmUp() {},
+      async polish(text) {
+        return { text: `成品：${text}`, source: null };
+      },
+    },
+    log,
+  });
+
+  const vocab = [
+    ...Array.from({ length: 20 }, (_, i) => `Pin${i}`),
+    ...Array.from({ length: 40 }, (_, i) => `W${i}`),
+    "Kymeta",
+  ];
+  // 1. 先通过 ingest 静默定稿第一句
+  await refiner.ingest(Buffer.from("snap-1"), {
+    mimeType: "audio/webm",
+    audioId: "ing-1",
+    vocabulary: vocab,
+  });
+  assert.equal(callIndex, 1);
+
+  // 2. 相同音频快照直接进 refine：不重复解码，只转写尾句，且前序已定稿文本中的 "Kymeta" 进入第二句热词排前
+  const out = await refiner.refine(Buffer.from("snap-1"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    audioId: "ing-1",
+    vocabulary: vocab,
+  });
+  assert.equal(callIndex, 2);
+  assert.equal(out.text, "成品：关于 Kymeta 的架构明天发版");
+  assert.ok(seenVocabs[1].slice(0, 25).includes("Kymeta"), "前序分句提到的热词应动态排到后续分句热词前列");
+
+  // 3. abandon 回收后，同 audioId 不会残留旧分句
+  await refiner.ingest(Buffer.from("snap-2"), { mimeType: "audio/webm", audioId: "ab-1", vocabulary: vocab });
+  refiner.abandon("ab-1");
+  const afterAbandon = await refiner.refine(Buffer.from("snap-2"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    audioId: "ab-1",
+    vocabulary: vocab,
+  });
+  assert.equal(afterAbandon.text, "成品：明天发版");
+});

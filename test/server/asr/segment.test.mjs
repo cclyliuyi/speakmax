@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findVadClauseCuts, isSilent, joinTexts, planWindows, splitPoints } from "../../../src/server/asr/segment.mjs";
+import {
+  findVadClauseCuts,
+  isSilent,
+  joinTexts,
+  planWindows,
+  scanIncrementalClauses,
+  splitPoints,
+  splitSpeechClauses,
+  trimSilence,
+} from "../../../src/server/asr/segment.mjs";
 
 const RATE = 16_000;
 /** 一段"录音"：说话（440 Hz 的音）和停顿（静音）交替，单位秒 */
@@ -131,4 +140,58 @@ test("findVadClauseCuts：说话期间检测 >=550ms 的自然句间停顿并在
   assert.ok(cuts[1] >= 6.6 * RATE && cuts[1] <= 7.0 * RATE, `cut2=${cuts[1] / RATE}s`);
   // 增量从 cuts[0] 往后扫时只返回新增的切点
   assert.deepEqual(findVadClauseCuts(samples, RATE, cuts[0]), [cuts[1]]);
+});
+
+test("scanIncrementalClauses：自适应底噪下仍能检出 >=360ms 停顿，跳过长前导静音，并在 10s 连续语流谷底强制切句", () => {
+  // 带风扇底噪（幅值 0.008 > 固定 SILENT_PEAK 0.005）的停顿，自适应 RMS 仍应识别为安静段
+  const noisy = (sec, amp) =>
+    Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) => amp * Math.sin((2 * Math.PI * 440 * i) / RATE));
+  const concat = (...arrs) => {
+    const out = new Float32Array(arrs.reduce((s, a) => s + a.length, 0));
+    let off = 0;
+    for (const a of arrs) {
+      out.set(a, off);
+      off += a.length;
+    }
+    return out;
+  };
+
+  // 1.2s 前导底噪 + 1.5s 说话 + 0.5s 停顿底噪 + 1.0s 尾句
+  const withNoise = concat(noisy(1.2, 0.008), noisy(1.5, 0.3), noisy(0.5, 0.008), noisy(1.0, 0.3));
+  const res = scanIncrementalClauses(withNoise, 0, RATE);
+  assert.equal(res.clauses.length, 1);
+  assert.ok(res.cursor >= 0.9 * RATE, `应跳过前导长静音，cursor=${res.cursor / RATE}s`);
+  assert.ok(
+    res.clauses[0].endCursor >= 2.7 * RATE && res.clauses[0].endCursor <= 3.2 * RATE,
+    `切点应在停顿中点附近，endCursor=${res.clauses[0].endCursor / RATE}s`,
+  );
+
+  // 连续说话 11.5s 中间仅在 7.0s 处有一小段低能量谷底：应触发 10s 强制切句并切在谷底附近
+  const unbroken = concat(noisy(7.0, 0.3), noisy(0.3, 0.03), noisy(4.2, 0.3));
+  const forced = scanIncrementalClauses(unbroken, 0, RATE);
+  assert.equal(forced.clauses.length, 1);
+  assert.ok(
+    forced.clauses[0].endCursor >= 6.8 * RATE && forced.clauses[0].endCursor <= 7.5 * RATE,
+    `强制切点应落在 7s 低能量谷底，endCursor=${forced.clauses[0].endCursor / RATE}s`,
+  );
+});
+
+test("trimSilence 与 splitSpeechClauses：裁掉首尾空白并按 >=0.8s 思考长停顿拆成干净短句", () => {
+  const padded = speech([
+    ["quiet", 1.5],
+    ["talk", 1.2],
+    ["quiet", 1.5],
+  ]);
+  const trimmed = trimSilence(padded, RATE);
+  assert.ok(trimmed.length < 1.6 * RATE && trimmed.length >= 1.2 * RATE);
+
+  const multi = speech([
+    ["quiet", 1.0],
+    ["talk", 1.5],
+    ["quiet", 1.0],
+    ["talk", 1.5],
+    ["quiet", 1.0],
+  ]);
+  const slices = splitSpeechClauses(multi, RATE);
+  assert.equal(slices.length, 2);
 });

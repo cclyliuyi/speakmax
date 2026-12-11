@@ -1,16 +1,16 @@
-// 录音：打开麦克风，每 3 秒吐一块 Opus。参数照原版（docs/11-audio-recorder.md）：
-// 单声道、32 kbps、3 秒一块，回声消除、降噪、自动增益全部关掉，把未加工的声音交给模型。
+// 录音：打开麦克风，每 1.5 秒吐一块 Opus。单声道、32 kbps，
+// 回声消除、降噪、自动增益全部关掉，把未加工的声音交给模型。
 // 和原版不同的是容器：原版自带编码库出 Ogg，这里用浏览器自带的 MediaRecorder，出的是 WebM。
 
 import { LocalizedError, msg } from "../../i18n/index.mjs";
 import { meterLevels, openMicrophone } from "../shared/level-meter.mjs";
 
-const CHUNK_MS = 3_000;
+const CHUNK_MS = 1_500;
 const MIME_TYPE = "audio/webm;codecs=opus";
 
 /**
  * @param {object} handlers
- * @param {(chunk: Blob) => void} handlers.onChunk 每 3 秒一块，结束时还有最后一块
+ * @param {(chunk: Blob) => void} handlers.onChunk 每 1.5 秒一块，结束时还有最后一块
  * @param {(level: number) => void} handlers.onLevel 0–1 的瞬时音量，每 50 ms 一次（悬浮条的声波按这个节奏起波）
  * @param {(error: Error) => void} handlers.onError 录音中途出错
  */

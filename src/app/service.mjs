@@ -231,6 +231,19 @@ export async function startService({
     }
   }
 
+  async function ingest(audio, options) {
+    if (!refiner || typeof refiner.ingest !== "function") return;
+    if (releaseMs !== null && !loading?.transcriber) return;
+    busy++;
+    clearTimeout(idleTimer);
+    try {
+      await refiner.ingest(audio, options);
+    } finally {
+      busy--;
+      restartIdleTimer();
+    }
+  }
+
   const server = await startServer({
     port: 0,
     log,
@@ -267,9 +280,16 @@ export async function startService({
         loadOnDemand();
         await refiner?.prepare?.(options);
       },
+      abandon(audioId) {
+        refiner?.abandon?.(audioId);
+      },
       // 服务端只看这个是不是函数：预览关着、或者这条路线做不了时，连排都不排
       get preview() {
         return livePreview && typeof refiner?.preview === "function" ? preview : null;
+      },
+      // 语音翻译或关闭悬浮条预览时，本机模型照常在说话期增量定稿已完成的分句
+      get ingest() {
+        return typeof refiner?.ingest === "function" ? ingest : null;
       },
     },
   });
