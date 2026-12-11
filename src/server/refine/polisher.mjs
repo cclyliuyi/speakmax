@@ -1,6 +1,8 @@
 import { LocalizedError } from "../../i18n/index.mjs";
+import { findPhoneticVocabularyHints } from "../../vocabulary/phonetics.mjs";
 import { orderTermsForPrompt } from "../../vocabulary/rank.mjs";
 import { PROMPT_VOCABULARY } from "../../vocabulary/support.mjs";
+import { normalizeTerm, termKey } from "../../vocabulary/terms.mjs";
 import { createChatClient } from "../chat/client.mjs";
 import { toModelError } from "../providers/errors.mjs";
 import { createMeter } from "./meter.mjs";
@@ -65,15 +67,26 @@ export function createPolisher({
       // 没转出字（静音、只有噪声）就不必花这一次请求
       if (transcript.trim() === "") return { text: "", source: null };
       const terms = orderTermsForPrompt(vocabulary, stableVocabulary, PROMPT_VOCABULARY);
-      if (vocabulary.length > 0 || (stableVocabulary && stableVocabulary.length > 0)) {
-        const total = Math.max(vocabulary.length, stableVocabulary?.length ?? 0);
-        log.info("vocabulary_fitted", { audio_id: audioId, hop: "polish", sent: terms.length, of: total });
+      const sourcePool =
+        stableVocabulary && stableVocabulary.length > vocabulary.length ? stableVocabulary : vocabulary;
+      if (sourcePool.length > 0) {
+        log.info("vocabulary_fitted", { audio_id: audioId, hop: "polish", sent: terms.length, of: sourcePool.length });
+      }
+      let effectiveCorrections = corrections;
+      if (sourcePool.length > terms.length) {
+        const fittedKeys = new Set(terms.map((t) => termKey(normalizeTerm(t))));
+        const overflow = sourcePool.filter((t) => !fittedKeys.has(termKey(normalizeTerm(t))));
+        const rescued = findPhoneticVocabularyHints(transcript, overflow, { limit: 6 }).map(({ span, term }) => ({
+          from: span,
+          to: term,
+        }));
+        if (rescued.length > 0) effectiveCorrections = [...corrections, ...rescued];
       }
       try {
         const reply = await metered("dictation", audioId, () =>
           client.complete({
             system: task.polish.system(terms),
-            user: task.polish.input(transcript, context, corrections),
+            user: task.polish.input(transcript, context, effectiveCorrections),
             signal: withTimeout(signal),
           }),
         );

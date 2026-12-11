@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { LocalizedError, msg } from "../i18n/index.mjs";
+import { findPhoneticSpanInTranscript } from "../vocabulary/phonetics.mjs";
 import { normalizeTerm, termKey, termLength } from "../vocabulary/terms.mjs";
 import { replaceFile } from "./vocabulary.mjs";
 
@@ -128,16 +129,30 @@ export function openCorrections(file) {
   };
 }
 
-/** 从历史映射里挑出在本次识别文本中确实出现了误识别前词的映射（避免无端乱改没出现的词） */
+/** 从历史映射里挑出在本次识别文本中字面出现或同音/近音命中的映射（限定词长 >= 2，避免无端乱改） */
 export function matchCorrectionsForTranscript(transcript, pairs, { limit = 15 } = {}) {
   if (!transcript || !Array.isArray(pairs) || pairs.length === 0) return [];
-  const lower = String(transcript).toLowerCase();
-  const matched = [];
+  const text = String(transcript);
+  const lower = text.toLowerCase();
+  const exactMatched = [];
+  const fuzzyCandidates = [];
+
   for (const pair of pairs) {
     if (!pair?.from || !pair?.to) continue;
     if (lower.includes(String(pair.from).toLowerCase())) {
-      matched.push(pair);
-      if (matched.length >= limit) break;
+      exactMatched.push(pair);
+      if (exactMatched.length >= limit) return exactMatched;
+    } else {
+      fuzzyCandidates.push(pair);
+    }
+  }
+
+  const matched = [...exactMatched];
+  for (const pair of fuzzyCandidates) {
+    if (matched.length >= limit) break;
+    const span = findPhoneticSpanInTranscript(text, pair.from, { allowCrossLingual: false });
+    if (span) {
+      matched.push({ ...pair, matchedSpan: span });
     }
   }
   return matched;
@@ -145,7 +160,7 @@ export function matchCorrectionsForTranscript(transcript, pairs, { limit = 15 } 
 
 /**
  * 把命中的历史改错映射拼成仅放进用户消息的参考块（绝不改动 system prompt，保住提示词缓存）。
- * 提供 transcript 时只带实际在 transcript 中出现过错词的映射；直出模式下没有转写文本时取最近高频映射。
+ * 提供 transcript 时同时召回字面命中与同音/音近变体映射；直出模式下没有转写文本时取最近高频映射。
  */
 export function formatCorrectionsBlock(pairs, { transcript = null, limit = 15 } = {}) {
   if (!Array.isArray(pairs) || pairs.length === 0) return "";
@@ -156,7 +171,12 @@ export function formatCorrectionsBlock(pairs, { transcript = null, limit = 15 } 
   for (const pair of picked) {
     const from = String(pair.from).replace(CLOSING_TAG, "<\\/$1>");
     const to = String(pair.to).replace(CLOSING_TAG, "<\\/$1>");
-    lines.push(`- ${from} → ${to}`);
+    const span = pair.matchedSpan ? String(pair.matchedSpan).replace(CLOSING_TAG, "<\\/$1>") : null;
+    if (span && span.toLowerCase() !== from.toLowerCase()) {
+      lines.push(`- ${span}（同音历史错词：${from}） → ${to}`);
+    } else {
+      lines.push(`- ${from} → ${to}`);
+    }
   }
   lines.push("</易错映射>");
   return lines.join("\n");

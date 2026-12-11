@@ -280,3 +280,27 @@ test("polish 带易错映射时仅在原文命中 from 时注入 user 消息，s
   await polisher.polish("今天天气很好", { task: DICTATION, vocabulary: ["Runzo"], corrections });
   assert.doesNotMatch(requests[1].user, /<易错映射>/);
 });
+
+test("polish：词典超出 600 词上限被截断的尾部词条，若在原文出现同音/音译仍通过 user 消息音素召回且不动 system", async () => {
+  const requests = [];
+  const client = {
+    async ping() {},
+    async complete(request) {
+      requests.push(request);
+      return { text: "我们接入了 Anthropic", problem: null, usage: USAGE };
+    },
+  };
+  const polisher = createPolisher({
+    endpoint: { id: "deepseek", name: "DeepSeek" },
+    client,
+    log: quiet,
+  });
+  const bigVocab = [...Array.from({ length: 610 }, (_, i) => `术语词条${String(i).padStart(4, "0")}`), "Anthropic"];
+
+  await polisher.polish("我们接入了安索皮克", {
+    task: DICTATION,
+    vocabulary: bigVocab,
+  });
+  assert.doesNotMatch(requests[0].system, /Anthropic/);
+  assert.match(requests[0].user, /安索皮克.*→ Anthropic/);
+});

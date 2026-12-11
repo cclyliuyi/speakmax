@@ -71,4 +71,22 @@ describe("corrections store and prompt formatting", () => {
     assert.doesNotMatch(block, /卡本/);
     assert.equal(formatCorrectionsBlock(pairs, { transcript: "今天天气不错" }), "");
   });
+
+  it("recalls homophone and near-sound variants in transcript even when exact characters were never seen before", () => {
+    const pairs = [
+      { from: "安索匹克", to: "Anthropic", count: 2 },
+      { from: "章伟", to: "张伟", count: 3 },
+      { from: "get hub", to: "GitHub", count: 1 },
+    ];
+    // 原文变成了“安索皮克”“张唯”“githb”，与历史记录的“安索匹克”“章伟”“get hub”字面不同但同音/音近
+    const matched = matchCorrectionsForTranscript("安索皮克的模型由张唯传到了 githb 上", pairs);
+    assert.deepEqual(
+      matched.map((p) => p.to),
+      ["Anthropic", "张伟", "GitHub"],
+    );
+
+    const block = formatCorrectionsBlock(pairs, { transcript: "明天让安索皮克和张唯对接" });
+    assert.match(block, /安索皮克.*→ Anthropic/);
+    assert.match(block, /张唯.*→ 张伟/);
+  });
 });
