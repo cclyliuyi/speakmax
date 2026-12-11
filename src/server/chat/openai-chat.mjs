@@ -54,9 +54,15 @@ export function createClient({
   fetch = globalThis.fetch,
 }) {
   const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
+  /** 连接池保活有效期（毫秒）：刚发过请求或预热过就不重复发 HEAD，省下多余握手 */
+  const PREWARM_TTL_MS = 25_000;
+  const PREWARM_TIMEOUT_MS = 3_000;
+  let lastConnectedAt = -Infinity;
+  let prewarmInFlight = null;
 
   async function call(path, init) {
     const response = await fetch(`${baseUrl}${path}`, { ...init, headers });
+    lastConnectedAt = now().getTime();
     // 读完整个回话再算：DeepSeek 先回头、过一会儿才回正文（实测头 60–170 ms 就到了）
     const text = await response.text();
     let payload = null;
@@ -131,6 +137,34 @@ export function createClient({
             ? msg("model.unfinished", { provider: name, reason: String(finish) })
             : null;
       return { text: problem ? null : (choice.message.content ?? ""), problem, usage: usageOf(payload) };
+    },
+
+    /**
+     * 开口说话期间提前建立/保活 TCP + TLS 连接（0 token 消耗）：
+     * 距离上次活跃不足 PREWARM_TTL_MS 时跳过；任何网络或状态码异常全部静默吸收，绝不打断听写。
+     */
+    async prewarm({ signal } = {}) {
+      const currentMs = now().getTime();
+      if (currentMs - lastConnectedAt < PREWARM_TTL_MS) return;
+      if (prewarmInFlight) return prewarmInFlight;
+      const timeout = AbortSignal.timeout(PREWARM_TIMEOUT_MS);
+      const mergedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      prewarmInFlight = (async () => {
+        try {
+          const response = await fetch(`${baseUrl}/models`, {
+            method: "HEAD",
+            headers: { Authorization: `Bearer ${apiKey}` },
+            signal: mergedSignal,
+          });
+          lastConnectedAt = now().getTime();
+          await response.body?.cancel?.().catch(() => {});
+        } catch {
+          // 预热只是提前热连接池，失败时在真正润色那一步按既有规则报错
+        } finally {
+          prewarmInFlight = null;
+        }
+      })();
+      return prewarmInFlight;
     },
 
     /** 这个地址上有哪些模型（GET /models）。给人挑模型用：大多数服务都有这个接口，没有的会抛错 */

@@ -50,6 +50,7 @@ export async function startService({
   recordVocabularyAffinity = () => {},
   corrections = () => [],
   livePreview: initialLivePreview = true,
+  fastShortPaste: initialFastShortPaste = true,
   createRefiner = createModeRefiner,
   startLocal = startTranscriber,
 }) {
@@ -69,6 +70,7 @@ export async function startService({
   let switches = 0;
   /** 录音时要不要在悬浮条上显示暂定文字（设置里的 livePreview）。改设置不用重启，下一次录音就按新的来 */
   let livePreview = initialLivePreview;
+  let fastShortPaste = initialFastShortPaste;
 
   // ---------- 本地模型 ----------
 
@@ -244,7 +246,10 @@ export async function startService({
         busy++;
         clearTimeout(idleTimer);
         try {
-          return await refiner.refine(audio, options);
+          return await refiner.refine(audio, {
+            ...options,
+            ...(fastShortPaste ? { fastShortPaste: true } : {}),
+          });
         } finally {
           busy--;
           restartIdleTimer();
@@ -307,6 +312,11 @@ export async function startService({
     /** 换文字预览的开关：不用重启，下一次录音就按新的来 */
     setLivePreview(value) {
       livePreview = Boolean(value);
+    },
+
+    /** 换短句免二跳快贴的开关：当场生效 */
+    setFastShortPaste(value) {
+      fastShortPaste = Boolean(value);
     },
 
     /**

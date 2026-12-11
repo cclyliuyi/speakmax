@@ -391,6 +391,7 @@ export default {
       "livePreview": "開口說話時在懸浮條上顯示暫定的文字，每隔幾秒更新一次：只有本機識別才有，最終結果照舊交出去",
       "contextAware": "開口說話時讀取游標周圍文字與前臺視窗標題，幫助分辨人名、專業術語與語境；離線模式下不讀取",
       "autoLearn": "貼出文字後短時跟蹤你手動改錯的人名或專業詞，自動記入本機詞典",
+      "fastShortPaste": "混合模式下，12 字以內且零口頭禪、零數字英文與同音風險的純淨短句在一跳識別後立即貼字上屏，省去二跳大模型等待",
       "memoryResurfacing": "長段口述上屏後，後臺用本機輕量檢索撞庫歷史語音與授權筆記，命中時在懸浮條靜默提醒",
       "memoryFolders": "授權只讀掃描的本地 Markdown / Obsidian 筆記資料夾（JSON 陣列），絕不修改原筆記檔案",
       "memoryEmbedMode": "語義共振向量化方式：local 為本機零依賴離線輕量模型，api 為 OpenAI 相容 /embeddings 介面",
@@ -1237,6 +1238,8 @@ export default {
     "contextAwareFailed": "上下文開關未能更改：{reason}",
     "autoLearn": "自動學習修改後的新詞入詞典",
     "autoLearnFailed": "自動學習開關未能更改：{reason}",
+    "fastShortPaste": "純淨短句免二跳快貼上屏",
+    "fastShortPasteFailed": "短句快貼開關未能更改：{reason}",
     "memoryResurfacing": "跨時間語義共振（事中喚醒）",
     "memoryResurfacingFailed": "語義共振開關未能更改：{reason}",
     "memory": {

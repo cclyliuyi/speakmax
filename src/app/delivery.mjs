@@ -60,34 +60,47 @@ export function createDelivery({ recordingsDir, history, paste, writeClipboard, 
     });
   };
 
+  const safeRecord = (payload, fields) => {
+    try {
+      record(payload, fields);
+    } catch (error) {
+      log.error("delivery_record_failed", { audio_id: payload.audioId, error: String(error?.message ?? error) });
+    }
+  };
+
   return {
     /**
-     * 成品回来了：先落盘，再贴。贴不进去时把文字放进剪贴板，用户不会丢字。
-     * 语音翻译贴的是译文（text），原文（sourceText）和目标语言（outputLanguage）只进历史
-     * @returns {Promise<{ notice: object | null }>} notice 是要在悬浮条上告诉用户的话（msg，悬浮条按界面语言翻）
+     * 成品回来了：先校验参数、立即贴字上屏（消除磁盘写 WebM 与 SQLite I/O 对贴字的同步阻塞），随后落盘记历史。
+     * 贴不进去时把文字放进剪贴板，用户不会丢字；落盘异常单独记错误日志，不毁掉已贴出的结果。
+     * @returns {Promise<{ notice: object | null }>}
      */
     async completed(payload) {
       if (typeof payload.text !== "string") throw new TypeError("text 不是字符串");
-      record(payload, { status: "completed", refinedText: payload.text, error: null });
-      if (payload.text === "") return { notice: msg("delivery.silent") };
+      checkRecording(payload);
+      featureOf(payload);
+      if (payload.text === "") {
+        safeRecord(payload, { status: "completed", refinedText: "", error: null });
+        return { notice: msg("delivery.silent") };
+      }
+      let notice = null;
       try {
         const result = await paste(payload.text);
-        if (result.ok) return { notice: null };
-        log.warn("paste_not_permitted", { audio_id: payload.audioId, reason: result.reason });
-        // 小帮手贴不进去的几种原因（native/mac/main.swift、native/windows/main_windows.go）：
-        //   not_trusted  macOS 没有辅助功能权限，文字已经留在剪贴板里
-        //   elevated     Windows 上目标窗口以管理员身份运行，系统不让模拟的按键进去，文字已经留在剪贴板里
-        //   clipboard    Windows 上文字没写进剪贴板（被别的程序占着）：这里再放一次，用户才有东西可贴
-        //   send_input   Windows 上模拟按键没成，文字已经在剪贴板里
-        if (result.reason === "not_trusted") return { notice: msg("delivery.noAccessibility") };
-        if (result.reason === "elevated") return { notice: msg("delivery.elevated") };
-        if (result.reason === "clipboard") writeClipboard(payload.text);
-        return { notice: msg("delivery.pasteFailed") };
+        if (!result.ok) {
+          log.warn("paste_not_permitted", { audio_id: payload.audioId, reason: result.reason });
+          if (result.reason === "not_trusted") notice = msg("delivery.noAccessibility");
+          else if (result.reason === "elevated") notice = msg("delivery.elevated");
+          else {
+            if (result.reason === "clipboard") writeClipboard(payload.text);
+            notice = msg("delivery.pasteFailed");
+          }
+        }
       } catch (error) {
         log.error("paste_failed", { audio_id: payload.audioId, error: String(error?.message ?? error) });
         writeClipboard(payload.text);
-        return { notice: msg("delivery.pasteFailed") };
+        notice = msg("delivery.pasteFailed");
       }
+      safeRecord(payload, { status: "completed", refinedText: payload.text, error: null });
+      return { notice };
     },
 
     /** 这次听写失败了：录音和原因记进历史 */

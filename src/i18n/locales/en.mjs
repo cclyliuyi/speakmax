@@ -285,6 +285,8 @@ export default {
         "Whether SpeakMax reads text around your cursor and the active window title when dictation starts to improve names and technical terms (disabled in offline privacy mode)",
       autoLearn:
         "Whether SpeakMax watches briefly after pasting and automatically adds corrected names or technical terms to your local dictionary",
+      fastShortPaste:
+        "In Hybrid mode, paste short clean Chinese replies (<= 12 characters with no fillers, numbers, English, or homophone risks) directly after Hop 1 ASR without waiting for Hop 2 LLM",
       memoryResurfacing:
         "After a long dictation is pasted, quietly check past voice logs and authorized local notes and show a gentle reminder on the voice bar when a strong match is found",
       memoryFolders:
@@ -1095,6 +1097,8 @@ export default {
     contextAwareFailed: "Context awareness setting not changed: {reason}",
     autoLearn: "Auto-learn edits into dictionary",
     autoLearnFailed: "Auto-learn setting not changed: {reason}",
+    fastShortPaste: "Instant paste for short clean replies (skip LLM hop)",
+    fastShortPasteFailed: "Instant short-paste setting not changed: {reason}",
     memoryResurfacing: "Ambient memory resurfacing",
     memoryResurfacingFailed: "Memory resurfacing setting not changed: {reason}",
     memory: {

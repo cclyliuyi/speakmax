@@ -255,6 +255,8 @@ export default {
       livePreview: "开口说话时在悬浮条上显示暂定的文字，每隔几秒更新一次：只有本机识别才有，最终结果照旧交出去",
       contextAware: "开口说话时读取光标周围文字与前台窗口标题，帮助分辨人名、专业术语与语境；离线模式下不读取",
       autoLearn: "贴出文字后短时跟踪你手动改错的人名或专业词，自动记入本机词典",
+      fastShortPaste:
+        "混合模式下，12 字以内且零口头禅、零数字英文与同音风险的纯净短句在一跳识别后立即贴字上屏，省去二跳大模型等待",
       memoryResurfacing: "长段口述上屏后，后台用本机轻量检索撞库历史语音与授权笔记，命中时在悬浮条静默提醒",
       memoryFolders: "授权只读扫描的本地 Markdown / Obsidian 笔记文件夹（JSON 数组），绝不修改原笔记文件",
       memoryEmbedMode: "语义共振向量化方式：local 为本机零依赖离线轻量模型，api 为 OpenAI 兼容 /embeddings 接口",
@@ -1038,6 +1040,8 @@ export default {
     contextAwareFailed: "上下文开关未能更改：{reason}",
     autoLearn: "自动学习修改后的新词入词典",
     autoLearnFailed: "自动学习开关未能更改：{reason}",
+    fastShortPaste: "纯净短句免二跳快贴上屏",
+    fastShortPasteFailed: "短句快贴开关未能更改：{reason}",
     memoryResurfacing: "跨时间语义共振（事中唤醒）",
     memoryResurfacingFailed: "语义共振开关未能更改：{reason}",
     memory: {

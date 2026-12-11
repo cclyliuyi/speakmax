@@ -65,6 +65,7 @@ test("没有文件也没有环境变量时全用默认值", () => {
     livePreview: { value: "on", source: "default" },
     contextAware: { value: "on", source: "default" },
     autoLearn: { value: "on", source: "default" },
+    fastShortPaste: { value: "on", source: "default" },
     memoryResurfacing: { value: "off", source: "default" },
     memoryFolders: { value: "[]", source: "default" },
     memoryEmbedMode: { value: "local", source: "default" },

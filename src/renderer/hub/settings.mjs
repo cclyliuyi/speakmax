@@ -293,6 +293,7 @@ export function createSettings({ refresh }) {
     $("live-preview").checked = setup.livePreview;
     $("context-aware").checked = setup.contextAware !== false;
     $("auto-learn").checked = setup.autoLearn !== false;
+    $("fast-short-paste").checked = setup.fastShortPaste !== false;
     $("memory-resurfacing").checked = setup.memoryResurfacing === true;
     renderMemory(setup.memory, setup.memoryResurfacing === true);
   }
@@ -591,6 +592,21 @@ export function createSettings({ refresh }) {
       showNote("auto-learn-note", result.note ?? null);
     } catch (error) {
       showNote("auto-learn-note", t("preferences.autoLearnFailed", { reason: describeError(error) }), "problem");
+    }
+    await refresh();
+  });
+
+  $("fast-short-paste").addEventListener("change", async (event) => {
+    showNote("fast-short-paste-note", null);
+    try {
+      const result = await window.speakmax.setFastShortPaste(event.target.checked);
+      showNote("fast-short-paste-note", result.note ?? null);
+    } catch (error) {
+      showNote(
+        "fast-short-paste-note",
+        t("preferences.fastShortPasteFailed", { reason: describeError(error) }),
+        "problem",
+      );
     }
     await refresh();
   });

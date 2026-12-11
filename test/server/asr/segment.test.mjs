@@ -95,3 +95,19 @@ test("交给模型的段：切好之后去掉全是静音的段；整段静音�
   assert.deepEqual(planWindows(speech([["quiet", 5]]), RATE, 20), []);
   assert.deepEqual(planWindows(speech([["talk", 5]]), RATE, null), [[0, 5 * RATE]], "没有上限就整段交");
 });
+
+test("全模型静音裁剪：无 maxSeconds 上限的模型也会裁掉首尾空白与超长思考停顿，并保留 150ms 软边缓冲", () => {
+  const samples = speech([
+    ["quiet", 2.0],
+    ["talk", 2.5],
+    ["quiet", 2.5],
+    ["talk", 2.0],
+    ["quiet", 3.0],
+  ]);
+  const windows = planWindows(samples, RATE, null);
+  assert.equal(windows.length, 2, "中间 2.5 秒思考长静音被切掉，拆成两段有效语音");
+  const totalEvaluated = windows.reduce((sum, [s, e]) => sum + (e - s), 0);
+  // 有效语音 4.5s + 两段前后各 0.15s 软边 ≈ 5.1s，远小于原始 12.0s
+  assert.ok(totalEvaluated <= 5.5 * RATE, `裁剪后仅送 ${totalEvaluated / RATE} 秒`);
+  assert.ok(windows[0][0] >= 1.8 * RATE && windows[0][0] <= 1.9 * RATE, "前导保留约 150ms 软边");
+});

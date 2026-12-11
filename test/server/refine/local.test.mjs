@@ -323,3 +323,59 @@ test("切换本地模型后记账随 transcriber.model 动态更新；云端转�
   await cloud.refine(Buffer.from("x"), { task: DICTATION, mimeType: "audio/webm", audioId: "sw-2" });
   assert.equal(cloudCalls.length, 0);
 });
+
+test("开口预热与短句免二跳快贴：prepare 触发二跳连接预热；零口头禅零歧义短句直贴，含口头禅/数字/同音风险则仍走二跳", async () => {
+  let prewarmed = 0;
+  const base = parts({ transcript: "好的，收到。" });
+  base.polisher.prepare = async () => {
+    prewarmed += 1;
+  };
+  const refiner = createLocalRefiner({
+    transcriber: base.transcriber,
+    polisher: base.polisher,
+    log: recordingLog(),
+    decode: base.decode,
+  });
+  await refiner.prepare({ task: DICTATION });
+  assert.equal(prewarmed, 1);
+
+  // 高频纯净短句（<=3.5s, <=12字, 零口头禅, 零数字英文, 零同音风险）直接免二跳出成品并走标准去句末句号收尾
+  const fastOut = await refiner.refine(Buffer.from("x"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    audioId: "fast-1",
+    fastShortPaste: true,
+    vocabulary: ["张伟"],
+  });
+  assert.equal(fastOut.text, "好的，收到");
+  assert.equal(base.seen.polished.length, 0);
+
+  // 含同音专有词风险（原文“找一下章伟”，词典有“张伟”）严禁跳过二跳
+  const homo = parts({ transcript: "找一下章伟" });
+  const homoRefiner = createLocalRefiner({
+    transcriber: homo.transcriber,
+    polisher: homo.polisher,
+    log: recordingLog(),
+    decode: homo.decode,
+  });
+  await homoRefiner.refine(Buffer.from("x"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    fastShortPaste: true,
+    vocabulary: ["张伟"],
+  });
+  assert.equal(homo.seen.polished.length, 1);
+
+  // 含口头禅或数字也严禁跳过二跳
+  for (const risky of ["嗯好的收到", "下午三点见", "看一下 React"]) {
+    const p = parts({ transcript: risky });
+    const r = createLocalRefiner({
+      transcriber: p.transcriber,
+      polisher: p.polisher,
+      log: recordingLog(),
+      decode: p.decode,
+    });
+    await r.refine(Buffer.from("x"), { task: DICTATION, mimeType: "audio/webm", fastShortPaste: true });
+    assert.equal(p.seen.polished.length, 1, `expected Hop 2 polish for: ${risky}`);
+  }
+});

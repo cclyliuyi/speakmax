@@ -1,5 +1,7 @@
 import { msg, problemOf } from "../../i18n/index.mjs";
 import { findModel } from "../../models/catalog.mjs";
+import { matchCorrectionsForTranscript } from "../../storage/corrections.mjs";
+import { findPhoneticVocabularyHints } from "../../vocabulary/phonetics.mjs";
 import { orderTermsForPrompt, rankVocabularyForContext } from "../../vocabulary/rank.mjs";
 import { SPEECH_SAMPLE_RATE } from "../audio/pcm.mjs";
 import { toSpeech } from "../audio/transcode.mjs";
@@ -31,6 +33,53 @@ import { ModelError } from "../providers/errors.mjs";
  * 停口时还得等它跑完），悬浮条上也只放得下最近两行
  */
 const PREVIEW_SECONDS = 8;
+const FAST_SHORT_MAX_SECONDS = 3.5;
+const FAST_SHORT_MAX_CHARS = 12;
+const FILLER_OR_SELF_EDIT =
+  /(嗯|呃|啊|哦|噢|唉|那个|这个|就是|然后|对吧|不对|不是|应该是|我是说|说错了|讲错了|等一下我|先不做)/;
+const ALLOWED_ONE_COLLOQUIALS = /(一下|一起|一定|一样|一直|一般)/g;
+const SPOKEN_NUMBER_OR_ASCII = /[A-Za-z0-9零一二三四五六七八九十百千万亿两%]/;
+const ALLOWED_REDUPLICATION = /(谢谢|看看|试试|聊聊|说说|想想|等等|慢慢|早早|好好)/g;
+const CHAR_STUTTER = /(\p{Script=Han})\1/u;
+const UNPUNCTUATED_QUESTION_TAIL = /(吗|呢|什么|怎么|为什么|哪儿|哪里)$/;
+
+/**
+ * 判断第一跳识别出的短句是否满足「免二跳直贴」快车道安全条件：
+ * 仅限语音输入模式、录音 <= 3.5 秒、字数 2–12 字、纯中文日常回复、零口头禅/结巴/改口、零数字与英文格式转换需求、
+ * 且未命中任何历史易错映射或词典同音词风险。
+ */
+export function canFastPasteShortTranscript(
+  transcript,
+  { seconds = 0, task = null, vocabulary = [], corrections = [] } = {},
+) {
+  if (task?.id !== "dictate" || !task?.polish?.finish) return false;
+  if (!(seconds > 0 && seconds <= FAST_SHORT_MAX_SECONDS)) return false;
+  const trimmed = String(transcript ?? "").trim();
+  if (!trimmed) return false;
+  const totalLen = [...trimmed].length;
+  if (totalLen > FAST_SHORT_MAX_CHARS) return false;
+
+  const bare = trimmed.replace(/[\s\p{P}\p{S}]+/gu, "");
+  const bareLen = [...bare].length;
+  if (bareLen < 2 || !/^\p{Script=Han}+$/u.test(bare)) return false;
+  if (FILLER_OR_SELF_EDIT.test(trimmed)) return false;
+
+  const withoutSafeOne = bare.replace(ALLOWED_ONE_COLLOQUIALS, "");
+  if (SPOKEN_NUMBER_OR_ASCII.test(withoutSafeOne)) return false;
+
+  const withoutRedup = bare.replace(ALLOWED_REDUPLICATION, "");
+  if (CHAR_STUTTER.test(withoutRedup)) return false;
+
+  if (UNPUNCTUATED_QUESTION_TAIL.test(trimmed)) return false;
+
+  if (corrections.length > 0 && matchCorrectionsForTranscript(trimmed, corrections, { limit: 1 }).length > 0) {
+    return false;
+  }
+  if (vocabulary.length > 0 && findPhoneticVocabularyHints(trimmed, vocabulary, { limit: 1 }).length > 0) {
+    return false;
+  }
+  return true;
+}
 
 export function createLocalRefiner({ transcriber, polisher, log, model, onCall = () => {}, decode = toSpeech }) {
   /** 两跳之外的失败（解不开录音、本地转写出错）也报成 ModelError，服务端按同一套规矩告诉用户 */
@@ -65,8 +114,10 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       await polisher?.warmUp();
     },
 
-    /** 开口时没什么要先备的：转写模型装在转写进程里，按需装载时由内置服务在开口那一刻装上（app/service.mjs） */
-    async prepare() {},
+    /** 开口时提前预热二跳云端 TLS 连接（零 token）；按需装载的本机模型由 app/service.mjs 同步启动 */
+    async prepare(options) {
+      await polisher?.prepare?.(options);
+    },
 
     /**
      * 录音时先听一眼：解开到现在为止的录音，只转写最近 PREVIEW_SECONDS 秒，前面截掉了就在开头加省略号。
@@ -103,6 +154,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         affinity = null,
         context = null,
         corrections = [],
+        fastShortPaste = false,
       },
     ) {
       const startedAt = performance.now();
@@ -143,16 +195,36 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       }
       const transcribedAt = performance.now();
       if (model) record(audioId, Math.round(transcribedAt - decodedAt));
+      const audioSeconds = samples.length / SPEECH_SAMPLE_RATE;
       if (!polisher) {
         // 只记长度和耗时：原文是用户说的话
         log.info("local_transcribed", {
           audio_id: audioId,
-          seconds: Math.round((samples.length / SPEECH_SAMPLE_RATE) * 10) / 10,
+          seconds: Math.round(audioSeconds * 10) / 10,
           decode_ms: Math.round(decodedAt - startedAt),
           transcribe_ms: Math.round(transcribedAt - decodedAt),
           transcript_length: transcript.length,
         });
         return task.transcribe.finish(transcript);
+      }
+      if (
+        fastShortPaste &&
+        canFastPasteShortTranscript(transcript, {
+          seconds: audioSeconds,
+          task,
+          vocabulary,
+          corrections,
+        })
+      ) {
+        const fastFinished = task.polish.finish(transcript, transcript);
+        log.info("local_fast_pasted", {
+          audio_id: audioId,
+          seconds: Math.round(audioSeconds * 10) / 10,
+          decode_ms: Math.round(decodedAt - startedAt),
+          transcribe_ms: Math.round(transcribedAt - decodedAt),
+          transcript_length: transcript.length,
+        });
+        return fastFinished;
       }
       // 转写的这段时间里用户已经断开了：润色要花钱，不必再发
       signal?.throwIfAborted();

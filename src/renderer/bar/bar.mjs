@@ -234,6 +234,8 @@ async function stop() {
       voice.abandon();
       throw new LocalizedError(msg("bar.noSignal"));
     }
+    // 等服务端出成品的期间并行把本地录音 Blob 转成 ArrayBuffer，省掉收尾后的串行内存拷贝延迟
+    const audioBytesPromise = recorded.blob.arrayBuffer();
     const result = await voice.finish({ durationSeconds: recorded.durationSeconds });
     const { notice } = await window.speakmax.deliver({
       audioId: current.audioId,
@@ -241,7 +243,7 @@ async function stop() {
       text: result.text,
       ...current.feature.delivered(current.state, result),
       durationSeconds: recorded.durationSeconds,
-      audio: await recorded.blob.arrayBuffer(),
+      audio: await audioBytesPromise,
     });
     dispatch({ type: "RESULT", message: notice });
   } catch (error) {

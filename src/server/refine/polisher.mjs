@@ -52,6 +52,11 @@ export function createPolisher({
       }
     },
 
+    /** 开口说话时提前建立/复用云端 TLS 连接（零 token 开销），省掉松开热键后的握手等待 */
+    async prepare() {
+      await client.prewarm?.();
+    },
+
     /**
      * @param {string} transcript 转出来的原文
      * @param {{ task: object, signal?: AbortSignal, audioId?: string, vocabulary?: readonly string[], context?: object | null }} options

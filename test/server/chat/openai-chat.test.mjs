@@ -231,3 +231,40 @@ test("别家把报错写成一句字符串（Ollama 那样）也认得出原话"
 test("不是这个适配器抛的错不认", () => {
   assert.equal(classifyError(new Error("别的"), { name: "DeepSeek" }), null);
 });
+
+test("prewarm：零 token 建立连接预热，短时间内重复调用自动节流，网络异常静默吞掉不报错", async () => {
+  let clock = 100_000;
+  const { fetch, requests } = fakeFetch(200, {});
+  const client = createClient({
+    baseUrl: BASE,
+    apiKey: "sk-test",
+    model: "deepseek-flash",
+    now: () => new Date(clock),
+    fetch,
+  });
+  await client.prewarm();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].init.method, "HEAD");
+  assert.equal(requests[0].url, "https://api.deepseek.com/models");
+
+  // 10 秒内再次开口：连接池仍热，不重复发预热请求
+  clock += 10_000;
+  await client.prewarm();
+  assert.equal(requests.length, 1);
+
+  // 超过保活窗口后再次开口：重新预热
+  clock += 30_000;
+  await client.prewarm();
+  assert.equal(requests.length, 2);
+
+  // 断网或握手失败时绝不往外抛错
+  const offline = createClient({
+    baseUrl: BASE,
+    apiKey: "sk-test",
+    model: "deepseek-flash",
+    fetch: async () => {
+      throw new Error("network down");
+    },
+  });
+  await assert.doesNotReject(() => offline.prewarm());
+});

@@ -511,6 +511,7 @@ async function main() {
         localModelMemory,
         // 录音时的预览只有本机识别能做；关着时服务端连排都不排。换了调 service.setLivePreview
         livePreview: SETTINGS.livePreview.value === "on",
+        fastShortPaste: SETTINGS.fastShortPaste.value === "on",
         vocabulary: vocabulary.terms,
         stableVocabulary: vocabulary.stableTerms,
         vocabularyAffinity: vocabulary.affinity,
@@ -1179,6 +1180,8 @@ async function main() {
     resolveSettings({ file: PATHS.settingsFile, env: process.env }).contextAware.value === "on";
   const currentAutoLearnSetting = () =>
     resolveSettings({ file: PATHS.settingsFile, env: process.env }).autoLearn.value === "on";
+  const currentFastShortPasteSetting = () =>
+    resolveSettings({ file: PATHS.settingsFile, env: process.env }).fastShortPaste.value === "on";
   const currentMemoryResurfacingSetting = () =>
     resolveSettings({ file: PATHS.settingsFile, env: process.env }).memoryResurfacing.value === "on";
   const currentMemoryFolders = () =>
@@ -1573,6 +1576,7 @@ async function main() {
       livePreview: currentLivePreview(),
       contextAware: currentContextAwareSetting(),
       autoLearn: currentAutoLearnSetting(),
+      fastShortPaste: currentFastShortPasteSetting(),
       memoryResurfacing: currentMemoryResurfacingSetting(),
       memory: {
         folders: currentMemoryFolders(),
@@ -1915,6 +1919,16 @@ async function main() {
     log.info("auto_learn_changed", { autoLearn: value });
     setupChanged();
     const variable = overridingEnv("autoLearn", process.env);
+    return variable === null ? {} : { note: msg("notes.envRemove", { variable }) };
+  });
+  // 设置 › 智能：纯净短句免二跳快贴开关
+  handle("setup:set-fast-short-paste", (_event, wanted) => {
+    saveSetting(PATHS.settingsFile, "fastShortPaste", wanted ? "on" : "off");
+    const value = currentFastShortPasteSetting();
+    service?.setFastShortPaste(value);
+    log.info("fast_short_paste_changed", { fastShortPaste: value });
+    setupChanged();
+    const variable = overridingEnv("fastShortPaste", process.env);
     return variable === null ? {} : { note: msg("notes.envRemove", { variable }) };
   });
   // 设置 › 通用：跨时间语义共振开关与授权笔记文件夹管理（严格只读）

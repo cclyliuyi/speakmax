@@ -12,6 +12,10 @@ const QUIET_SECONDS = 0.3;
 const SEARCH_FROM = 0.5;
 /** 整段最响的一下都不到这个数就是静音：16 位录音里约 160，说话再轻也远高于它 */
 const SILENT_PEAK = 0.005;
+/** 裁剪首尾与句中超长停顿时在人声边缘保留 150 ms 软边缓冲，防止切碎句首气音或句尾轻声字 */
+const SPEECH_PAD_SECONDS = 0.15;
+/** 句中超过 1.2 秒的连续纯静音（思考停顿）直接切开剔除，所有本地模型（无论有无 maxSeconds）均受益 */
+const LONG_PAUSE_SECONDS = 1.2;
 
 /** 这一段是不是静音（空的也算） */
 export function isSilent(samples) {
@@ -20,13 +24,82 @@ export function isSilent(samples) {
 }
 
 /**
- * 真正要交给模型的几段：有上限的先切开（splitPoints），再去掉全是静音的段。整段静音的录音一段都不交。
- * @param {number | null | undefined} maxSeconds 没有上限时整段交
+ * 扫描整段音频提取有效人声区间：裁掉首尾静音、剔除 >= 1.2s 的思考空白段，并在每段两侧保留 150ms 软边缓冲。
+ * @param {Float32Array} samples
+ * @param {number} sampleRate
+ * @returns {[number, number][]}
+ */
+export function compactSpeechSpans(samples, sampleRate) {
+  if (!samples || samples.length === 0) return [];
+  const frame = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
+  const totalFrames = Math.ceil(samples.length / frame);
+  const padSamples = Math.round(SPEECH_PAD_SECONDS * sampleRate);
+  const mergeGapFrames = Math.max(1, Math.round(LONG_PAUSE_SECONDS / FRAME_SECONDS));
+
+  const rawIslands = [];
+  let activeStart = -1;
+  let lastActive = -1;
+
+  for (let f = 0; f < totalFrames; f += 1) {
+    const start = f * frame;
+    const end = Math.min(samples.length, start + frame);
+    let active = false;
+    for (let i = start; i < end; i += 1) {
+      if (Math.abs(samples[i]) >= SILENT_PEAK) {
+        active = true;
+        break;
+      }
+    }
+    if (active) {
+      if (activeStart === -1) {
+        activeStart = f;
+      } else if (f - lastActive > mergeGapFrames) {
+        rawIslands.push([activeStart * frame, Math.min(samples.length, (lastActive + 1) * frame)]);
+        activeStart = f;
+      }
+      lastActive = f;
+    }
+  }
+  if (activeStart !== -1) {
+    rawIslands.push([activeStart * frame, Math.min(samples.length, (lastActive + 1) * frame)]);
+  }
+  if (rawIslands.length === 0) return [];
+
+  const padded = [];
+  for (const [s, e] of rawIslands) {
+    const ps = Math.max(0, s - padSamples);
+    const pe = Math.min(samples.length, e + padSamples);
+    if (padded.length > 0 && ps <= padded[padded.length - 1][1]) {
+      padded[padded.length - 1][1] = Math.max(padded[padded.length - 1][1], pe);
+    } else {
+      padded.push([ps, pe]);
+    }
+  }
+  return padded;
+}
+
+/**
+ * 真正要交给模型的几段：先对所有模型统一裁剪首尾静音与句中超长空白，再对超出 maxSeconds 的长段按最安静处切分。
+ * @param {number | null | undefined} maxSeconds 没有上限时按裁剪后的人声段直接交
  * @returns {[number, number][]}
  */
 export function planWindows(samples, sampleRate, maxSeconds) {
-  const windows = maxSeconds ? splitPoints(samples, sampleRate, maxSeconds) : [[0, samples.length]];
-  return windows.filter(([start, end]) => !isSilent(samples.subarray(start, end)));
+  const islands = compactSpeechSpans(samples, sampleRate);
+  if (islands.length === 0) return [];
+  if (!maxSeconds) return islands;
+
+  const windows = [];
+  for (const [islandStart, islandEnd] of islands) {
+    const sub = samples.subarray(islandStart, islandEnd);
+    for (const [relStart, relEnd] of splitPoints(sub, sampleRate, maxSeconds)) {
+      const absStart = islandStart + relStart;
+      const absEnd = islandStart + relEnd;
+      if (!isSilent(samples.subarray(absStart, absEnd))) {
+        windows.push([absStart, absEnd]);
+      }
+    }
+  }
+  return windows;
 }
 
 /**

@@ -318,6 +318,8 @@ export const SETTINGS = {
   contextAware: shownSetting("SPEAKMAX_CONTEXT_AWARE"),
   // 贴字后短时跟踪用户手动修正（人名/专有词改写），自动记入本机词典（默认开启）
   autoLearn: shownSetting("SPEAKMAX_AUTO_LEARN"),
+  // 短句免二跳快贴（默认开启）：混合模式下 <=12 字且零口头禅、零数字英文与同音风险的纯净短句直接上屏，省去二跳等待
+  fastShortPaste: shownSetting("SPEAKMAX_FAST_SHORT_PASTE"),
   // 跨时间语义共振（实验性功能，默认关闭）：打开后由用户授权笔记目录并选择向量方式
   memoryResurfacing: shownSetting("SPEAKMAX_MEMORY_RESURFACING", "off"),
   // 授权只读扫描的本地 Markdown / Obsidian 笔记文件夹列表（JSON 字符串数组）

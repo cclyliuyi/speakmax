@@ -171,3 +171,42 @@ test("来自页面的参数不合格时拒绝，不落任何文件", async () =>
   assert.deepEqual(rows, []);
   assert.equal(existsSync(join(dir, "Recordings")) ? readdirSync(join(dir, "Recordings")).length : 0, 0);
 });
+
+test("先贴字后落盘：paste 先于写盘和记历史执行；即便落盘/写库抛错也不影响已贴出的文字", async () => {
+  const order = [];
+  const errors = [];
+  const delivery = createDelivery({
+    recordingsDir: join(dir, "Recordings"),
+    history: {
+      add: () => {
+        order.push("history");
+      },
+    },
+    paste: async () => {
+      // 贴字这一刻录音文件尚未同步落盘阻塞主线程
+      assert.equal(existsSync(join(dir, "Recordings", `${AUDIO_ID}.webm`)), false);
+      order.push("paste");
+      return { ok: true, reason: null };
+    },
+    writeClipboard() {},
+    log: { warn() {}, error: (ev, fields) => errors.push({ ev, fields }) },
+  });
+  assert.deepEqual(await delivery.completed(payload()), { notice: null });
+  assert.deepEqual(order, ["paste", "history"]);
+  assert.ok(existsSync(join(dir, "Recordings", `${AUDIO_ID}.webm`)));
+
+  // 落盘阶段异常只记错误日志，不向外炸毁已成功的贴字结果
+  const brokenRecord = createDelivery({
+    recordingsDir: join(dir, "Recordings"),
+    history: {
+      add: () => {
+        throw new Error("disk full");
+      },
+    },
+    paste: async () => ({ ok: true, reason: null }),
+    writeClipboard() {},
+    log: { warn() {}, error: (ev, fields) => errors.push({ ev, fields }) },
+  });
+  assert.deepEqual(await brokenRecord.completed(payload()), { notice: null });
+  assert.ok(errors.some((e) => e.ev === "delivery_record_failed"));
+});
