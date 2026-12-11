@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { createTranslator } from "../../../src/i18n/index.mjs";
@@ -163,6 +164,40 @@ test("实时听写的二跳到预算后取消请求并交付原稿", async () =>
   assert.deepEqual(result, { text: "原文", source: null, fallback: true });
 });
 
+test("润色改动明确的版本号或时间时保留原稿，明确改口允许删除旧值", async () => {
+  const base = parts({ transcript: "v1.2.3 在 18:30 发布" });
+  base.polisher.polish = async () => ({ text: "v1.2.4 在 18:30 发布", source: null });
+  const refiner = createLocalRefiner({ ...base, log: recordingLog() });
+  assert.deepEqual(await refiner.refine(Buffer.from("x"), { task: DICTATION, interactive: true }), {
+    text: "v1.2.3 在 18:30 发布",
+    source: null,
+    fallback: true,
+  });
+  const corrected = parts({ transcript: "18:30 发布，不对，改成 19:30" });
+  corrected.polisher.polish = async () => ({ text: "19:30 发布", source: null });
+  const result = await createLocalRefiner({ ...corrected, log: recordingLog() }).refine(Buffer.from("x"), {
+    task: DICTATION,
+    interactive: true,
+  });
+  assert.deepEqual(result, { text: "19:30 发布", source: null });
+});
+
+test("二跳判空时保住有实质内容的 ASR，语气词允许不输出", async () => {
+  for (const [transcript, fallback] of [
+    ["请检查一下明天的计划", true],
+    ["嗯，啊。", false],
+  ]) {
+    const base = parts({ transcript });
+    base.polisher.polish = async () => ({ text: "", source: null });
+    const result = await createLocalRefiner({ ...base, log: recordingLog() }).refine(Buffer.from("x"), {
+      task: DICTATION,
+      interactive: true,
+    });
+    assert.equal(result.text, fallback ? transcript : "");
+    assert.equal(result.fallback === true, fallback);
+  }
+});
+
 test("录音解不开：报 ModelError，不让解码的原始错误直接冒出去", async () => {
   const { transcriber, polisher } = parts();
   const decode = async () => {
@@ -248,6 +283,29 @@ test("预览：只解录音、跑转写，不润色、不记账；整段取代�
   // 预览不是成品：不走润色，也不记一笔
   assert.deepEqual(seen.polished, []);
   assert.deepEqual(log.events, []);
+});
+
+test("松键与流式解码同时发生时，正式转写复用当前解码器并读完结尾", async () => {
+  const log = recordingLog();
+  const audio = await readFile(new URL("../../fixtures/audio/tone-1s.webm", import.meta.url));
+  const refiner = createLocalRefiner({
+    log,
+    transcriber: {
+      async transcribe() {
+        return { text: "收尾完整" };
+      },
+    },
+  });
+  const preview = new AbortController();
+  const options = { audioId: "stream-while-stopping", mimeType: "audio/webm", task: DICTATION };
+  const partial = assert.rejects(refiner.ingest(audio.subarray(0, 1000), { ...options, signal: preview.signal }));
+  preview.abort();
+  const result = await refiner.refine(audio, options);
+  await partial;
+  assert.equal(result.text, "收尾完整");
+  const metrics = log.events.find((entry) => entry.event === "local_transcribed");
+  assert.equal(metrics.streamed_audio_bytes, audio.length);
+  assert.equal(metrics.seconds, 1);
 });
 
 test("预览只转写最近 8 秒：说得再久每次的开销也不涨，条上放得下的也就是最近这几句；前面截掉了就在开头加省略号", async () => {

@@ -1,5 +1,5 @@
 import { LocalizedError, msg } from "../../i18n/index.mjs";
-import { downsample, encodeWav, mixDown, SPEECH_SAMPLE_RATE } from "./pcm.mjs";
+import { downsample, encodeWav, mixDown, SPEECH_SAMPLE_RATE, streamingDownsample } from "./pcm.mjs";
 
 // 把录音换成别家模型收的格式。录音是 Opus：悬浮条录的装在 WebM 里，原版 Typeless 的装在 Ogg 里。
 // Gemini 两种都直接收，用不到这里；OpenAI 只收 wav 和 mp3（实测，别的格式回 400）。
@@ -45,6 +45,43 @@ export async function toSpeech(audio, mimeType, decoders = DECODERS) {
     throw new LocalizedError(msg("audio.empty", { type: mimeType }));
   }
   return downsample(mixDown(decoded.channelData), decoded.sampleRate, SPEECH_SAMPLE_RATE);
+}
+
+/** 连续 WebM 片段只解一次。成倍扩容保证累计 PCM 不会随着录音块数反复复制。 */
+export async function createSpeechStream() {
+  const { decoder } = await DECODERS.get("audio/webm")();
+  const webm = await decoder();
+  let resample = null;
+  let sampleRate = 0;
+  let buffer = new Float32Array(0);
+  let length = 0;
+
+  function appendResult(decoded, final) {
+    if (decoded?.channelData?.[0]?.length) {
+      if (sampleRate && sampleRate !== decoded.sampleRate) throw new Error("录音中途改变了采样率");
+      sampleRate = decoded.sampleRate;
+      resample ??= streamingDownsample(sampleRate, SPEECH_SAMPLE_RATE);
+    }
+    if (!resample) return;
+    const raw = decoded?.channelData?.length ? mixDown(decoded.channelData) : new Float32Array(0);
+    const next = resample(raw, { final });
+    if (length + next.length > buffer.length) {
+      const grown = new Float32Array(Math.max(length + next.length, buffer.length * 2));
+      grown.set(buffer.subarray(0, length));
+      buffer = grown;
+    }
+    buffer.set(next, length);
+    length += next.length;
+  }
+
+  return {
+    async append(bytes, { final = false } = {}) {
+      if (bytes.length > 0) appendResult(await webm.decode(bytes), false);
+      if (final) appendResult(await webm.flush(), true);
+      return buffer.subarray(0, length);
+    },
+    close: () => webm.free(),
+  };
 }
 
 /**

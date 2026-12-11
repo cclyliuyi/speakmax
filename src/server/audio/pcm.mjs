@@ -61,6 +61,29 @@ export function downsample(samples, from, to) {
   return output;
 }
 
+/** 只输出滤波窗口已齐全的样本，边界留到下一块；结束时沿用整段降采样的零补齐。 */
+export function streamingDownsample(from, to) {
+  if (from === to) return (samples) => samples;
+  const factor = from / to;
+  if (!Number.isInteger(factor) || factor < 1) throw new Error(`无法从 ${from} Hz 降到 ${to} Hz`);
+  const half = (TAPS - 1) / 2;
+  const retain = Math.ceil(half / factor);
+  let tail = new Float32Array(0);
+  let emitted = 0;
+
+  return (samples, { final = false } = {}) => {
+    const joined = new Float32Array(tail.length + samples.length);
+    joined.set(tail);
+    joined.set(samples, tail.length);
+    const stable = final ? Math.ceil(joined.length / factor) : Math.max(0, Math.ceil((joined.length - half) / factor));
+    const result = downsample(joined, from, to).subarray(emitted, stable);
+    const discard = Math.max(0, stable - retain);
+    tail = final ? new Float32Array(0) : joined.slice(discard * factor);
+    emitted = stable - discard;
+    return result;
+  };
+}
+
 /** 单声道 16 位小端 PCM 的 WAV 文件 */
 export function encodeWav(samples, sampleRate) {
   const dataBytes = samples.length * 2;

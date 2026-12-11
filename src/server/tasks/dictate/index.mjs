@@ -1,5 +1,5 @@
 import { Converter } from "opencc-js/cn2t";
-import { textFromModelOutput } from "./output.mjs";
+import { checkPolishedDictation, textFromModelOutput } from "./output.mjs";
 import { polishInput, polishPromptWith } from "./polish-prompt.mjs";
 import { nativePromptWith, nativeReminder, TASK_REMINDER } from "./prompt.mjs";
 
@@ -21,7 +21,8 @@ const NATIVE = Object.freeze({
 const POLISH = Object.freeze({
   system: (terms) => polishPromptWith(terms),
   input: polishInput,
-  finish: (output, transcript) => done(textFromModelOutput(output, transcript)),
+  check: checkPolishedDictation,
+  finish: (output, transcript, style) => done(textFromModelOutput(output, transcript, style)),
 });
 
 /** 离线：转出来的文字去掉首尾空白直接交出，不经任何模型 */

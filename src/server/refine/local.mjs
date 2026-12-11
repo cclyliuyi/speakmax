@@ -5,7 +5,7 @@ import { findPhoneticVocabularyHints } from "../../vocabulary/phonetics.mjs";
 import { orderTermsForPrompt, rankVocabularyForContext } from "../../vocabulary/rank.mjs";
 import { isSilent, joinTexts, scanIncrementalClauses, splitSpeechClauses, trimSilence } from "../asr/segment.mjs";
 import { SPEECH_SAMPLE_RATE } from "../audio/pcm.mjs";
-import { toSpeech } from "../audio/transcode.mjs";
+import { createSpeechStream, toSpeech } from "../audio/transcode.mjs";
 import { ModelError } from "../providers/errors.mjs";
 
 // 混合和离线：录音 → 统一成 16 kHz 单声道 → 转文字（第一步，本机模型或云端模型）→ 纯文字模型整理（第二步）→ 成品。
@@ -110,6 +110,7 @@ export function createLocalRefiner({
     if (!state) {
       if (clauseSessions.size >= MAX_CLAUSE_SESSIONS) {
         const oldestKey = clauseSessions.keys().next().value;
+        releaseStream(clauseSessions.get(oldestKey));
         clauseSessions.delete(oldestKey);
       }
       state = {
@@ -122,10 +123,52 @@ export function createLocalRefiner({
         lastAudioTail: null,
         lastSamples: null,
         probeText: "",
+        stream: null,
+        streamBytes: 0,
+        streamReleased: false,
+        decodeDone: null,
+        decodeMs: 0,
       };
       clauseSessions.set(audioId, state);
     }
     return state;
+  }
+
+  function releaseStream(state) {
+    if (!state) return;
+    state.streamReleased = true;
+    if (!state.decodeDone) {
+      state.stream?.close();
+      state.stream = null;
+    }
+  }
+
+  async function decodeSnapshot(state, audio, mimeType, signal, { final = false } = {}) {
+    if (final && state?.decodeDone) await state.decodeDone;
+    if (state && !state.streamReleased && decode === toSpeech && mimeType === "audio/webm") {
+      signal?.throwIfAborted();
+      const complete = Promise.withResolvers();
+      state.decodeDone = complete.promise;
+      try {
+        state.stream ??= await createSpeechStream();
+        signal?.throwIfAborted();
+        if (state.streamBytes > audio.length) throw new Error("累计 WebM 录音变短了");
+        const samples = await state.stream.append(audio.subarray(state.streamBytes), { final });
+        if (final && samples.length === 0) throw new Error("流式解码未读到音频样本");
+        state.streamBytes = audio.length;
+        return samples;
+      } catch (error) {
+        signal?.throwIfAborted();
+        releaseStream(state);
+        log.warn("local_audio_stream_fallback", { reason: error?.name ?? "unknown" });
+      } finally {
+        state.decodeDone = null;
+        complete.resolve();
+        if (state.streamReleased || final) releaseStream(state);
+      }
+    }
+    if (!state?.streamBytes && sameAudioSnapshot(state, audio)) return state.lastSamples;
+    return decode(audio, mimeType);
   }
 
   function sameAudioSnapshot(state, audio) {
@@ -173,7 +216,7 @@ export function createLocalRefiner({
     const modelMaxChars = activeModelId ? (findModel(activeModelId)?.vocabulary?.maxChars ?? null) : null;
     return rankVocabularyForContext(vocabulary, mergedContext, {
       budgetChars: Number.isFinite(modelMaxChars) ? modelMaxChars : null,
-      correctionTargets: corrections.map((pair) => pair.to),
+      correctionTargets: corrections.filter((pair) => pair.hop !== "polish").map((pair) => pair.to),
       affinity,
     });
   }
@@ -187,19 +230,16 @@ export function createLocalRefiner({
   ) {
     signal?.throwIfAborted();
     const state = getOrCreateClauseSession(audioId);
-    let samples;
-    if (sameAudioSnapshot(state, audio)) {
-      samples = state.lastSamples;
-    } else {
-      samples = await decode(audio, mimeType);
-      signal?.throwIfAborted();
-      if (Buffer.isBuffer(audio)) {
-        state.lastBytes = audio.length;
-        state.lastAudioHead = Buffer.from(audio.subarray(0, Math.min(64, audio.length)));
-        state.lastAudioTail = Buffer.from(audio.subarray(Math.max(0, audio.length - 64)));
-      }
-      state.lastSamples = samples;
+    const decodeStarted = performance.now();
+    const samples = await decodeSnapshot(state, audio, mimeType, signal);
+    signal?.throwIfAborted();
+    state.decodeMs += performance.now() - decodeStarted;
+    if (Buffer.isBuffer(audio)) {
+      state.lastBytes = audio.length;
+      state.lastAudioHead = Buffer.from(audio.subarray(0, Math.min(64, audio.length)));
+      state.lastAudioTail = Buffer.from(audio.subarray(Math.max(0, audio.length - 64)));
     }
+    state.lastSamples = samples;
 
     // 若收到的录音比已定稿游标还短（异常重开同 id），重置定稿状态
     if (samples.length < state.cursor) {
@@ -274,7 +314,10 @@ export function createLocalRefiner({
 
     /** 录音取消或断连时主动回收增量状态 */
     abandon(audioId) {
-      if (audioId) clauseSessions.delete(audioId);
+      if (audioId) {
+        releaseStream(clauseSessions.get(audioId));
+        clauseSessions.delete(audioId);
+      }
     },
 
     /**
@@ -378,6 +421,7 @@ export function createLocalRefiner({
         fastShortPaste = false,
         recallNoteEntities = null,
         interactive = false,
+        captureAsrText = false,
       },
     ) {
       const startedAt = performance.now();
@@ -386,12 +430,9 @@ export function createLocalRefiner({
 
       let samples;
       try {
-        if (sameAudioSnapshot(cached, audio)) {
-          samples = cached.lastSamples;
-        } else {
-          samples = await decode(audio, mimeType);
-        }
+        samples = await decodeSnapshot(cached, audio, mimeType, signal, { final: true });
       } catch (error) {
+        signal?.throwIfAborted();
         throw failed(error?.problem ?? msg("local.undecodable", { reason: problemOf(error) }), error);
       }
       const decodedAt = performance.now();
@@ -463,7 +504,15 @@ export function createLocalRefiner({
       const totalTranscribeMs = postStopTranscribeMs + preMs;
       if (model) record(audioId, totalTranscribeMs);
       const audioSeconds = samples.length / SPEECH_SAMPLE_RATE;
-      const incrementalFields = preMs > 0 ? { pre_transcribed_ms: preMs, incremental_clauses: cached.clauses } : {};
+      const draftForLearning =
+        captureAsrText && task.id === "dictate" && transcript.length > 0 && transcript.length <= 2_000
+          ? { asrText: transcript }
+          : {};
+      const incrementalFields = {
+        ...(preMs > 0 ? { pre_transcribed_ms: preMs, incremental_clauses: cached.clauses } : {}),
+        ...(cached?.decodeMs > 0 ? { pre_decode_ms: Math.round(cached.decodeMs) } : {}),
+        ...(cached?.streamBytes > 0 ? { streamed_audio_bytes: cached.streamBytes } : {}),
+      };
       if (!polisher) {
         // 只记长度和耗时：原文是用户说的话
         log.info("local_transcribed", {
@@ -485,7 +534,7 @@ export function createLocalRefiner({
           corrections,
         })
       ) {
-        const fastFinished = task.polish.finish(transcript, transcript);
+        const fastFinished = task.polish.finish(transcript, transcript, context?.writingStyle);
         log.info("local_fast_pasted", {
           audio_id: audioId,
           seconds: Math.round(audioSeconds * 10) / 10,
@@ -494,7 +543,7 @@ export function createLocalRefiner({
           ...incrementalFields,
           transcript_length: transcript.length,
         });
-        return fastFinished;
+        return { ...fastFinished, ...draftForLearning };
       }
       // 转写的这段时间里用户已经断开了：润色要花钱，不必再发
       signal?.throwIfAborted();
@@ -512,6 +561,7 @@ export function createLocalRefiner({
       const budget = preserveDraft ? AbortSignal.timeout(polishBudgetFor(transcript)) : null;
       const polishSignal = budget && signal ? AbortSignal.any([signal, budget]) : (budget ?? signal);
       let refined;
+      let fallbackReason;
       try {
         refined = await polisher.polish(transcript, {
           task,
@@ -524,15 +574,19 @@ export function createLocalRefiner({
           ...(task.id === "dictate" && parts.length > 1 ? { segments: parts } : {}),
         });
         polishSignal?.throwIfAborted();
+        if (preserveDraft) fallbackReason = task.polish.check?.(refined.text, transcript);
       } catch (error) {
         signal?.throwIfAborted();
         if (!preserveDraft) throw error;
+        fallbackReason = budget.aborted ? "budget" : (error?.kind ?? error?.name ?? "unknown");
+      }
+      if (fallbackReason) {
         log.warn("local_polish_fallback", {
           audio_id: audioId,
-          reason: budget.aborted ? "budget" : (error?.kind ?? error?.name ?? "unknown"),
+          reason: fallbackReason,
           polish_ms: Math.round(performance.now() - transcribedAt),
         });
-        refined = { ...task.polish.finish(transcript, transcript), fallback: true };
+        refined = { ...task.polish.finish(transcript, transcript, context?.writingStyle), fallback: true };
       }
       // 只记长度和耗时：原文和成品都是用户说的话
       log.info("local_refined", {
@@ -545,7 +599,7 @@ export function createLocalRefiner({
         transcript_length: transcript.length,
         ...(refined.fallback ? { fallback: true } : {}),
       });
-      return refined;
+      return { ...refined, ...draftForLearning };
     },
   };
 }

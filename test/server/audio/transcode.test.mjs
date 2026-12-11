@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createTranslator } from "../../../src/i18n/index.mjs";
-import { audioTypeOf, DECODERS, toSpeech, toWav } from "../../../src/server/audio/transcode.mjs";
+import * as transcode from "../../../src/server/audio/transcode.mjs";
+
+const { audioTypeOf, DECODERS, toSpeech, toWav } = transcode;
 
 const zh = createTranslator("zh-CN");
 /** 报错里给人看的那句，按中文翻出来对得上 */
@@ -29,6 +31,21 @@ test("悬浮条录的 WebM 换成 16 kHz 单声道 WAV，时长不变", async ()
   assert.equal(wav.channels, 1);
   assert.equal(wav.sampleRate, 16_000);
   assert.ok(Math.abs(wav.seconds - 1) < 0.05, `${wav.seconds} 秒`);
+});
+
+test("WebM 按任意字节分片解码，收尾结果与整段解码逐样本相同", async () => {
+  const audio = fixture("tone-1s.webm");
+  const stream = await transcode.createSpeechStream();
+  try {
+    for (let offset = 0; offset < audio.length; offset += 197) {
+      await stream.append(audio.subarray(offset, offset + 197));
+    }
+    const streamed = await stream.append(Buffer.alloc(0), { final: true });
+    const whole = await toSpeech(audio, "audio/webm");
+    assert.deepEqual(streamed, whole);
+  } finally {
+    stream.close();
+  }
 });
 
 test("不转的格式直接报错，说清是哪一种：原版 Typeless 的 Ogg 也不转", async () => {
