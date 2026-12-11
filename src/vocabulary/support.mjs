@@ -60,7 +60,7 @@ export const PROMPT_VOCABULARY = vocabularySupport("prompt", { maxTerms: 600, ma
  * 按它的 UTF-8 字节数算 4 个。有的模型的上限其实是 token（本机 sherpa 版 Qwen3 的 512 个位置），
  * 这类字一个就要切成好几个 token，按字数算会悄悄挤掉录音（2026-10-19 对抗审查实测）
  */
-const budgetLength = (term) => [...term].reduce((sum, char) => sum + (char.codePointAt(0) > 0xffff ? 4 : 1), 0);
+export const budgetLength = (term) => [...term].reduce((sum, char) => sum + (char.codePointAt(0) > 0xffff ? 4 : 1), 0);
 
 /**
  * 按这个模型的上限，从词典里挑出这一次要送的词。按词典的先后挑：排在前面的先进；

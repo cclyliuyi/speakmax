@@ -49,4 +49,47 @@ describe("dynamic context-aware hotword ranking", () => {
     assert.ok(win17B.includes("Neon"));
     assert.ok(win17B.length > aiWin06B.length);
   });
+
+  it("elevates domain-specific terms in arbitrary industries via learned app/title affinity even with empty cursor text", () => {
+    const padding = Array.from({ length: 320 }, (_, i) => `词条${String(i).padStart(3, "0")}`);
+    const medicalTerms = ["冠状动脉造影", "阿司匹林肠溶片", "窦性心律"];
+    const allTerms = [...padding, ...medicalTerms];
+
+    const affinity = {
+      冠状动脉造影: { "app:hisclient": 3, 心内: 2, 门诊: 2 },
+      阿司匹林肠溶片: { "app:hisclient": 2, 病历: 2 },
+      窦性心律: { "app:hisclient": 4, 心内: 3 },
+    };
+
+    const ranked = rankVocabularyForContext(
+      allTerms,
+      { app: "C:\\Program Files\\HIS\\HISClient.exe", title: "心内科门诊病历系统" },
+      { affinity, budgetChars: 800 },
+    );
+    const win06B = fitTerms(ranked, vocabularySupport("hotwords", { maxChars: 800 }));
+    for (const term of medicalTerms) {
+      assert.ok(win06B.includes(term), `expected learned medical term ${term} in hotword window`);
+    }
+  });
+
+  it("caps pinned top terms to 25% character budget so long pinned phrases never starve context hotwords", () => {
+    const longPinned = Array.from(
+      { length: 15 },
+      (_, i) => `超长置顶专有词组测试样本编号${String(i).padStart(2, "0")}号术语`,
+    );
+    const contextTarget = "Anthropic";
+    const allTerms = [...longPinned, ...Array.from({ length: 40 }, (_, i) => `普通词${i}`), contextTarget];
+
+    // sherpa-onnx 仅有 120 字预算：若死板置顶前 20 个长词，会把 120 字全部占满导致上下文命中词挤不进去
+    const ranked = rankVocabularyForContext(
+      allTerms,
+      { app: "Code.exe", before: "测试一下 Anthropic 的接口" },
+      { budgetChars: 120 },
+    );
+    const fitted = fitTerms(ranked, vocabularySupport("hotwords", { maxChars: 120 }));
+    assert.ok(
+      fitted.includes(contextTarget),
+      "context-matched term must fit inside 120-char budget despite long pinned terms",
+    );
+  });
 });

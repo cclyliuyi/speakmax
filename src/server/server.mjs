@@ -36,6 +36,9 @@ export function startServer({
   log,
   maxAudioBytes = DEFAULT_MAX_AUDIO_BYTES,
   vocabulary = () => [],
+  stableVocabulary = null,
+  vocabularyAffinity = () => ({}),
+  recordVocabularyAffinity = () => {},
   corrections = () => [],
   onActivity = () => {},
 }) {
@@ -62,6 +65,23 @@ export function startServer({
         return [];
       }
     };
+    const stableVocabularyFor = (audioId) => {
+      if (typeof stableVocabulary !== "function") return null;
+      try {
+        return stableVocabulary();
+      } catch (error) {
+        log.warn("stable_vocabulary_unavailable", { audio_id: audioId, error: String(error?.message ?? error) });
+        return null;
+      }
+    };
+    const affinityFor = (audioId) => {
+      try {
+        return vocabularyAffinity();
+      } catch (error) {
+        log.warn("vocabulary_affinity_unavailable", { audio_id: audioId, error: String(error?.message ?? error) });
+        return {};
+      }
+    };
     const correctionsFor = (audioId) => {
       try {
         return corrections();
@@ -71,7 +91,17 @@ export function startServer({
       }
     };
     wss.on("connection", (socket) =>
-      handleConnection(socket, { refiner, log, maxAudioBytes, vocabularyFor, correctionsFor, onActivity }),
+      handleConnection(socket, {
+        refiner,
+        log,
+        maxAudioBytes,
+        vocabularyFor,
+        stableVocabularyFor,
+        affinityFor,
+        recordVocabularyAffinity,
+        correctionsFor,
+        onActivity,
+      }),
     );
   });
 }
@@ -89,7 +119,20 @@ function closeServer(wss) {
   return new Promise((resolve, reject) => wss.close((error) => (error ? reject(error) : resolve())));
 }
 
-function handleConnection(socket, { refiner, log, maxAudioBytes, vocabularyFor, correctionsFor, onActivity }) {
+function handleConnection(
+  socket,
+  {
+    refiner,
+    log,
+    maxAudioBytes,
+    vocabularyFor,
+    stableVocabularyFor,
+    affinityFor,
+    recordVocabularyAffinity,
+    correctionsFor,
+    onActivity,
+  },
+) {
   /** 正在收音频的那一次录音；end_audio 之后清空，整理在后台继续 */
   let session = null;
   /** 正在进行的整理，连接断开时用来取消 */
@@ -179,7 +222,13 @@ function handleConnection(socket, { refiner, log, maxAudioBytes, vocabularyFor, 
     }
     const { task } = current;
     Promise.resolve()
-      .then(() => refiner.prepare?.({ task, vocabulary: vocabularyFor(current.audioId) }))
+      .then(() =>
+        refiner.prepare?.({
+          task,
+          vocabulary: vocabularyFor(current.audioId),
+          stableVocabulary: stableVocabularyFor(current.audioId),
+        }),
+      )
       .catch((error) => log.warn("prepare_failed", { audio_id: current.audioId, error: String(error?.message) }));
   };
 
@@ -278,6 +327,8 @@ function handleConnection(socket, { refiner, log, maxAudioBytes, vocabularyFor, 
     refining.add(abort);
     const startedAt = performance.now();
     const vocabulary = vocabularyFor(finished.audioId);
+    const stableVocabulary = stableVocabularyFor(finished.audioId);
+    const affinity = affinityFor(finished.audioId);
     const corrections = correctionsFor(finished.audioId);
     try {
       const result = await refiner.refine(finished.merge(), {
@@ -286,9 +337,25 @@ function handleConnection(socket, { refiner, log, maxAudioBytes, vocabularyFor, 
         signal: abort.signal,
         audioId: finished.audioId,
         vocabulary,
+        ...(stableVocabulary ? { stableVocabulary } : {}),
+        ...(affinity && Object.keys(affinity).length > 0 ? { affinity } : {}),
         context: finished.context,
         ...(corrections.length > 0 ? { corrections } : {}),
       });
+      if (finished.context && vocabulary.length > 0 && result.text) {
+        const lowerOut = result.text.toLowerCase();
+        const usedTerms = vocabulary.filter((t) => t.length >= 2 && lowerOut.includes(t.toLowerCase()));
+        if (usedTerms.length > 0) {
+          try {
+            recordVocabularyAffinity(usedTerms, finished.context);
+          } catch (error) {
+            log.warn("vocabulary_affinity_record_failed", {
+              audio_id: finished.audioId,
+              error: String(error?.message ?? error),
+            });
+          }
+        }
+      }
       // 日志只记长度：成品是用户说的话，不该留在日志里；上下文也只记有没有，不留原文字
       log.info("refined", {
         ...context,

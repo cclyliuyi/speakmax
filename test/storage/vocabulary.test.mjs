@@ -237,3 +237,48 @@ test("读要导入的文件：UTF-8、带 BOM 的 UTF-16、GBK 都认；不是�
   await assert.rejects(readImportFile(at("big.csv", Buffer.alloc(MAX_IMPORT_BYTES + 1, 0x61))), said(/文件过大/));
   await assert.rejects(readImportFile(join(dir, "nope.csv")), said(/读不出 .*nope\.csv：文件不存在/));
 });
+
+test("stableTerms：add / learn / importTerms 始终保持只追加顺序，提权旧词不打乱二跳缓存前缀且重启后仍稳定", () => {
+  const vocabulary = openVocabulary(file);
+  vocabulary.add("Runzo");
+  vocabulary.add("Claude Code");
+  vocabulary.add("Anthropic");
+  assert.deepEqual(vocabulary.terms(), ["Anthropic", "Claude Code", "Runzo"]);
+  assert.deepEqual(vocabulary.stableTerms(), ["Runzo", "Claude Code", "Anthropic"]);
+  // 仅顺序追加时无需额外字段，保持原有 JSON 结构完全兼容
+  assert.deepEqual(stored(), { terms: ["Anthropic", "Claude Code", "Runzo"] });
+
+  // 把排在末尾的旧词提权到第一位：一跳 terms() 变了，二跳 stableTerms() 绝对不动
+  assert.deepEqual(vocabulary.learn("Runzo"), { term: "Runzo", action: "promoted" });
+  assert.deepEqual(vocabulary.terms(), ["Runzo", "Anthropic", "Claude Code"]);
+  assert.deepEqual(vocabulary.stableTerms(), ["Runzo", "Claude Code", "Anthropic"]);
+  assert.deepEqual(openVocabulary(file).stableTerms(), ["Runzo", "Claude Code", "Anthropic"]);
+
+  // 学到全新词或批量导入：追加到 stableTerms 尾部，已有前缀零位移
+  assert.deepEqual(vocabulary.learn("Neon"), { term: "Neon", action: "added" });
+  vocabulary.importTerms(["Kymeta", "Haiku"]);
+  assert.deepEqual(vocabulary.stableTerms(), ["Runzo", "Claude Code", "Anthropic", "Neon", "Kymeta", "Haiku"]);
+
+  // 改写与删除在两份视图同步生效
+  vocabulary.update("Claude Code", "claude-code");
+  assert.deepEqual(vocabulary.stableTerms(), ["Runzo", "claude-code", "Anthropic", "Neon", "Kymeta", "Haiku"]);
+  vocabulary.remove(["Anthropic", "Neon"]);
+  assert.deepEqual(vocabulary.stableTerms(), ["Runzo", "claude-code", "Kymeta", "Haiku"]);
+});
+
+test("recordAffinity：按应用与窗口标题自动累计专有词领域亲和度，删词时同步清理", () => {
+  const vocabulary = openVocabulary(file);
+  vocabulary.add("冠状动脉");
+  vocabulary.add("阿司匹林");
+  vocabulary.recordAffinity(["冠状动脉", "不在词典里的词"], {
+    app: "HISClient.exe",
+    title: "心内科门诊病历 - 张三",
+  });
+  const snap = openVocabulary(file).affinity();
+  assert.ok(snap.冠状动脉);
+  assert.equal(snap.不在词典里的词, undefined);
+  assert.ok(snap.冠状动脉["app:hisclient"] >= 1);
+
+  vocabulary.remove(["冠状动脉"]);
+  assert.equal(openVocabulary(file).affinity().冠状动脉, undefined);
+});

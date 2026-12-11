@@ -338,7 +338,16 @@ export function createEditTracker({
     };
   }
 
-  async function settle({ audioId, pasted, anchorBefore, anchorAfter, latestCurrentText, signal, reason }) {
+  async function settle({
+    audioId,
+    pasted,
+    anchorBefore,
+    anchorAfter,
+    latestCurrentText,
+    windowContext = null,
+    signal,
+    reason,
+  }) {
     if (signal.aborted) return null;
     const loc = locateEditedSegment(anchorBefore, pasted, latestCurrentText, anchorAfter);
     if (!loc) return null;
@@ -409,6 +418,14 @@ export function createEditTracker({
       }
     }
 
+    if (pairTargets.length > 0 && windowContext && typeof vocabulary.recordAffinity === "function") {
+      try {
+        vocabulary.recordAffinity(pairTargets, windowContext);
+      } catch (error) {
+        log.warn("auto_learn_affinity_skipped", { reason: error?.code ?? error?.name });
+      }
+    }
+
     if (changed.length > 0 || recordedPairs.length > 0) {
       // 日志只记数量与来源，绝不记具体词条
       log.info("vocabulary_learned", { count: changed.length, pairs: recordedPairs.length, source });
@@ -465,6 +482,7 @@ export function createEditTracker({
         anchorBefore,
         anchorAfter,
         latestCurrentText,
+        windowContext: { app: baseline.app, title: baseline.title },
         reason,
       });
 

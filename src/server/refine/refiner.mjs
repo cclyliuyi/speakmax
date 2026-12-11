@@ -1,5 +1,6 @@
 import { LocalizedError, msg } from "../../i18n/index.mjs";
-import { fitTerms, PROMPT_VOCABULARY } from "../../vocabulary/support.mjs";
+import { orderTermsForPrompt } from "../../vocabulary/rank.mjs";
+import { PROMPT_VOCABULARY } from "../../vocabulary/support.mjs";
 import { toWav } from "../audio/transcode.mjs";
 import { toModelError } from "../providers/errors.mjs";
 import { findProvider } from "../providers/index.mjs";
@@ -15,8 +16,9 @@ import { createMeter } from "./meter.mjs";
  */
 const STRAY_TIMESTAMP = /(?<!\d)\d{1,2}:\d{2}(?!\d)/;
 
-/** 这一次的系统提示词：用户词典按大模型提示词的上限挑好，交给任务去接 */
-const promptFor = (task, vocabulary) => task.native.system(fitTerms(vocabulary, PROMPT_VOCABULARY));
+/** 这一次的系统提示词：用户词典按只追加稳定序列与大模型提示词上限挑好，交给任务去接 */
+const promptFor = (task, vocabulary, stableVocabulary = null) =>
+  task.native.system(orderTermsForPrompt(vocabulary, stableVocabulary, PROMPT_VOCABULARY));
 
 /** 一次请求最多等多久。Gemini 一两秒、OpenAI 一分半的录音七八秒，留足余量 */
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -79,29 +81,44 @@ export function createRefiner({
      * 缓存的是这个任务带着词典的那份提示词：和说完整理时用的是同一份
      * @param {{ task: object, vocabulary?: readonly string[] }} options 这一次的任务；用户词典，按先后
      */
-    async prepare({ task, vocabulary = [] }) {
+    async prepare({ task, vocabulary = [], stableVocabulary = null }) {
       if (!client.prepare) return;
       try {
-        await metered("cache", null, () => client.prepare({ systemPrompt: promptFor(task, vocabulary) }));
+        await metered("cache", null, () =>
+          client.prepare({ systemPrompt: promptFor(task, vocabulary, stableVocabulary) }),
+        );
       } catch (error) {
         log.warn("prompt_cache_failed", { provider: provider.id, error: described(error).detail.slice(0, 300) });
       }
     },
 
     /**
-     * @param {{ task: object, mimeType: string, signal?: AbortSignal, audioId?: string, vocabulary?: readonly string[], context?: object | null }} options
-     *   task：这一次的任务；audioId：这是哪一次听写，记账时用；vocabulary：用户词典，按先后（写进系统提示词）；
+     * @param {{ task: object, mimeType: string, signal?: AbortSignal, audioId?: string, vocabulary?: readonly string[], stableVocabulary?: readonly string[] | null, context?: object | null }} options
+     *   task：这一次的任务；audioId：这是哪一次听写，记账时用；vocabulary / stableVocabulary：用户词典（按只追加稳定序列写进系统提示词）；
      *   context：光标上下文（只拼进用户消息，不动 systemPrompt，保住提示词缓存）
      * @returns {Promise<{ text: string, source: string | null }>} 任务收好的成品；没有人声时 text 是空字符串
      */
-    async refine(audio, { task, mimeType, signal, audioId = null, vocabulary = [], context = null, corrections = [] }) {
-      const systemPrompt = promptFor(task, vocabulary);
+    async refine(
+      audio,
+      {
+        task,
+        mimeType,
+        signal,
+        audioId = null,
+        vocabulary = [],
+        stableVocabulary = null,
+        context = null,
+        corrections = [],
+      },
+    ) {
+      const fittedTerms = orderTermsForPrompt(vocabulary, stableVocabulary, PROMPT_VOCABULARY);
+      const systemPrompt = task.native.system(fittedTerms);
       const reminder = task.native.reminderWithContext
         ? task.native.reminderWithContext(context, corrections)
         : task.native.reminder;
-      if (vocabulary.length > 0) {
-        const sent = fitTerms(vocabulary, PROMPT_VOCABULARY).length;
-        log.info("vocabulary_fitted", { audio_id: audioId, hop: "native", sent, of: vocabulary.length });
+      if (vocabulary.length > 0 || (stableVocabulary && stableVocabulary.length > 0)) {
+        const total = Math.max(vocabulary.length, stableVocabulary?.length ?? 0);
+        log.info("vocabulary_fitted", { audio_id: audioId, hop: "native", sent: fittedTerms.length, of: total });
       }
       try {
         // 只换一次：夹着时间戳要重来时用的是同一份

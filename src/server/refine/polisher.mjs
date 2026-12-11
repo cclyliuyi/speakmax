@@ -1,5 +1,6 @@
 import { LocalizedError } from "../../i18n/index.mjs";
-import { fitTerms, PROMPT_VOCABULARY } from "../../vocabulary/support.mjs";
+import { orderTermsForPrompt } from "../../vocabulary/rank.mjs";
+import { PROMPT_VOCABULARY } from "../../vocabulary/support.mjs";
 import { createChatClient } from "../chat/client.mjs";
 import { toModelError } from "../providers/errors.mjs";
 import { createMeter } from "./meter.mjs";
@@ -57,12 +58,16 @@ export function createPolisher({
      * @returns {Promise<{ text: string, source: string | null }>} 任务收好的成品；原文是空的、
      *   或者模型判断没有要输入的内容时 text 是空字符串
      */
-    async polish(transcript, { task, signal, audioId = null, vocabulary = [], context = null, corrections = [] }) {
+    async polish(
+      transcript,
+      { task, signal, audioId = null, vocabulary = [], stableVocabulary = null, context = null, corrections = [] },
+    ) {
       // 没转出字（静音、只有噪声）就不必花这一次请求
       if (transcript.trim() === "") return { text: "", source: null };
-      const terms = fitTerms(vocabulary, PROMPT_VOCABULARY);
-      if (vocabulary.length > 0) {
-        log.info("vocabulary_fitted", { audio_id: audioId, hop: "polish", sent: terms.length, of: vocabulary.length });
+      const terms = orderTermsForPrompt(vocabulary, stableVocabulary, PROMPT_VOCABULARY);
+      if (vocabulary.length > 0 || (stableVocabulary && stableVocabulary.length > 0)) {
+        const total = Math.max(vocabulary.length, stableVocabulary?.length ?? 0);
+        log.info("vocabulary_fitted", { audio_id: audioId, hop: "polish", sent: terms.length, of: total });
       }
       try {
         const reply = await metered("dictation", audioId, () =>

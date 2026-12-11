@@ -266,6 +266,27 @@ test("两跳路由：仅第一跳按上下文和纠错目标词动态排序热�
   assert.deepEqual(seen.polished[0].options.corrections, corrections);
 });
 
+test("两跳路由支持分离的 stableVocabulary 与 affinity：一跳按活跃词典+领域亲和重排，二跳严格走只追加 stableVocabulary", async () => {
+  const { seen, decode, transcriber, polisher } = parts({ transcript: "患者窦性心律" });
+  const refiner = createLocalRefiner({ transcriber, polisher, log: recordingLog(), decode });
+  const activeVocabulary = ["刚提权的热词", "旧词A", "窦性心律"];
+  const stableVocabulary = ["旧词A", "窦性心律", "刚提权的热词"];
+  const affinity = { 窦性心律: { "app:hisclient": 3 } };
+
+  await refiner.refine(Buffer.from("x"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    audioId: "a-stable",
+    vocabulary: activeVocabulary,
+    stableVocabulary,
+    affinity,
+    context: { app: "HISClient.exe", title: "门诊" },
+  });
+
+  assert.equal(seen.transcribeOptions.vocabulary[0], "刚提权的热词");
+  assert.deepEqual(seen.polished[0].options.vocabulary, stableVocabulary);
+});
+
 test("切换本地模型后记账随 transcriber.model 动态更新；云端转写（model 为 null）不记 local", async () => {
   let activeModel = "qwen3-asr-0.6b-q8";
   const calls = [];

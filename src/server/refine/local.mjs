@@ -1,5 +1,6 @@
 import { msg, problemOf } from "../../i18n/index.mjs";
-import { rankVocabularyForContext } from "../../vocabulary/rank.mjs";
+import { findModel } from "../../models/catalog.mjs";
+import { orderTermsForPrompt, rankVocabularyForContext } from "../../vocabulary/rank.mjs";
 import { SPEECH_SAMPLE_RATE } from "../audio/pcm.mjs";
 import { toSpeech } from "../audio/transcode.mjs";
 import { ModelError } from "../providers/errors.mjs";
@@ -90,7 +91,20 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
      *   task：这一次的任务（../tasks 的 bind 回的）
      * @returns {Promise<{ text: string, source: string | null }>} 任务收好的成品
      */
-    async refine(audio, { task, mimeType, signal, audioId = null, vocabulary = [], context = null, corrections = [] }) {
+    async refine(
+      audio,
+      {
+        task,
+        mimeType,
+        signal,
+        audioId = null,
+        vocabulary = [],
+        stableVocabulary = null,
+        affinity = null,
+        context = null,
+        corrections = [],
+      },
+    ) {
       const startedAt = performance.now();
       let samples;
       try {
@@ -99,12 +113,17 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         throw failed(error?.problem ?? msg("local.undecodable", { reason: problemOf(error) }), error);
       }
       const decodedAt = performance.now();
-      // 仅对第一跳（受限热词窗口）按光标上下文及历史纠错目标词动态排序；
-      // 第二跳整理大模型仍沿用原词典顺序以保证提示词前缀稳定、命中 prompt cache。
+      // 仅对第一跳（受限热词窗口）按光标上下文、领域亲和画像及历史纠错目标词动态排序（置顶区限 25% 预算防长词挤占）；
+      // 第二跳整理大模型严格沿用只追加 stableVocabulary 顺序以保证提示词前缀稳定、命中 prompt cache。
+      const activeModelId = transcriber?.model ?? model;
+      const modelMaxChars = activeModelId ? (findModel(activeModelId)?.vocabulary?.maxChars ?? null) : null;
+      const hasAffinity = Boolean(affinity && Object.keys(affinity).length > 0);
       const rankedVocabulary =
-        vocabulary.length > 0 && (context !== null || corrections.length > 0)
+        vocabulary.length > 0 && (context !== null || corrections.length > 0 || hasAffinity)
           ? rankVocabularyForContext(vocabulary, context, {
+              budgetChars: Number.isFinite(modelMaxChars) ? modelMaxChars : null,
               correctionTargets: corrections.map((pair) => pair.to),
+              affinity,
             })
           : vocabulary;
       let transcript;
@@ -137,11 +156,17 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       }
       // 转写的这段时间里用户已经断开了：润色要花钱，不必再发
       signal?.throwIfAborted();
+      const promptVocabulary =
+        stableVocabulary && stableVocabulary.length > 0
+          ? vocabulary.length > stableVocabulary.length
+            ? orderTermsForPrompt(vocabulary, stableVocabulary)
+            : stableVocabulary
+          : vocabulary;
       const refined = await polisher.polish(transcript, {
         task,
         signal,
         audioId,
-        vocabulary,
+        vocabulary: promptVocabulary,
         ...(context === null ? {} : { context }),
         ...(corrections.length > 0 ? { corrections } : {}),
       });

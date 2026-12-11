@@ -512,6 +512,9 @@ async function main() {
         // 录音时的预览只有本机识别能做；关着时服务端连排都不排。换了调 service.setLivePreview
         livePreview: SETTINGS.livePreview.value === "on",
         vocabulary: vocabulary.terms,
+        stableVocabulary: vocabulary.stableTerms,
+        vocabularyAffinity: vocabulary.affinity,
+        recordVocabularyAffinity: vocabulary.recordAffinity,
         corrections: corrections.list,
       });
   const serverUrl = EXTERNAL_SERVER_URL ?? service.url;
