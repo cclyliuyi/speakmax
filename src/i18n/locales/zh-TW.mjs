@@ -658,7 +658,7 @@ export default {
   },
   "delivery": {
     "silent": "沒有聽到聲音",
-    "asrFallback": "潤色暫不可用，已貼出本地識別原稿",
+    "asrFallback": "已貼出本地識別原稿，可在歷史重跑整理",
     "targetChanged": "輸入目標已切換，文字已複製到剪貼簿",
     "noAccessibility": "沒有輔助功能權限：文字已複製，按 ⌘V 貼上",
     "pasteFailed": "沒能自動貼上：文字已複製，按 ⌘V 貼上",
@@ -1079,6 +1079,9 @@ export default {
     "exportFailed": "匯出失敗：{reason}"
   },
   "rerun": {
+    "polishText": "僅整理現有文字",
+    "noText": "這條記錄沒有可單獨整理的聽寫文字",
+    "emptyOrChanged": "整理結果為空或改動了原文中的時間、版本號，原稿已保留",
     "running": "重跑中",
     "done": "已重跑",
     "failed": "重跑失敗：{reason}",
@@ -1238,8 +1241,22 @@ export default {
     "livePreviewFailed": "預覽設定未能更換：{reason}",
     "contextAware": "讀取游標周圍文字以理解上下文",
     "contextAwareFailed": "上下文開關未能更改：{reason}",
-    "autoLearn": "自動學習修改後的新詞入詞典",
+    "autoLearn": "自動學習詞條和寫作習慣",
     "autoLearnFailed": "自動學習開關未能更改：{reason}",
+    "writingStyle": {
+      "title": "已學寫作習慣",
+      "empty": "兩跳聽寫會在本機從反覆的格式修改中學習句號和分段偏好",
+      "reset": "重置習慣",
+      "failed": "寫作習慣重置失敗：{reason}",
+      "general": "通用",
+      "chat": "聊天",
+      "markdown": "筆記",
+      "formal": "正式文件",
+      "keep": "保留句末句號",
+      "drop": "省略句末句號",
+      "split": "按主題分段",
+      "compact": "緊湊成段"
+    },
     "fastShortPaste": "純淨短句免二跳快貼上屏",
     "fastShortPasteFailed": "短句快貼開關未能更改：{reason}",
     "memoryResurfacing": "跨時間語義共振（事中喚醒）",

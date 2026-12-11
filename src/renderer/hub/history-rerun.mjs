@@ -19,11 +19,15 @@ export function createRerunDialog({ getSetup }) {
   const dialog = $("history-rerun");
   const modes = $("history-rerun-modes");
   const needs = $("history-rerun-needs");
+  const polishText = $("history-rerun-text");
   const indicators = slidingIndicators(dialog);
   /** 开着的这一次：{ id, options, mode, picked: { 设置名: 选的值 } } */
   let current = null;
 
   const platformOf = (id) => getSetup()?.plaza.platforms.find((platform) => platform.id === id) ?? { id, name: id };
+  const usesExistingText = () => current.options.canPolishText && current.mode === "local" && polishText.checked;
+  const fields = () =>
+    current.options.modes[current.mode].settings.filter(({ role }) => role === "polish" || !usesExistingText());
 
   /** 一项模型的名字：本机的写模型名，云端的写"平台 · 模型" */
   function labelOf({ hop }) {
@@ -38,7 +42,8 @@ export function createRerunDialog({ getSetup }) {
       segment.setAttribute("aria-checked", String(segment.dataset.mode === current.mode));
     }
     indicators.place();
-    const settings = current.options.modes[current.mode].settings;
+    $("history-rerun-text-row").hidden = !current.options.canPolishText || current.mode !== "local";
+    const settings = fields();
     $("history-rerun-settings").replaceChildren(
       ...settings.map(({ name, role, choices }) => {
         const select = h("select", {
@@ -60,9 +65,7 @@ export function createRerunDialog({ getSetup }) {
   }
 
   function drawNeeds() {
-    const picked = current.options.modes[current.mode].settings.map(({ name, choices }) =>
-      choices.find(({ value }) => value === current.picked[name]),
-    );
+    const picked = fields().map(({ name, choices }) => choices.find(({ value }) => value === current.picked[name]));
     const hops = picked.map(({ hop }) => hop);
     const missing = picked.flatMap((choice) => choice.needs).map((need) => needText(need, { hops, platformOf }));
     needs.textContent = missing.join(" · ");
@@ -70,14 +73,17 @@ export function createRerunDialog({ getSetup }) {
     $("history-rerun-run").disabled = missing.length > 0;
   }
 
+  polishText.addEventListener("change", draw);
+
   $("history-rerun-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const { id, mode, picked, options } = current;
-    const settings = Object.fromEntries(options.modes[mode].settings.map(({ name }) => [name, picked[name]]));
+    const { id, mode, picked } = current;
+    const useText = usesExistingText();
+    const settings = Object.fromEntries(fields().map(({ name }) => [name, picked[name]]));
     dialog.close();
     toast(t("rerun.running"));
     try {
-      const result = await window.speakmax.rerunHistory({ id, mode, settings });
+      const result = await window.speakmax.rerunHistory({ id, mode, settings, polishText: useText });
       toast(result.ok ? t("rerun.done") : t("rerun.failed", { reason: t.text(result.problem) }));
     } catch (error) {
       toast(t("rerun.failed", { reason: describeError(error) }));
@@ -96,6 +102,7 @@ export function createRerunDialog({ getSetup }) {
         return;
       }
       const usable = (mode) => options.modes[mode].problem === null;
+      polishText.checked = false;
       current = {
         id,
         options,

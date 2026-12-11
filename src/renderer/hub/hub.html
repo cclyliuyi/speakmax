@@ -619,10 +619,18 @@
             </div>
             <p class="setting-note" id="context-aware-note" role="status" hidden></p>
             <div class="setting">
-              <label class="setting-title" for="auto-learn" data-i18n="preferences.autoLearn">Auto-learn edits into dictionary</label>
+              <label class="setting-title" for="auto-learn" data-i18n="preferences.autoLearn">Learn vocabulary and writing preferences</label>
               <input type="checkbox" class="switch" id="auto-learn" />
             </div>
             <p class="setting-note" id="auto-learn-note" role="status" hidden></p>
+            <div class="setting">
+              <div>
+                <div class="setting-title" data-i18n="preferences.writingStyle.title">Learned writing preferences</div>
+                <p class="setting-desc" id="writing-style-summary" aria-live="polite"></p>
+              </div>
+              <button type="button" class="button small" id="writing-style-reset" data-i18n="preferences.writingStyle.reset">Reset preferences</button>
+            </div>
+            <p class="setting-note" id="writing-style-note" role="status" hidden></p>
             <div class="setting">
               <label class="setting-title" for="fast-short-paste" data-i18n="preferences.fastShortPaste">Instant paste for short clean replies (skip LLM hop)</label>
               <input type="checkbox" class="switch" id="fast-short-paste" />
@@ -811,6 +819,10 @@
           <span class="indicator" aria-hidden="true"></span>
         </div>
         <div id="history-rerun-settings"></div>
+        <label class="setting" id="history-rerun-text-row" hidden>
+          <span class="setting-title" data-i18n="rerun.polishText">Polish only the existing text</span>
+          <input type="checkbox" class="switch" id="history-rerun-text" />
+        </label>
         <p class="dialog-text" id="history-rerun-needs" hidden></p>
         <footer class="dialog-foot">
           <button type="button" class="button ghost" id="history-rerun-cancel" data-i18n="common.cancel">Cancel</button>

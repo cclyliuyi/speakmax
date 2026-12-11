@@ -145,6 +145,17 @@ test("选项：翻译的记录在离线方式里做不了，说清原因；记�
   );
 });
 
+test("两跳重跑可仅润色历史文字，无需 ASR 模型且保留原记录", async () => {
+  const { rerun, calls, added } = setup({ installed: [], keys: ["deepseek"] });
+  assert.equal(rerun.options("a1").canPolishText, true);
+  assert.deepEqual(await rerun.run({ id: "a1", mode: "local", polishText: true }), { ok: true, id: "new-id" });
+  assert.equal(calls[0].transcript, "旧的成品");
+  assert.equal(calls[0].audio, undefined);
+  assert.deepEqual(calls[0].keys, { deepseek: "key-deepseek" });
+  assert.equal(added[0].rerunOf, "a1");
+  assert.equal(added[0].refinedText, "新的成品");
+});
+
 test("重跑：按选的方式和模型现拼路线，录音、任务（带现在的成品字形）、词典、key 交给它；结果另存一条，记下重跑自哪条", async () => {
   const { rerun, added, calls, changes } = setup();
   const result = await rerun.run({ id: "a1", mode: "native", settings: { model: "gemini/gemini-3.6-flash" } });

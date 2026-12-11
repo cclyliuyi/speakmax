@@ -36,7 +36,7 @@ const FAST = {
 };
 
 describe("edit tracker", () => {
-  it("learns edited name via chat model in local mode and settles after idle pause", async () => {
+  it("learns edited names entirely on-device in two-hop mode", async () => {
     let stage = 0;
     const learnedEvents = [];
     const calls = [];
@@ -83,8 +83,7 @@ describe("edit tracker", () => {
 
     assert.deepEqual(vocab.terms(), ["张伟", "OpenAI"]);
     assert.deepEqual(learnedEvents, [["张伟"]]);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].audioId, null);
+    assert.equal(calls.length, 0);
     assert.equal(tracker.isActive(), false);
   });
 
@@ -277,8 +276,8 @@ describe("edit tracker", () => {
     const vocab = makeMemoryVocab(["OpenAI"]);
     const recordedPairs = [];
     const corrections = {
-      record(from, to) {
-        recordedPairs.push({ from, to });
+      record(from, to, { hop } = {}) {
+        recordedPairs.push({ from, to, hop });
         return true;
       },
     };
@@ -319,13 +318,13 @@ describe("edit tracker", () => {
       timings: FAST,
     });
 
-    tracker.track({ audioId: "corr-1", text: "请章伟看一下 K metal 方案" });
+    tracker.track({ audioId: "corr-1", text: "请章伟看一下 K metal 方案", asrText: "请章伟看一下 Kymeta 方案" });
     await new Promise((r) => setTimeout(r, 120));
 
     assert.deepEqual(vocab.terms(), ["张伟", "Kymeta", "OpenAI"]);
     assert.deepEqual(recordedPairs, [
-      { from: "章伟", to: "张伟" },
-      { from: "K metal", to: "Kymeta" },
+      { from: "章伟", to: "张伟", hop: "asr" },
+      { from: "K metal", to: "Kymeta", hop: "polish" },
     ]);
   });
 

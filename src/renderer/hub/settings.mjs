@@ -293,6 +293,21 @@ export function createSettings({ refresh }) {
     $("live-preview").checked = setup.livePreview;
     $("context-aware").checked = setup.contextAware !== false;
     $("auto-learn").checked = setup.autoLearn !== false;
+    const learnedStyle = setup.learnedStyle ?? [];
+    $("writing-style-summary").textContent =
+      learnedStyle.length === 0
+        ? t("preferences.writingStyle.empty")
+        : learnedStyle
+            .map(({ register, period, paragraphs }) =>
+              [
+                t(`preferences.writingStyle.${register}`),
+                period && t(`preferences.writingStyle.${period}`),
+                paragraphs && t(`preferences.writingStyle.${paragraphs}`),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            )
+            .join(" / ");
     $("fast-short-paste").checked = setup.fastShortPaste !== false;
     $("memory-resurfacing").checked = setup.memoryResurfacing === true;
     renderMemory(setup.memory, setup.memoryResurfacing === true);
@@ -594,6 +609,16 @@ export function createSettings({ refresh }) {
       showNote("auto-learn-note", t("preferences.autoLearnFailed", { reason: describeError(error) }), "problem");
     }
     await refresh();
+  });
+
+  $("writing-style-reset").addEventListener("click", async () => {
+    showNote("writing-style-note", null);
+    try {
+      await window.speakmax.resetWritingStyle();
+      await refresh();
+    } catch (error) {
+      showNote("writing-style-note", t("preferences.writingStyle.failed", { reason: describeError(error) }), "problem");
+    }
   });
 
   $("fast-short-paste").addEventListener("change", async (event) => {

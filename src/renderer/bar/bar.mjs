@@ -149,6 +149,7 @@ function start() {
       if (!current.config?.contextAware || typeof window.speakmax.readContext !== "function") return;
       const context = await window.speakmax.readContext();
       current.targetWindow = context?.window;
+      current.targetField = context?.fieldId;
       await current.begun;
       if (session === current && !current.cancelled && context) voice.sendContext(context);
     })
@@ -252,6 +253,8 @@ async function stop() {
       captureStopMs,
       resultWaitMs,
       targetWindow: current.targetWindow,
+      targetField: current.targetField,
+      asrText: result.asrText,
       ...current.feature.delivered(current.state, result),
       durationSeconds: recorded.durationSeconds,
       audio: await audioBytesPromise,

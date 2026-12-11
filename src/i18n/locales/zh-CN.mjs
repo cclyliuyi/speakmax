@@ -529,7 +529,7 @@ export default {
 
   delivery: {
     silent: "没有听到声音",
-    asrFallback: "润色暂不可用，已贴出本地识别原稿",
+    asrFallback: "已贴出本地识别原稿，可在历史重跑整理",
     targetChanged: "输入目标已切换，文字已复制到剪贴板",
     noAccessibility: "没有辅助功能权限：文字已复制，按 ⌘V 粘贴",
     pasteFailed: "没能自动粘贴：文字已复制，按 ⌘V 粘贴",
@@ -914,6 +914,9 @@ export default {
 
   // 历史里重跑（renderer/hub/history-rerun.mjs）
   rerun: {
+    polishText: "仅整理现有文字",
+    noText: "这条记录没有可单独整理的听写文字",
+    emptyOrChanged: "整理结果为空或改动了原文中的时间、版本号，原稿已保留",
     running: "重跑中",
     done: "已重跑",
     failed: "重跑失败：{reason}",
@@ -1040,8 +1043,22 @@ export default {
     livePreviewFailed: "预览设置未能更换：{reason}",
     contextAware: "读取光标周围文字以理解上下文",
     contextAwareFailed: "上下文开关未能更改：{reason}",
-    autoLearn: "自动学习修改后的新词入词典",
+    autoLearn: "自动学习词条和写作习惯",
     autoLearnFailed: "自动学习开关未能更改：{reason}",
+    writingStyle: {
+      title: "已学写作习惯",
+      empty: "两跳听写会在本机从反复的格式修改中学习句号和分段偏好",
+      reset: "重置习惯",
+      failed: "写作习惯重置失败：{reason}",
+      general: "通用",
+      chat: "聊天",
+      markdown: "笔记",
+      formal: "正式文档",
+      keep: "保留句末句号",
+      drop: "省略句末句号",
+      split: "按主题分段",
+      compact: "紧凑成段",
+    },
     fastShortPaste: "纯净短句免二跳快贴上屏",
     fastShortPasteFailed: "短句快贴开关未能更改：{reason}",
     memoryResurfacing: "跨时间语义共振（事中唤醒）",

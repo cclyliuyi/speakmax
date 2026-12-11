@@ -452,6 +452,7 @@ function handleConnection(
         audio_id: finished.audioId,
         refined_text: result.text,
         source_text: result.source,
+        ...(typeof result.asrText === "string" ? { asr_text: result.asrText } : {}),
         status: true,
         run_index: 1,
         web_metadata: null,

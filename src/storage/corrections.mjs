@@ -73,6 +73,7 @@ export function openCorrections(file) {
           to,
           count: Number.isInteger(item?.count) && item.count > 0 ? item.count : 1,
           updatedAt: typeof item?.updatedAt === "string" ? item.updatedAt : "",
+          ...(["asr", "polish"].includes(item?.hop) ? { hop: item.hop } : {}),
         }),
       );
       if (pairs.length >= MAX_CORRECTIONS) break;
@@ -101,7 +102,7 @@ export function openCorrections(file) {
     list: () => read(),
 
     /** 记录或更新一条“听错 → 改对”映射，最近出现的排到最前面。 */
-    record(fromRaw, toRaw, { now = () => new Date().toISOString() } = {}) {
+    record(fromRaw, toRaw, { now = () => new Date().toISOString(), hop } = {}) {
       const from = validPairTerm(fromRaw);
       const to = validPairTerm(toRaw);
       if (!from || !to || termKey(from) === termKey(to)) return null;
@@ -109,8 +110,15 @@ export function openCorrections(file) {
       const pairs = [...read({ fresh: true })];
       const key = termKey(from);
       const at = pairs.findIndex((p) => termKey(p.from) === key);
-      const prevCount = at === -1 ? 0 : pairs[at].count;
-      const updated = Object.freeze({ from, to, count: prevCount + 1, updatedAt: now() });
+      const previous = pairs[at];
+      const chosenHop = hop ?? (previous?.to === to ? previous.hop : undefined);
+      const updated = Object.freeze({
+        from,
+        to,
+        count: (previous?.count ?? 0) + 1,
+        updatedAt: now(),
+        ...(["asr", "polish"].includes(chosenHop) ? { hop: chosenHop } : {}),
+      });
       const next = [updated, ...pairs.filter((_, i) => i !== at)].slice(0, MAX_CORRECTIONS);
       write(next);
       return updated;
@@ -139,7 +147,10 @@ export function matchCorrectionsForTranscript(transcript, pairs, { limit = 15 } 
 
   for (const pair of pairs) {
     if (!pair?.from || !pair?.to) continue;
-    if (lower.includes(String(pair.from).toLowerCase())) {
+    if (
+      lower.includes(String(pair.from).toLowerCase()) ||
+      (pair.hop === "polish" && lower.includes(String(pair.to).toLowerCase()))
+    ) {
       exactMatched.push(pair);
       if (exactMatched.length >= limit) return exactMatched;
     } else {
@@ -174,7 +185,9 @@ export function formatCorrectionsBlock(pairs, { transcript = null, limit = 15 } 
     const from = String(pair.from).replace(CLOSING_TAG, "<\\/$1>");
     const to = String(pair.to).replace(CLOSING_TAG, "<\\/$1>");
     const span = pair.matchedSpan ? String(pair.matchedSpan).replace(CLOSING_TAG, "<\\/$1>") : null;
-    if (span && span.toLowerCase() !== from.toLowerCase()) {
+    if (pair.hop === "polish" && transcript?.toLowerCase().includes(String(pair.to).toLowerCase())) {
+      lines.push(`- 原文已有 ${to} 时保留该写法，避免润色成 ${from}`);
+    } else if (span && span.toLowerCase() !== from.toLowerCase()) {
       lines.push(`- ${span}（同音历史错词：${from}） → ${to}`);
     } else {
       lines.push(`- ${from} → ${to}`);

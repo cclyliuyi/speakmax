@@ -570,7 +570,7 @@ export default {
   },
 
   delivery: {
-    asrFallback: "Polishing is unavailable. Pasted the local transcript.",
+    asrFallback: "Pasted the local transcript. You can rerun it from History.",
     targetChanged: "The input target changed. Text copied to the clipboard.",
     silent: "Didn't hear anything",
     noAccessibility: "No Accessibility access: text copied, press ⌘V to paste",
@@ -955,6 +955,9 @@ export default {
   },
 
   rerun: {
+    polishText: "Polish only the existing text",
+    noText: "This entry has no dictation text to polish on its own",
+    emptyOrChanged: "The result was empty or changed a time or version number. The original text was kept.",
     running: "Rerunning",
     done: "Rerun complete",
     failed: "Rerun failed: {reason}",
@@ -1097,8 +1100,22 @@ export default {
     livePreviewFailed: "Preview setting not changed: {reason}",
     contextAware: "Read text around cursor for context",
     contextAwareFailed: "Context awareness setting not changed: {reason}",
-    autoLearn: "Auto-learn edits into dictionary",
+    autoLearn: "Learn vocabulary and writing preferences",
     autoLearnFailed: "Auto-learn setting not changed: {reason}",
+    writingStyle: {
+      title: "Learned writing preferences",
+      empty: "Two-stage dictation learns punctuation and paragraph preferences from repeated edits on this device",
+      reset: "Reset preferences",
+      failed: "Couldn't reset writing preferences: {reason}",
+      general: "General",
+      chat: "Chat",
+      markdown: "Notes",
+      formal: "Formal writing",
+      keep: "Keep final periods",
+      drop: "Omit final periods",
+      split: "Split by topic",
+      compact: "Use compact paragraphs",
+    },
     fastShortPaste: "Instant paste for short clean replies (skip LLM hop)",
     fastShortPasteFailed: "Instant short-paste setting not changed: {reason}",
     memoryResurfacing: "Ambient memory resurfacing",

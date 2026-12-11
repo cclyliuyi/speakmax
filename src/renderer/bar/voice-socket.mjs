@@ -7,7 +7,7 @@ import { LocalizedError, msg } from "../../i18n/index.mjs";
 /** 连接未回成品时，桌面端的最后兜底；实时润色另有更短的交互预算 */
 export const REFINE_TIMEOUT_MS = 20_000;
 const CONNECT_TIMEOUT_MS = 5_000;
-const CHUNK_SECONDS = 3;
+const CHUNK_SECONDS = 1.5;
 
 export class VoiceSocket {
   #url;
@@ -95,7 +95,7 @@ export class VoiceSocket {
   }
 
   /**
-   * 发一块音频。录音器每 3 秒吐一块，这里排队按序发：
+   * 发一块音频。录音器定时吐块，这里排队按序发：
    * 取字节数是异步的，不排队的话后一块可能抢到前一块前面。
    * @param {Blob} blob
    */
@@ -197,6 +197,7 @@ export class VoiceSocket {
         current.settle?.resolve({
           text: value.refined_text,
           source: value.source_text ?? null,
+          ...(typeof value.asr_text === "string" ? { asrText: value.asr_text } : {}),
           ...(value.delivery === "asr_fallback" ? { fallback: true } : {}),
         });
         break;

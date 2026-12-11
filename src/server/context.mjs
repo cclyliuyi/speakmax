@@ -59,6 +59,10 @@ export function normalizeContext(raw) {
   const after = sanitizeField(raw.after, CONTEXT_LIMITS.after);
   const recentDictations = sanitizeStringList(raw.recentDictations, CONTEXT_LIMITS.recentItem, 3);
   const noteEntities = sanitizeStringList(raw.noteEntities, CONTEXT_LIMITS.entityItem, 5);
+  const writingStyle = {};
+  if (["keep", "drop"].includes(raw.writingStyle?.period)) writingStyle.period = raw.writingStyle.period;
+  if (["split", "compact"].includes(raw.writingStyle?.paragraphs))
+    writingStyle.paragraphs = raw.writingStyle.paragraphs;
   if (!app && !title && !before && !selected && !after && recentDictations.length === 0 && noteEntities.length === 0) {
     return null;
   }
@@ -74,6 +78,7 @@ export function normalizeContext(raw) {
   }
   if (recentDictations.length > 0) normalized.recentDictations = recentDictations;
   if (noteEntities.length > 0) normalized.noteEntities = noteEntities;
+  if (Object.keys(writingStyle).length > 0) normalized.writingStyle = writingStyle;
   return normalized;
 }
 
@@ -160,6 +165,16 @@ export function formatExtraContextBlocks(context, { includeStyle = true } = {}) 
     const register = detectOutputRegister(ctx);
     if (register && REGISTER_STYLE_HINTS[register]) {
       blocks.push(`<输出风格>\n${REGISTER_STYLE_HINTS[register]}\n</输出风格>`);
+    }
+    if (ctx.writingStyle) {
+      const cues = {
+        keep: "保留陈述句的句末句号。",
+        drop: "省略最终陈述句的句号，保留问号和感叹号。",
+        split: "多句话转换到新主题时分段。",
+        compact: "相关的句子放在同一段，优先紧凑表达。",
+      };
+      const learned = [cues[ctx.writingStyle.period], cues[ctx.writingStyle.paragraphs]].filter(Boolean).join("");
+      blocks.push(`<输出风格>\n以下是用户反复确认的写作偏好，优先于默认格式。${learned}\n</输出风格>`);
     }
   }
 

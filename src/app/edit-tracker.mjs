@@ -16,7 +16,7 @@ import { normalizeTerm, termKey } from "../vocabulary/terms.mjs";
 // 贴字后编辑跟踪与自动词典学习：
 // 1. 贴入文字后按 80 / 250 / 600 / 1200ms 最多尝试 4 次读取焦点输入框基线，兼容部分应用粘贴上屏略晚或边粘贴边改的情况；
 // 2. 在 60 秒观察窗口内持续监听修改：每次停顿 2.5 秒可先结算一轮并继续留窗观察后续改动，切走窗口、聊天回车发送或开始下一次听写（flush）时立即结算；
-// 3. 在线模式下用当前模型提取完整人名与中英文专有名词；若模型过于保守返回空列表，用高置信度英文/姓氏/单字同音替换规则与已有词典热词补漏；
+// 3. 两跳和离线模式在本机学习词条。云端直出仍可用其现有模型识别专有名词。
 // 4. 新词添加到词典最前面；若该词原本排在词典 20 名之后（本机转写热词窗口带不到），自动提到第 1 位；同步记下错词映射对并经悬浮条通知。
 
 const DEFAULT_TIMINGS = Object.freeze({
@@ -178,6 +178,7 @@ export function createEditTracker({
   keyOf,
   vocabulary,
   corrections = null,
+  writingStyle = null,
   onCall = () => {},
   onLearned = () => {},
   log,
@@ -258,7 +259,7 @@ export function createEditTracker({
 
   async function extractWithRoute({ pastedText, editedSegment, topProtected, signal }) {
     const route = currentRoute?.();
-    if (!route || route.mode === "private") {
+    if (route?.mode !== "native") {
       return {
         terms: filterCandidates(extractTermsLocal(pastedText, editedSegment), topProtected),
         source: "local",
@@ -271,22 +272,7 @@ export function createEditTracker({
 
     try {
       let rawText = "";
-      if (route.mode === "local" && route.polish) {
-        const key = keyOf(route.polish.vendor)?.apiKey;
-        if (key && (route.polish.vendor !== "custom" || route.customUrl)) {
-          const { endpoint, client } = await createChat({
-            choice: route.polish,
-            customUrl: route.customUrl ?? null,
-            customParams: route.customParams ?? null,
-            apiKey: key,
-          });
-          const metered = createMeter({ provider: endpoint, log, onCall });
-          const reply = await metered("dictation", null, () =>
-            client.complete({ system: LEARN_SYSTEM_PROMPT, user: userPrompt, signal: combinedSignal }),
-          );
-          rawText = reply?.text ?? "";
-        }
-      } else if (route.mode === "native" && route.model) {
+      if (route.model) {
         if (route.model.provider === "gemini") {
           const key = keyOf("gemini")?.apiKey;
           if (key) {
@@ -345,12 +331,21 @@ export function createEditTracker({
     anchorAfter,
     latestCurrentText,
     windowContext = null,
+    asrText = null,
+    learnStyle = false,
     signal,
     reason,
   }) {
     if (signal.aborted) return null;
     const loc = locateEditedSegment(anchorBefore, pasted, latestCurrentText, anchorAfter);
     if (!loc) return null;
+    if (learnStyle && writingStyle) {
+      try {
+        writingStyle.observe({ audioId, context: windowContext, before: loc.pastedText, after: loc.editedSegment });
+      } catch (error) {
+        log.warn("writing_style_record_failed", { audio_id: audioId, error: error?.code ?? error?.name });
+      }
+    }
 
     let existingTerms = [];
     try {
@@ -409,9 +404,13 @@ export function createEditTracker({
     const recordedPairs = [];
     if (pairTargets.length > 0 && corrections && typeof corrections.record === "function") {
       const pairs = alignCorrectionPairs(loc.pastedText, loc.editedSegment, pairTargets);
+      const raw = asrText?.normalize("NFKC").toLowerCase() ?? "";
       for (const { from, to } of pairs) {
         try {
-          if (corrections.record(from, to)) recordedPairs.push({ from, to });
+          const containedWrong = raw.includes(from.normalize("NFKC").toLowerCase());
+          const containedRight = raw.includes(to.normalize("NFKC").toLowerCase());
+          const hop = containedWrong === containedRight ? undefined : containedWrong ? "asr" : "polish";
+          if (corrections.record(from, to, { hop })) recordedPairs.push({ from, to });
         } catch (error) {
           log.warn("auto_learn_pair_skipped", { reason: error?.problem?.key ?? error?.code ?? error?.name });
         }
@@ -448,6 +447,7 @@ export function createEditTracker({
       const baseline = normalizeContext(rawBase);
       if (session.aborted || !session.polling) return null;
       if (!baseline) continue;
+      if (session.targetField && baseline.fieldId !== session.targetField) return null;
       lastBaseline = baseline;
 
       const matched = findPastedSpan(baseline, pasted, { allowFuzzy: attempt >= fuzzyFrom });
@@ -483,6 +483,8 @@ export function createEditTracker({
         anchorAfter,
         latestCurrentText,
         windowContext: { app: baseline.app, title: baseline.title },
+        asrText: session.asrText,
+        learnStyle: session.learnStyle && Boolean(baseline.fieldId),
         reason,
       });
 
@@ -499,7 +501,13 @@ export function createEditTracker({
         if (session.aborted || !session.polling) return;
 
         // 切走窗口或应用：如果用户刚才改过，立即按最后一版改动结算
-        if (!ctx || ctx.app !== baseline.app || ctx.title !== baseline.title) {
+        if (
+          !ctx ||
+          ctx.app !== baseline.app ||
+          ctx.title !== baseline.title ||
+          ctx.window !== baseline.window ||
+          ctx.fieldId !== baseline.fieldId
+        ) {
           if (session.dirty && session.snapshot) {
             await settle({ ...session.snapshot, reason: "window_switched", signal: session.abortController.signal });
           }
@@ -557,7 +565,7 @@ export function createEditTracker({
 
   return {
     /** 开始跟踪刚刚贴进输入框的文字；如果前一次已经修改过还没结算，先刷入后台结算。 */
-    track({ audioId = null, text }) {
+    track({ audioId = null, text, asrText = null, targetField = null, learnStyle = false }) {
       flush("superseded");
       if (!isEnabled()) return;
       const clean = String(text ?? "").trim();
@@ -565,6 +573,9 @@ export function createEditTracker({
 
       const session = {
         audioId,
+        asrText,
+        targetField,
+        learnStyle,
         aborted: false,
         polling: true,
         dirty: false,

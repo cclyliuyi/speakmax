@@ -7,7 +7,7 @@
     Featuring cross-time semantic resonance, voice-triggered note lookup, self-learning dictionary, and 5 curated themes.
   </p>
   <p>
-    <a href="https://github.com/cclyliuyi/speakmax/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-v1.0.0-6366f1?style=flat-square" alt="Version v1.0.0" /></a>
+    <a href="https://github.com/cclyliuyi/speakmax"><img src="https://img.shields.io/badge/source-v1.1.0-6366f1?style=flat-square" alt="Source version v1.1.0" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-1e293b?style=flat-square" alt="Windows | macOS" />
   </p>
@@ -83,8 +83,9 @@ Built on a fast, local-first voice input core, **SpeakMax** introduces major upg
 - **Live Cursor & Window Context**: Reads surrounding text and the active window title at dictation start to disambiguate names, acronyms, and bilingual terminology (automatically bypassed in Private mode).
 - **Dynamic Context-Aware Hotword Injection**: Because on-device ASR models (such as Qwen3-ASR) have a bounded hotword budget, SpeakMax locks your top 20 pinned/recently learned terms and dynamically scores and re-ranks the rest of your personal vocabulary before first-pass ASR using active window titles, cursor-adjacent English tokens and CJK bigrams, domain hints, and historical correction targets (`corrections.json`)—pushing the terms you are most likely to say right now into the ASR hotword window. Meanwhile, the second-pass LLM refiner keeps the original vocabulary order intact to maximize Prompt Cache hit rates.
 - **Post-Paste Edit Tracking & Mistake Mapping**: Tracks manual corrections right after pasting—handling IME pauses, backspaces, and Chinese homophones—to learn new terms and persist `"mistake -> target"` correction pairs, complete with pinned entries and large-vocabulary management.
-- **Local Transcript Fallback**: Settled speech segments carry through to polishing. When live polishing times out or the service fails, SpeakMax pastes the local transcript and shows a notice. The recording remains available to rerun in History.
+- **Local Transcript Fallback**: Audio is decoded as it arrives, and settled speech segments carry through to polishing. When polishing fails or changes an explicit time or version number, SpeakMax pastes the local transcript. In History, select two-stage rerun and **Polish only the existing text** to skip ASR.
 - **Input-Aware Delivery**: With context awareness enabled and a known target, switching Windows windows or macOS apps sends the result to the clipboard. Recent dictations are recalled only for the same identifiable input field after paste acknowledgement.
+- **Writing Preferences**: Two-stage dictation learns vocabulary corrections, final punctuation, and paragraph preferences on-device. Review or reset the learned formatting preferences in Settings → Intelligence.
 
 ### 4. Qwen3-ASR 1.7B & Persistent Custom Model Workflows
 - Supports **Qwen3-ASR 0.6B / 1.7B** on-device transcription for high-accuracy bilingual speech recognition.

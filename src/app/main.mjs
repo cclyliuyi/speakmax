@@ -67,6 +67,7 @@ import {
   unsetSetting,
 } from "../storage/settings.mjs";
 import { openVocabulary, readImportFile } from "../storage/vocabulary.mjs";
+import { openWritingStyle } from "../storage/writing-style.mjs";
 import { toHex } from "../themes/color.mjs";
 import { themeCss } from "../themes/contract.mjs";
 import { findTheme, THEMES } from "../themes/index.mjs";
@@ -478,6 +479,7 @@ async function main() {
   const vocabulary = openVocabulary(PATHS.vocabularyFile);
   /** 贴字后学到的“听错 → 改对”映射：只存在本机，第二跳整理按原文命中的映射辅助纠偏 */
   const corrections = openCorrections(PATHS.correctionsFile);
+  const writingStyle = openWritingStyle(PATHS.writingStyleFile);
   // 版本检查和更新（app/updates.mjs，内核在 src/update）：设置 › 通用里那一行、菜单栏的提醒
   const appUpdates = createAppUpdates({
     updates: createUpdates({
@@ -518,6 +520,8 @@ async function main() {
         vocabularyAffinity: vocabulary.affinity,
         recordVocabularyAffinity: vocabulary.recordAffinity,
         corrections: corrections.list,
+        autoLearn: () => currentAutoLearnSetting(),
+        writingStyleFor: writingStyle.forContext,
         recallNoteEntities: (text) => (memory ? memory.recallEntitiesForDictation(text) : []),
         warmNoteEntities: () => memory?.warmEntityRecall(),
       });
@@ -1335,6 +1339,7 @@ async function main() {
     keyOf: (id) => keys.keyOf(id),
     vocabulary,
     corrections,
+    writingStyle,
     onCall: (call) => {
       history.addCall(call);
       historyChanged();
@@ -1388,7 +1393,16 @@ async function main() {
     historyChanged();
     e2e?.onFinished({ delivered: payload.text, notice: result.notice });
     if (payload.kind === "dictate" && result.pasted) {
-      editTracker.track({ audioId: payload.audioId, text: payload.text });
+      const asrText = typeof payload.asrText === "string" && payload.asrText.length <= 2_000 ? payload.asrText : null;
+      const targetField =
+        typeof payload.targetField === "string" && payload.targetField.length <= 384 ? payload.targetField : null;
+      editTracker.track({
+        audioId: payload.audioId,
+        text: payload.text,
+        asrText,
+        targetField,
+        learnStyle: Boolean(asrText) && !payload.fallback,
+      });
       memory
         .onDelivered({
           audioId: payload.audioId,
@@ -1418,7 +1432,14 @@ async function main() {
   };
   handle("history:rerun-options", (_event, id) => viaRerun((r) => r.options(String(id))));
   handle("history:rerun", (_event, request) =>
-    viaRerun((r) => r.run({ id: String(request?.id), mode: request?.mode, settings: request?.settings ?? {} })),
+    viaRerun((r) =>
+      r.run({
+        id: String(request?.id),
+        mode: request?.mode,
+        settings: request?.settings ?? {},
+        polishText: request?.polishText === true,
+      }),
+    ),
   );
   // 导出：现在搜索、筛选出来的全部记录（不止列表里那 200 条），格式按保存窗口里选的文件类型（app/history-export.mjs）
   handle("history:export", async (_event, filter) => {
@@ -1568,6 +1589,12 @@ async function main() {
 
   handle("setup:get", () => {
     const setup = currentSetup();
+    let learnedStyle = [];
+    try {
+      learnedStyle = writingStyle.summary();
+    } catch (error) {
+      log.warn("writing_style_unreadable", { error: error?.code ?? error?.name });
+    }
     return {
       ...setup,
       summary: summarizeSetup(setup),
@@ -1579,6 +1606,7 @@ async function main() {
       livePreview: currentLivePreview(),
       contextAware: currentContextAwareSetting(),
       autoLearn: currentAutoLearnSetting(),
+      learnedStyle,
       fastShortPaste: currentFastShortPasteSetting(),
       memoryResurfacing: currentMemoryResurfacingSetting(),
       memory: {
@@ -1923,6 +1951,11 @@ async function main() {
     setupChanged();
     const variable = overridingEnv("autoLearn", process.env);
     return variable === null ? {} : { note: msg("notes.envRemove", { variable }) };
+  });
+  handle("setup:reset-writing-style", () => {
+    editTracker.cancel("writing_style_reset");
+    writingStyle.reset();
+    setupChanged();
   });
   // 设置 › 智能：纯净短句免二跳快贴开关
   handle("setup:set-fast-short-paste", (_event, wanted) => {

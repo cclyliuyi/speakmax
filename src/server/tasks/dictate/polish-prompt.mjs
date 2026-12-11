@@ -146,7 +146,7 @@ export function polishInput(transcript, context = null, corrections = [], segmen
     formatCorrectionsBlock(corrections, { transcript }),
   ].filter(Boolean);
   if (blocks.length === 0) return base;
-  return `${blocks.join("\n\n")}\n\n上面是用户当前光标上下文、近期前文、关联术语或历史易错映射（仅供参考，帮助按语境纠正同音词、错听词、人名、术语与输出语域；绝不能输出上下文或前文里原本的文字）。\n\n${base}`;
+  return `${blocks.join("\n\n")}\n\n上面是用户当前光标上下文、近期前文、关联术语、历史易错映射或格式偏好（仅供参考，帮助判断用词和格式；不要复述上下文或前文）。\n\n${base}`;
 }
 
 /**

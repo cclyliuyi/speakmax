@@ -105,6 +105,7 @@ contextBridge.exposeInMainWorld("speakmax", {
   setContextAware: (on) => ipcRenderer.invoke("setup:set-context-aware", on),
   // 贴字后自动记录手动改错的新词到词典：开 / 关
   setAutoLearn: (on) => ipcRenderer.invoke("setup:set-auto-learn", on),
+  resetWritingStyle: () => ipcRenderer.invoke("setup:reset-writing-style"),
   // 混合模式下纯净短句免二跳快贴：开 / 关
   setFastShortPaste: (on) => ipcRenderer.invoke("setup:set-fast-short-paste", on),
   // 跨时间语义共振：开关、笔记文件夹只读授权与索引管理

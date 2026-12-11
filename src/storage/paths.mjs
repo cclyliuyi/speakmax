@@ -96,6 +96,7 @@ export function resolvePaths(env = process.env, userHome = homedir(), platform =
     vocabularyFile: join(home, "vocabulary.json"),
     /** 贴字后学到的“听错 → 改对”映射（storage/corrections.mjs）：只存在本机 */
     correctionsFile: join(home, "corrections.json"),
+    writingStyleFile: join(home, "writing-style.json"),
     historyDb: join(home, "data", "history.db"),
     /** 跨时间语义共振的轻量向量与笔记索引（memory/store.mjs）：独立建库，不碰用户自己的笔记目录 */
     memoryDb: join(home, "data", "memory.db"),

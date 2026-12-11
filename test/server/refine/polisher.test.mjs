@@ -69,6 +69,17 @@ test("原文交给模型，成品照样经过收尾（繁转简、去句末句�
   assert.equal(requests[0].user, polishInput("这个 bug 我我看了一下"));
 });
 
+test("润色在静态缓存前缀之外应用已学句末标点，成品保留该标点", async () => {
+  const { client, requests } = fakeClient({ text: "已经看过了。", problem: null, usage: USAGE });
+  const result = await polisherWith(client).polish("已经看过了", {
+    task: DICTATION,
+    context: { app: "WeChat.exe", writingStyle: { period: "keep" } },
+  });
+  assert.equal(result.text, "已经看过了。");
+  assert.equal(requests[0].system, POLISH_PROMPT);
+  assert.match(requests[0].user, /保留.*句末句号/);
+});
+
 test("词典：接在润色提示词最后、一行一个，说的是按原文里读音相近的写法改；词典是空的时提示词一字不差", () => {
   assert.equal(polishPromptWith([]), POLISH_PROMPT);
   const prompt = polishPromptWith(["Runzo", "埋点"]);

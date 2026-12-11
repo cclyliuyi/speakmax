@@ -108,7 +108,7 @@ export function createPolisher({
         if (task.id === "dictate" && !reply.text?.trim()) {
           throw new LocalizedError(msg("model.unfinished", { provider: endpoint.name, reason: "empty" }));
         }
-        return task.polish.finish(reply.text ?? "", transcript);
+        return task.polish.finish(reply.text ?? "", transcript, context?.writingStyle);
       } catch (error) {
         throw described(error);
       }

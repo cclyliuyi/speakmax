@@ -45,6 +45,7 @@ const needProblem = (need) =>
 /** 交给任务的参数：翻译照这条原来的目标语言，听写照现在设置里的成品字形 */
 const parametersOf = (row, settings) =>
   row.kind === "translate" ? { output_language: row.outputLanguage } : { output_script: settings.outputScript.value };
+const canPolishText = (row) => row.kind === "dictate" && row.status === "completed" && Boolean(row.refinedText?.trim());
 
 /**
  * 历史里一条记录的录音：记录在、录音文件也在才有。回放和重跑共用
@@ -139,6 +140,7 @@ export function createRerun({
       };
       return {
         mode: current.mode.value,
+        canPolishText: canPolishText(row),
         modes: Object.fromEntries(
           Object.entries(CHOICES).map(([mode, fields]) => [
             mode,
@@ -166,7 +168,7 @@ export function createRerun({
      * @param {{ id: string, mode: string, settings?: Record<string, string> }} request
      * @returns {Promise<{ ok: true, id: string } | { ok: false, problem: object }>}
      */
-    async run({ id, mode, settings: changes = {} }) {
+    async run({ id, mode, settings: changes = {}, polishText = false }) {
       let row;
       let file;
       let route;
@@ -174,16 +176,22 @@ export function createRerun({
       let apiKeys;
       try {
         ({ row, file } = recordingOf({ history, recordingsDir }, id));
+        if (polishText && (mode !== "local" || !canPolishText(row))) {
+          return { ok: false, problem: msg("rerun.noText") };
+        }
         const current = settings();
         const foreign = Object.keys(changes).find((name) => !CHOICES[mode]?.some((field) => field.name === name));
         if (foreign) throw new TypeError(`重跑时 ${mode} 方式换不了 ${foreign}`);
         route = routeOf(patchSettings(current, { mode, ...changes }), mode);
         const task = taskOf(row);
-        const [need] = needsOf(route, state());
+        const needs = needsOf(route, state());
+        const polishHop = polishText ? hopsOf(route).find(({ role }) => role === "polish") : null;
+        const need = polishHop ? needs.find(needOfHop(polishHop)) : needs[0];
         const problem = taskProblem(route, task) ?? (need ? needProblem(need) : null);
         if (problem) return { ok: false, problem };
         bound = task.bind(parametersOf(row, current));
-        apiKeys = Object.fromEntries(keyVendorsOf(route).map(({ id: vendor }) => [vendor, keys.keyOf(vendor)?.apiKey]));
+        const vendors = polishText ? [route.polish.vendor] : keyVendorsOf(route).map(({ id }) => id);
+        apiKeys = Object.fromEntries(vendors.map((vendor) => [vendor, keys.keyOf(vendor)?.apiKey]));
       } catch (error) {
         return { ok: false, problem: problemOf(error) };
       }
@@ -202,13 +210,14 @@ export function createRerun({
         from: id,
         to: entry.id,
         route: describeRoute(route),
+        polish_text: polishText,
         ms: Math.round(performance.now() - startedAt),
       });
       try {
         const result = await service.refineOnce({
           route,
           keys: apiKeys,
-          audio: readFileSync(file),
+          ...(polishText ? { transcript: row.refinedText } : { audio: readFileSync(file) }),
           task: bound,
           mimeType: "audio/webm",
           audioId: entry.id,

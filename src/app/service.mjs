@@ -8,6 +8,7 @@ import { LocalizedError, msg, problemOf } from "../i18n/index.mjs";
 import { findModel } from "../models/catalog.mjs";
 import { startTranscriber } from "../server/asr/start.mjs";
 import { createModeRefiner, describeRoute, keyVendorOf, usesLocalModel } from "../server/modes.mjs";
+import { createChatPolisher } from "../server/refine/polisher.mjs";
 import { startServer, WS_PATH } from "../server/server.mjs";
 
 /** 设置里的 localModelMemory 换成空闲多久释放（毫秒）："5m" 是五分钟；常驻（resident）是 null */
@@ -49,6 +50,8 @@ export async function startService({
   vocabularyAffinity = () => ({}),
   recordVocabularyAffinity = () => {},
   corrections = () => [],
+  autoLearn = () => false,
+  writingStyleFor = () => null,
   recallNoteEntities = null,
   warmNoteEntities = null,
   livePreview: initialLivePreview = true,
@@ -263,8 +266,20 @@ export async function startService({
         busy++;
         clearTimeout(idleTimer);
         try {
+          const captureAsrText =
+            options.interactive && options.task.id === "dictate" && route.mode === "local" && autoLearn();
+          let writingStyle;
+          if (captureAsrText) {
+            try {
+              writingStyle = writingStyleFor(options.context);
+            } catch (error) {
+              log.warn("writing_style_unreadable", { audio_id: options.audioId, error: error?.code ?? error?.name });
+            }
+          }
           return await refiner.refine(audio, {
             ...options,
+            ...(captureAsrText ? { captureAsrText } : {}),
+            ...(writingStyle ? { context: { ...options.context, writingStyle } } : {}),
             ...(fastShortPaste ? { fastShortPaste: true } : {}),
           });
         } finally {
@@ -456,7 +471,29 @@ export async function startService({
      *   audioId?: string | null, vocabulary?: readonly string[] }} options
      * @returns {Promise<{ text: string, source: string | null }>}
      */
-    async refineOnce({ route: tried, keys = {}, audio, task, mimeType, audioId = null, vocabulary = [] }) {
+    async refineOnce({
+      route: tried,
+      keys = {},
+      audio,
+      task,
+      mimeType,
+      audioId = null,
+      vocabulary = [],
+      transcript = null,
+    }) {
+      if (transcript !== null) {
+        const polisher = await createChatPolisher({
+          choice: tried.polish,
+          customUrl: tried.customUrl,
+          customParams: tried.customParams,
+          apiKey: keys[tried.polish.vendor],
+          log,
+          onCall: onModelCall,
+        });
+        const result = await polisher.polish(transcript, { task, audioId, vocabulary });
+        if (task.polish.check?.(result.text, transcript)) throw new LocalizedError(msg("rerun.emptyOrChanged"));
+        return result;
+      }
       const borrowed = usesLocalModel(route) && route.transcriber === tried.transcriber;
       const temporary =
         usesLocalModel(tried) && !borrowed
