@@ -240,13 +240,18 @@ function handleConnection(
     if (typeof refiner.preview !== "function") return;
     if (current.definition.id !== "dictate") return;
     if (current.chunkCount === 0) return;
-    // 词典一次录音读一次：每块都读没必要，文件坏了还会每块记一条警告
+    // 词典、纠错和亲和度一次录音读一次：每块都读没必要，文件坏了还会每块记一条警告
     current.previewVocabulary ??= vocabularyFor(current.audioId);
+    current.previewCorrections ??= correctionsFor(current.audioId);
+    current.previewAffinity ??= affinityFor(current.audioId);
     previewPending = {
       current,
       audio: current.merge(),
       mimeType: current.mimeType,
       vocabulary: current.previewVocabulary,
+      corrections: current.previewCorrections,
+      affinity: current.previewAffinity,
+      context: current.context,
       // 这一块到的时候的任务：要繁体的话转字形这一步在任务的收尾里，预览也得按同一份来
       task: current.task,
     };
@@ -263,6 +268,9 @@ function handleConnection(
         mimeType: job.mimeType,
         audioId: job.current.audioId,
         vocabulary: job.vocabulary,
+        ...(job.context ? { context: job.context } : {}),
+        ...(job.corrections?.length > 0 ? { corrections: job.corrections } : {}),
+        ...(job.affinity && Object.keys(job.affinity).length > 0 ? { affinity: job.affinity } : {}),
         task: job.task,
       });
       // 跑这段时间里录音结束了、换了新的一次、或者切成了语音翻译：这份文字已经过时，不发

@@ -16,6 +16,77 @@ const SILENT_PEAK = 0.005;
 const SPEECH_PAD_SECONDS = 0.15;
 /** 句中超过 1.2 秒的连续纯静音（思考停顿）直接切开剔除，所有本地模型（无论有无 maxSeconds）均受益 */
 const LONG_PAUSE_SECONDS = 1.2;
+/** 说话期 VAD 增量切句定稿：至少累积 1.0 秒有效人声后，遇到 >= 550 ms 自然句间静音即在静音中点切句定稿 */
+const VAD_MIN_CLAUSE_SPEECH_SECONDS = 1.0;
+const VAD_CLAUSE_PAUSE_SECONDS = 0.55;
+const VAD_LIVE_TAIL_GUARD_SECONDS = 0.25;
+
+/**
+ * 在录音进行中从 fromSample 起向后扫描已完成分句的 VAD 静音切点：
+ * 每个切点前至少有 1.0s 有效人声，切在 >= 550ms 静音段的中点（双侧均自然保留 >= 275ms > 150ms 软边缓冲），
+ * 且距离当前流末尾至少留 250ms 余量以免切在刚开口的气音边缘。
+ * @param {Float32Array} samples
+ * @param {number} sampleRate
+ * @param {number} [fromSample]
+ * @returns {number[]} 新增的样本切点下标列表
+ */
+export function findVadClauseCuts(samples, sampleRate, fromSample = 0) {
+  if (!samples || samples.length === 0) return [];
+  const frame = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
+  const startFrame = Math.max(0, Math.floor(fromSample / frame));
+  const totalFrames = Math.floor(samples.length / frame);
+  if (totalFrames - startFrame < 10) return [];
+
+  const minSpeechFrames = Math.max(1, Math.round(VAD_MIN_CLAUSE_SPEECH_SECONDS / FRAME_SECONDS));
+  const minPauseFrames = Math.max(2, Math.round(VAD_CLAUSE_PAUSE_SECONDS / FRAME_SECONDS));
+  const padSamples = Math.round(SPEECH_PAD_SECONDS * sampleRate);
+  const tailGuardSamples = Math.round(VAD_LIVE_TAIL_GUARD_SECONDS * sampleRate);
+
+  const cuts = [];
+  let speechFrames = 0;
+  let quietStart = -1;
+
+  const tryCommitPause = (qStart, qEnd) => {
+    const pauseFrames = qEnd - qStart;
+    if (speechFrames < minSpeechFrames || pauseFrames < minPauseFrames) return false;
+    const pauseStartSample = qStart * frame;
+    const pauseEndSample = Math.min(samples.length, qEnd * frame);
+    const mid = Math.round((pauseStartSample + pauseEndSample) / 2);
+    const cut = Math.max(pauseStartSample + padSamples, Math.min(pauseEndSample - padSamples, mid));
+    if (samples.length - cut < tailGuardSamples) return false;
+    cuts.push(cut);
+    speechFrames = 0;
+    return true;
+  };
+
+  for (let f = startFrame; f < totalFrames; f += 1) {
+    const s = f * frame;
+    const e = Math.min(samples.length, s + frame);
+    let active = false;
+    for (let i = s; i < e; i += 1) {
+      if (Math.abs(samples[i]) >= SILENT_PEAK) {
+        active = true;
+        break;
+      }
+    }
+    if (active) {
+      if (quietStart !== -1) {
+        tryCommitPause(quietStart, f);
+        quietStart = -1;
+      }
+      speechFrames += 1;
+    } else if (speechFrames > 0 && quietStart === -1) {
+      quietStart = f;
+    }
+  }
+
+  // 若当前块刚好停在一段足够长的句尾静音里（如用户说完第一句正在停顿思考），满足尾部余量也可提前定稿
+  if (quietStart !== -1) {
+    tryCommitPause(quietStart, totalFrames);
+  }
+
+  return cuts;
+}
 
 /** 这一段是不是静音（空的也算） */
 export function isSilent(samples) {

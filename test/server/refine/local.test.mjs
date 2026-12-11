@@ -379,3 +379,87 @@ test("开口预热与短句免二跳快贴：prepare 触发二跳连接预热；
     assert.equal(p.seen.polished.length, 1, `expected Hop 2 polish for: ${risky}`);
   }
 });
+
+test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完成分句，松开热键后仅转写最后尾句且零重复重算", async () => {
+  const RATE = 16_000;
+  const makeTone = (sec, amp = 0.25) =>
+    Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) =>
+      amp === 0 ? 0 : amp * Math.sin((2 * Math.PI * 440 * i) / RATE),
+    );
+  const concatF32 = (...arrays) => {
+    const out = new Float32Array(arrays.reduce((s, a) => s + a.length, 0));
+    let off = 0;
+    for (const a of arrays) {
+      out.set(a, off);
+      off += a.length;
+    }
+    return out;
+  };
+
+  // 三段式长句口述：
+  // 阶段 1 (3.4s): 2.2s 人声 + 0.7s 停顿 + 0.5s 下一句开头
+  // 阶段 2 (6.5s): + 1.7s 人声 + 0.7s 停顿 + 0.7s 第三句开头
+  // 阶段 3 停口 (7.5s): + 1.0s 第三句收尾
+  const s1 = concatF32(makeTone(2.2), makeTone(0.7, 0), makeTone(0.5));
+  const s2 = concatF32(s1, makeTone(1.7), makeTone(0.7, 0), makeTone(0.7));
+  const s3 = concatF32(s2, makeTone(1.0));
+
+  const buffers = new Map([
+    ["chunk1", s1],
+    ["chunk2", s2],
+    ["final", s3],
+  ]);
+
+  const transcribeCalls = [];
+  const polishedInputs = [];
+  const refiner = createLocalRefiner({
+    decode: async (buf) => buffers.get(buf.toString("utf8")),
+    transcriber: {
+      async transcribe(samples) {
+        const sec = Math.round((samples.length / RATE) * 100) / 100;
+        transcribeCalls.push(sec);
+        if (sec >= 2.3 && sec <= 2.8) return { text: "第一点性能要稳，" };
+        if (sec >= 2.3 && sec <= 3.1) return { text: "第二点回滚要快，" };
+        if (sec < 1.0) return { text: "暂定半句" };
+        return { text: "明天上线。" };
+      },
+    },
+    polisher: {
+      async warmUp() {},
+      async polish(text) {
+        polishedInputs.push(text);
+        return { text: `润色后：${text}`, source: null };
+      },
+    },
+    log: recordingLog(),
+  });
+
+  // 区分第 1 句（~2.55s）和第 2 句（~2.9s）：让第 2 句稍长一点方便假转写器按时长分辨
+  const p1 = await refiner.preview(Buffer.from("chunk1"), {
+    mimeType: "audio/webm",
+    audioId: "vad-session-1",
+    task: DICTATION,
+  });
+  assert.match(p1.text, /第一点性能要稳/);
+
+  const p2 = await refiner.preview(Buffer.from("chunk2"), {
+    mimeType: "audio/webm",
+    audioId: "vad-session-1",
+    task: DICTATION,
+  });
+  assert.match(p2.text, /第一点性能要稳/);
+
+  const callsBeforeStop = transcribeCalls.length;
+  const finalOut = await refiner.refine(Buffer.from("final"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    audioId: "vad-session-1",
+  });
+
+  // 松开热键后只跑了最后 1 次尾句转写（约 1.7~2.1s），绝不重新转写整段 7.5s 音频！
+  assert.equal(transcribeCalls.length - callsBeforeStop, 1);
+  const tailSec = transcribeCalls.at(-1);
+  assert.ok(tailSec < 2.5, `expected post-stop ASR only on short tail (<2.5s), got ${tailSec}s`);
+  assert.match(polishedInputs[0], /^第一点性能要稳，.*明天上线。$/);
+  assert.match(finalOut.text, /^润色后：第一点性能要稳，/);
+});

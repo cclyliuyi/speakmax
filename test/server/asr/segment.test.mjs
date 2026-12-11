@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSilent, joinTexts, planWindows, splitPoints } from "../../../src/server/asr/segment.mjs";
+import { findVadClauseCuts, isSilent, joinTexts, planWindows, splitPoints } from "../../../src/server/asr/segment.mjs";
 
 const RATE = 16_000;
 /** 一段"录音"：说话（440 Hz 的音）和停顿（静音）交替，单位秒 */
@@ -110,4 +110,25 @@ test("全模型静音裁剪：无 maxSeconds 上限的模型也会裁掉首尾�
   // 有效语音 4.5s + 两段前后各 0.15s 软边 ≈ 5.1s，远小于原始 12.0s
   assert.ok(totalEvaluated <= 5.5 * RATE, `裁剪后仅送 ${totalEvaluated / RATE} 秒`);
   assert.ok(windows[0][0] >= 1.8 * RATE && windows[0][0] <= 1.9 * RATE, "前导保留约 150ms 软边");
+});
+
+test("findVadClauseCuts：说话期间检测 >=550ms 的自然句间停顿并在停顿中点切句，保留双侧 >=150ms 软边且不切短间隙", () => {
+  // 2.0s 说话 + 0.25s 词间短停顿（不切）+ 1.5s 说话 + 0.7s 句间停顿（切点 1）+ 2.0s 说话 + 0.7s 句间停顿（切点 2）+ 1.0s 尾句
+  const samples = speech([
+    ["talk", 2.0],
+    ["quiet", 0.25],
+    ["talk", 1.5],
+    ["quiet", 0.7],
+    ["talk", 2.0],
+    ["quiet", 0.7],
+    ["talk", 1.0],
+  ]);
+  const cuts = findVadClauseCuts(samples, RATE, 0);
+  assert.equal(cuts.length, 2);
+  // 第一个切点落在 [3.75s + 0.15s, 4.45s - 0.15s] = [3.90s, 4.30s]
+  assert.ok(cuts[0] >= 3.9 * RATE && cuts[0] <= 4.3 * RATE, `cut1=${cuts[0] / RATE}s`);
+  // 第二个切点落在 [6.45s + 0.15s, 7.15s - 0.15s] = [6.60s, 7.00s]
+  assert.ok(cuts[1] >= 6.6 * RATE && cuts[1] <= 7.0 * RATE, `cut2=${cuts[1] / RATE}s`);
+  // 增量从 cuts[0] 往后扫时只返回新增的切点
+  assert.deepEqual(findVadClauseCuts(samples, RATE, cuts[0]), [cuts[1]]);
 });

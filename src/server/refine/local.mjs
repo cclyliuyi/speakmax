@@ -3,6 +3,7 @@ import { findModel } from "../../models/catalog.mjs";
 import { matchCorrectionsForTranscript } from "../../storage/corrections.mjs";
 import { findPhoneticVocabularyHints } from "../../vocabulary/phonetics.mjs";
 import { orderTermsForPrompt, rankVocabularyForContext } from "../../vocabulary/rank.mjs";
+import { findVadClauseCuts, isSilent, joinTexts } from "../asr/segment.mjs";
 import { SPEECH_SAMPLE_RATE } from "../audio/pcm.mjs";
 import { toSpeech } from "../audio/transcode.mjs";
 import { ModelError } from "../providers/errors.mjs";
@@ -33,6 +34,8 @@ import { ModelError } from "../providers/errors.mjs";
  * 停口时还得等它跑完），悬浮条上也只放得下最近两行
  */
 const PREVIEW_SECONDS = 8;
+const PREVIEW_DISPLAY_MAX_CHARS = 48;
+const MAX_CLAUSE_SESSIONS = 8;
 const FAST_SHORT_MAX_SECONDS = 3.5;
 const FAST_SHORT_MAX_CHARS = 12;
 const FILLER_OR_SELF_EDIT =
@@ -82,6 +85,41 @@ export function canFastPasteShortTranscript(
 }
 
 export function createLocalRefiner({ transcriber, polisher, log, model, onCall = () => {}, decode = toSpeech }) {
+  /** 说话期 VAD 增量切句定稿状态表（audioId → 已定稿样本偏移与分句文本），与正式转写共享零重算 */
+  const clauseSessions = new Map();
+
+  function getOrCreateClauseSession(audioId) {
+    let state = clauseSessions.get(audioId);
+    if (!state) {
+      if (clauseSessions.size >= MAX_CLAUSE_SESSIONS) {
+        const oldestKey = clauseSessions.keys().next().value;
+        clauseSessions.delete(oldestKey);
+      }
+      state = {
+        committedOffset: 0,
+        committedParts: [],
+        committedTranscribeMs: 0,
+        lastAudio: null,
+        lastSamples: null,
+      };
+      clauseSessions.set(audioId, state);
+    }
+    return state;
+  }
+
+  function rankForFirstHop(vocabulary, context, corrections, affinity) {
+    const activeModelId = transcriber?.model ?? model;
+    const modelMaxChars = activeModelId ? (findModel(activeModelId)?.vocabulary?.maxChars ?? null) : null;
+    const hasAffinity = Boolean(affinity && Object.keys(affinity).length > 0);
+    return vocabulary.length > 0 && (context !== null || corrections.length > 0 || hasAffinity)
+      ? rankVocabularyForContext(vocabulary, context, {
+          budgetChars: Number.isFinite(modelMaxChars) ? modelMaxChars : null,
+          correctionTargets: corrections.map((pair) => pair.to),
+          affinity,
+        })
+      : vocabulary;
+  }
+
   /** 两跳之外的失败（解不开录音、本地转写出错）也报成 ModelError，服务端按同一套规矩告诉用户 */
   const failed = (problem, error) =>
     new ModelError({ kind: "other", problem, detail: String(error?.message ?? error), origin: error?.stack });
@@ -120,21 +158,84 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
     },
 
     /**
-     * 录音时先听一眼：解开到现在为止的录音，只转写最近 PREVIEW_SECONDS 秒，前面截掉了就在开头加省略号。
-     * 不润色、不记账、不写历史，也不算成品：服务端每来一块试一次，文字随时会被下一次取代，出错就丢掉
-     * @param {Buffer} audio 到现在为止累积的录音
-     * @param {{ mimeType: string, signal?: AbortSignal, vocabulary?: readonly string[], task?: object }} [options]
-     *   task：这一次的任务（../tasks 的 bind 回的）。字形在任务的收尾里转（dictate 要繁体时），
-     *   暂定文字也走同一步，不然繁体的用户在悬浮条上先看到一片简体
-     * @returns {Promise<{ text: string }>}
+     * 录音时边说边听（合一预览 + VAD 句间增量定稿）：
+     * - 未提供 audioId 时保持无状态最近 8 秒预览；
+     * - 提供 audioId 时，检测到 >= 550ms 的自然句间停顿立即把已完成分句正式转写并存入定稿缓存，
+     *   未定稿的活跃尾句仅预览最近 8 秒；松开热键后 refine() 直接复用全部已定稿分句、仅转最后尾句。
      */
-    async preview(audio, { mimeType, signal, vocabulary = [], task = null } = {}) {
+    async preview(
+      audio,
+      {
+        mimeType,
+        signal,
+        audioId = null,
+        vocabulary = [],
+        context = null,
+        corrections = [],
+        affinity = null,
+        task = null,
+      } = {},
+    ) {
       const samples = await decode(audio, mimeType);
       const window = PREVIEW_SECONDS * SPEECH_SAMPLE_RATE;
-      const recent = samples.length > window ? samples.slice(-window) : samples;
-      const { text } = await transcriber.transcribe(recent, { signal, vocabulary });
-      const shown = task?.transcribe ? task.transcribe.finish(text).text : text;
-      return { text: recent !== samples && shown ? `…${shown}` : shown };
+      const rankedVocabulary = rankForFirstHop(vocabulary, context, corrections, affinity);
+
+      if (!audioId) {
+        const recent = samples.length > window ? samples.slice(-window) : samples;
+        const { text } = await transcriber.transcribe(recent, { signal, vocabulary: rankedVocabulary });
+        const shown = task?.transcribe ? task.transcribe.finish(text).text : text;
+        return { text: recent !== samples && shown ? `…${shown}` : shown };
+      }
+
+      const state = getOrCreateClauseSession(audioId);
+      // 若收到的录音比已定稿偏移还短（异常重开同 id），重置定稿游标
+      if (samples.length < state.committedOffset) {
+        state.committedOffset = 0;
+        state.committedParts = [];
+        state.committedTranscribeMs = 0;
+      }
+      state.lastAudio = audio;
+      state.lastSamples = samples;
+
+      const cuts = findVadClauseCuts(samples, SPEECH_SAMPLE_RATE, state.committedOffset);
+      for (const cut of cuts) {
+        const clauseSamples = samples.subarray(state.committedOffset, cut);
+        if (clauseSamples.length > 0 && !isSilent(clauseSamples)) {
+          const t0 = performance.now();
+          const { text: part } = await transcriber.transcribe(clauseSamples, {
+            signal,
+            audioId,
+            vocabulary: rankedVocabulary,
+          });
+          state.committedTranscribeMs += performance.now() - t0;
+          if (part.trim()) state.committedParts.push(part);
+        }
+        state.committedOffset = cut;
+      }
+
+      const tail = samples.subarray(state.committedOffset);
+      let tailText = "";
+      let tailTruncated = false;
+      if (tail.length > 0 && !isSilent(tail)) {
+        const recent = tail.length > window ? tail.slice(-window) : tail;
+        tailTruncated = recent !== tail;
+        ({ text: tailText } = await transcriber.transcribe(recent, { signal, vocabulary: rankedVocabulary }));
+      }
+
+      const rawCombined = joinTexts([
+        ...state.committedParts,
+        ...(tailText ? [tailTruncated && state.committedParts.length > 0 ? `…${tailText}` : tailText] : []),
+      ]);
+      const converted = task?.transcribe ? task.transcribe.finish(rawCombined).text : rawCombined;
+      if (!converted) return { text: "" };
+      const chars = [...converted];
+      if (chars.length > PREVIEW_DISPLAY_MAX_CHARS) {
+        return { text: `…${chars.slice(-PREVIEW_DISPLAY_MAX_CHARS).join("")}` };
+      }
+      if (state.committedOffset === 0 && tailTruncated) {
+        return { text: `…${converted}` };
+      }
+      return { text: converted };
     },
 
     /**
@@ -158,33 +259,53 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       },
     ) {
       const startedAt = performance.now();
+      const cached = audioId ? clauseSessions.get(audioId) : null;
+      if (audioId) clauseSessions.delete(audioId);
+
       let samples;
       try {
-        samples = await decode(audio, mimeType);
+        if (
+          cached?.lastSamples &&
+          cached.lastAudio &&
+          Buffer.isBuffer(audio) &&
+          Buffer.isBuffer(cached.lastAudio) &&
+          audio.length === cached.lastAudio.length &&
+          Buffer.compare(audio, cached.lastAudio) === 0
+        ) {
+          samples = cached.lastSamples;
+        } else {
+          samples = await decode(audio, mimeType);
+        }
       } catch (error) {
         throw failed(error?.problem ?? msg("local.undecodable", { reason: problemOf(error) }), error);
       }
       const decodedAt = performance.now();
       // 仅对第一跳（受限热词窗口）按光标上下文、领域亲和画像及历史纠错目标词动态排序（置顶区限 25% 预算防长词挤占）；
       // 第二跳整理大模型严格沿用只追加 stableVocabulary 顺序以保证提示词前缀稳定、命中 prompt cache。
-      const activeModelId = transcriber?.model ?? model;
-      const modelMaxChars = activeModelId ? (findModel(activeModelId)?.vocabulary?.maxChars ?? null) : null;
-      const hasAffinity = Boolean(affinity && Object.keys(affinity).length > 0);
-      const rankedVocabulary =
-        vocabulary.length > 0 && (context !== null || corrections.length > 0 || hasAffinity)
-          ? rankVocabularyForContext(vocabulary, context, {
-              budgetChars: Number.isFinite(modelMaxChars) ? modelMaxChars : null,
-              correctionTargets: corrections.map((pair) => pair.to),
-              affinity,
-            })
-          : vocabulary;
+      const rankedVocabulary = rankForFirstHop(vocabulary, context, corrections, affinity);
+      const canReuseCommitted = Boolean(
+        cached && cached.committedOffset > 0 && cached.committedOffset <= samples.length,
+      );
       let transcript;
       try {
-        ({ text: transcript } = await transcriber.transcribe(samples, {
-          signal,
-          audioId,
-          vocabulary: rankedVocabulary,
-        }));
+        if (canReuseCommitted) {
+          const tailSamples = samples.subarray(cached.committedOffset);
+          let tailText = "";
+          if (tailSamples.length > 0 && !isSilent(tailSamples)) {
+            ({ text: tailText } = await transcriber.transcribe(tailSamples, {
+              signal,
+              audioId,
+              vocabulary: rankedVocabulary,
+            }));
+          }
+          transcript = joinTexts([...cached.committedParts, tailText]);
+        } else {
+          ({ text: transcript } = await transcriber.transcribe(samples, {
+            signal,
+            audioId,
+            vocabulary: rankedVocabulary,
+          }));
+        }
       } catch (error) {
         // 云端转写已经分好类了（key 不对、暂时够不着……），原样往上交
         if (error instanceof ModelError) throw error;
@@ -194,7 +315,11 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         throw failed(problem, error);
       }
       const transcribedAt = performance.now();
-      if (model) record(audioId, Math.round(transcribedAt - decodedAt));
+      const postStopTranscribeMs = Math.round(transcribedAt - decodedAt);
+      const totalTranscribeMs = Math.round(
+        postStopTranscribeMs + (canReuseCommitted ? cached.committedTranscribeMs : 0),
+      );
+      if (model) record(audioId, totalTranscribeMs);
       const audioSeconds = samples.length / SPEECH_SAMPLE_RATE;
       if (!polisher) {
         // 只记长度和耗时：原文是用户说的话
