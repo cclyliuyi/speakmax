@@ -65,27 +65,29 @@ describe("context helpers", () => {
   it("tracks 3-minute rolling dictations per window, deduplicates against context.before, and expires after TTL", () => {
     let clock = 1_000_000;
     const mem = createRollingContextMemory({ now: () => clock });
-    const wechatWin = { app: "WeChat.exe", title: "项目群" };
-    const codeWin = { app: "Code.exe", title: "index.mjs" };
+    const wechatWin = { app: "WeChat.exe", title: "项目群", window: 42, fieldId: "editor-a" };
+    const codeWin = { app: "Code.exe", title: "index.mjs", window: 43, fieldId: "editor" };
 
     mem.record(wechatWin, "第一点是接口鉴权必须加签名。");
     clock += 20_000;
     mem.record(wechatWin, "第二点是超时熔断设成 15 毫秒。");
 
     // 同一聊天窗口输入框已回车清空（before 为空）：召回最近两条前文辅助指代消歧与列表续接
-    assert.deepEqual(mem.recall({ app: "WeChat.exe", title: "项目群", before: "" }), [
+    assert.deepEqual(mem.recall({ ...wechatWin, before: "" }), [
       "第一点是接口鉴权必须加签名。",
       "第二点是超时熔断设成 15 毫秒。",
     ]);
 
     // 若编辑器 UIA 已经读到了某条原文，不再重复塞进近期前文
-    assert.deepEqual(
-      mem.recall({ app: "WeChat.exe", title: "项目群", before: "前面写了：第二点是超时熔断设成 15 毫秒。" }),
-      ["第一点是接口鉴权必须加签名。"],
-    );
+    assert.deepEqual(mem.recall({ ...wechatWin, before: "前面写了：第二点是超时熔断设成 15 毫秒。" }), [
+      "第一点是接口鉴权必须加签名。",
+    ]);
 
     // 不同窗口互不串台
     assert.deepEqual(mem.recall(codeWin), []);
+    assert.deepEqual(mem.recall({ ...wechatWin, fieldId: "editor-b" }), []);
+    assert.deepEqual(mem.recall({ app: "WeChat.exe", title: "项目群", window: 42 }), []);
+    assert.doesNotMatch(formatContextBlock(wechatWin), /editor-a|42/);
 
     // 超过 3 分钟自动过期
     clock += 181_000;

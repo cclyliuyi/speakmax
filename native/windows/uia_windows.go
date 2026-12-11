@@ -4,7 +4,7 @@ package main
 // 下标照 mingw-w64 的 uiautomationclient.h（2026-10-22 的 master）里各接口的 Vtbl 结构数的，前三个是 IUnknown 的
 // QueryInterface、AddRef、Release：
 //   IUIAutomation                 8 GetFocusedElement、14 get_ControlViewWalker
-//   IUIAutomationElement          14 GetCurrentPatternAs、21 get_CurrentControlType、35 get_CurrentIsPassword
+//   IUIAutomationElement          4 GetRuntimeId、14 GetCurrentPatternAs、21 get_CurrentControlType、35 get_CurrentIsPassword
 //   IUIAutomationTreeWalker       3 GetParentElement
 //   IUIAutomationValuePattern     4 get_CurrentValue、5 get_CurrentIsReadOnly
 //   IUIAutomationTextPattern      5 GetSelection、7 get_DocumentRange
@@ -115,8 +115,8 @@ func takeBSTR(bstr uintptr) string {
 	return string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(bstr)), n)))
 }
 
-// 一维 double 的 SAFEARRAY 读成切片，读完销毁
-func takeDoubles(array uintptr) []float64 {
+// 复制一维 SAFEARRAY，在释放 COM 缓冲后也能使用结果
+func takeArray[T float64 | int32](array uintptr) []T {
 	if array == 0 {
 		return nil
 	}
@@ -137,7 +137,7 @@ func takeDoubles(array uintptr) []float64 {
 		return nil
 	}
 	defer procSafeArrayUnaccessData.Call(array)
-	return append([]float64(nil), unsafe.Slice((*float64)(unsafe.Pointer(data)), count)...)
+	return append([]T(nil), unsafe.Slice((*T)(unsafe.Pointer(data)), count)...)
 }
 
 // UIA 读到的：选中的文字、各段的外接矩形
@@ -260,7 +260,7 @@ func readRange(item comPtr) (string, []float64) {
 	var array uintptr
 	var rects []float64
 	if hr, _, _ := syscall.SyscallN(item.method(10), uintptr(item), uintptr(unsafe.Pointer(&array))); !failed(hr) {
-		rects = takeDoubles(array)
+		rects = takeArray[float64](array)
 	}
 	return text, rects
 }
@@ -399,6 +399,14 @@ func readFocusedContext(automation comPtr, maxBefore, maxAfter int) (focusContex
 		}
 	}
 	ctx.Editable = editable
+	if editable {
+		var runtimeID uintptr
+		if hr, _, _ := syscall.SyscallN(focused.method(4), uintptr(focused), uintptr(unsafe.Pointer(&runtimeID))); !failed(hr) {
+			if parts := takeArray[int32](runtimeID); len(parts) > 0 {
+				ctx.FieldID = fmt.Sprint(parts)
+			}
+		}
+	}
 
 	if text := textPatternNear(automation, focused); text != 0 {
 		defer text.release()

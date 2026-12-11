@@ -571,6 +571,7 @@ export default {
 
   delivery: {
     asrFallback: "Polishing is unavailable. Pasted the local transcript.",
+    targetChanged: "The input target changed. Text copied to the clipboard.",
     silent: "Didn't hear anything",
     noAccessibility: "No Accessibility access: text copied, press ⌘V to paste",
     pasteFailed: "Couldn't paste: text copied, press ⌘V to paste",

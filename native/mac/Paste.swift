@@ -83,8 +83,13 @@ private func postCommandV() {
 }
 
 /// 排进剪贴板的活里：等着还原的那一会儿也占着，模拟 ⌘C 插不进来
-func paste(id: Int, text: String) {
+func paste(id: Int, text: String, targetWindow: Int?) {
     clipboardJobs.add { finished in
+        // macOS 上上下文的 window 字段是前台应用 PID。
+        if let targetWindow, NSWorkspace.shared.frontmostApplication.map({ Int($0.processIdentifier) }) != targetWindow {
+            emit(["event": "pasted", "id": id, "ok": false, "reason": "target_changed"])
+            return finished()
+        }
         let pasteboard = NSPasteboard.general
         guard AXIsProcessTrusted() else {
             // 没有辅助功能权限时模拟按键不会生效。把文字留在剪贴板里，让用户自己按 ⌘V

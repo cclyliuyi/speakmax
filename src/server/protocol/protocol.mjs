@@ -18,6 +18,7 @@ export const ClientType = Object.freeze({
   CHUNK_INFO: "set_audio_chunk_info",
   END: "end_audio",
   CANCEL: "cancel_audio",
+  DELIVERED: "confirm_audio_delivery",
 });
 
 export const ServerType = Object.freeze({
@@ -117,6 +118,7 @@ const PARSERS = new Map([
   ],
   [ClientType.END, (message) => ({ type: ClientType.END, audioId: audioIdOf(message) })],
   [ClientType.CANCEL, (message) => ({ type: ClientType.CANCEL, audioId: audioIdOf(message) })],
+  [ClientType.DELIVERED, (message) => ({ type: ClientType.DELIVERED, audioId: audioIdOf(message) })],
 ]);
 
 /** 解析并校验一条文本消息，只留下服务端用得到的字段 */

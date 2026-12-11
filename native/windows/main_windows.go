@@ -306,9 +306,9 @@ func probe(id int, combo binding) []event {
 
 // 存剪贴板 → 写入文字 → 模拟 Ctrl+V → 等一会儿 → 还原剪贴板。只有粘贴这一条路，同 macOS 版。
 // 排在剪贴板的活里（clipboardJobs）：等的那一会儿也占着，取选区的模拟复制插不进来
-func paste(id int, text string) {
+func paste(id int, text string, targetWindow uint64) {
 	var finish func()
-	onUIThreadWait(func() { finish = startPaste(id, text) })
+	onUIThreadWait(func() { finish = startPaste(id, text, targetWindow) })
 	if finish == nil {
 		return
 	}
@@ -317,7 +317,14 @@ func paste(id int, text string) {
 }
 
 // 贴字的前半段（钩子线程上）：发了 Ctrl+V 的交回后半段（还原、报 pasted），没发出去的当场报完、交回 nil
-func startPaste(id int, text string) func() {
+func startPaste(id int, text string, targetWindow uint64) func() {
+	if targetWindow != 0 {
+		foreground, _, _ := procGetForegroundWindow.Call()
+		if uint64(foreground) != targetWindow {
+			emit(event{"event": "pasted", "id": id, "ok": false, "reason": "target_changed"})
+			return nil
+		}
+	}
 	if foregroundBlocksInput() {
 		// 系统不让模拟的按键进管理员窗口，而且不报错。把文字留在剪贴板里，让用户自己按 Ctrl+V
 		if err := board.writeText(text, false); err != nil {
@@ -379,7 +386,7 @@ func handle(line []byte) {
 			return
 		}
 		id, text := *cmd.ID, *cmd.Text
-		clipboardJobs <- func() { paste(id, text) }
+		clipboardJobs <- func() { paste(id, text, cmd.TargetWindow) }
 	case "capture":
 		regions, outside, err := parseCapture(cmd)
 		if err != nil {

@@ -67,7 +67,8 @@ func contextEvent(
     editable: Bool,
     via: String,
     reason: String?,
-    ms: Int
+    ms: Int,
+    fieldID: String? = nil
 ) -> [String: Any] {
     var event: [String: Any] = [
         "event": "context",
@@ -83,6 +84,7 @@ func contextEvent(
         "ms": ms,
     ]
     if let reason { event["reason"] = reason }
+    if editable, reason == nil, let fieldID { event["field_id"] = fieldID }
     return event
 }
 
@@ -98,6 +100,23 @@ private func isSettable(_ element: AXUIElement, _ name: String) -> Bool {
     var settable = DarwinBoolean(false)
     guard AXUIElementIsAttributeSettable(element, name as CFString, &settable) == .success else { return false }
     return settable.boolValue
+}
+
+// 只在 contextQueue 使用。用 CFEqual 认回之前的控件，避免按窗口标题或 AX 角色猜测。
+private var knownFields: [(AXUIElement, String)] = []
+private var nextFieldID = 0
+
+private func fieldIdentity(_ element: AXUIElement) -> String {
+    if let index = knownFields.firstIndex(where: { CFEqual($0.0, element) }) {
+        let existing = knownFields.remove(at: index)
+        knownFields.append(existing)
+        return existing.1
+    }
+    nextFieldID += 1
+    let id = "\(getpid()):\(nextFieldID)"
+    knownFields.append((element, id))
+    if knownFields.count > 16 { knownFields.removeFirst() }
+    return id
 }
 
 func context(id: Int, before maxBefore: Int, after maxAfter: Int) {
@@ -142,6 +161,12 @@ func context(id: Int, before maxBefore: Int, after maxAfter: Int) {
             return
         }
         let element = rawEl as! AXUIElement
+        var elementPID: pid_t = 0
+        guard AXUIElementGetPid(element, &elementPID) == .success, elementPID == pid else {
+            emit(contextEvent(id: id, app: appName, title: title, window: Int(pid), before: "", selected: "", after: "",
+                              editable: false, via: "ax", reason: "target_changed", ms: elapsed()))
+            return
+        }
         AXUIElementSetMessagingTimeout(element, axContextTimeout)
 
         let role = axAttr(element, kAXRoleAttribute) as? String ?? ""
@@ -153,6 +178,7 @@ func context(id: Int, before maxBefore: Int, after maxAfter: Int) {
         }
 
         let editable = isSettable(element, kAXValueAttribute) || role == kAXTextFieldRole || role == kAXTextAreaRole
+        let fieldID = editable ? fieldIdentity(element) : nil
         if let value = axAttr(element, kAXValueAttribute) as? String {
             var location = value.utf16.count
             var length = 0
@@ -168,12 +194,12 @@ func context(id: Int, before maxBefore: Int, after maxAfter: Int) {
                                          maxBefore: clampedBefore, maxAfter: clampedAfter)
             emit(contextEvent(id: id, app: appName, title: title, window: Int(pid), before: split.before,
                               selected: split.selected, after: split.after, editable: editable, via: "ax",
-                              reason: nil, ms: elapsed()))
+                              reason: nil, ms: elapsed(), fieldID: fieldID))
             return
         }
 
         let selected = axAttr(element, kAXSelectedTextAttribute) as? String ?? ""
         emit(contextEvent(id: id, app: appName, title: title, window: Int(pid), before: "", selected: selected,
-                          after: "", editable: editable, via: "ax", reason: nil, ms: elapsed()))
+                          after: "", editable: editable, via: "ax", reason: nil, ms: elapsed(), fieldID: fieldID))
     }
 }

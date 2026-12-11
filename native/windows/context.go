@@ -14,6 +14,7 @@ type focusContext struct {
 	App      string
 	Title    string
 	Window   uint64
+	FieldID  string
 	Before   string
 	Selected string
 	After    string
@@ -44,6 +45,9 @@ func contextEvent(id int, c focusContext, windowClass string) event {
 	if c.Reason != "" {
 		e["reason"] = c.Reason
 		return e
+	}
+	if c.Editable && c.FieldID != "" {
+		e["field_id"] = c.FieldID
 	}
 	e["before"] = clipTailUTF16(c.Before, maxSelectionUnits)
 	e["selected"] = clipUTF16(c.Selected, maxSelectedContextUnits)

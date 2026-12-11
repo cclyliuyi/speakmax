@@ -1135,7 +1135,7 @@ async function main() {
   const delivery = createDelivery({
     recordingsDir: PATHS.recordingsDir,
     history,
-    paste: (text) => helper.paste(text),
+    paste: (text, options) => helper.paste(text, options),
     writeClipboard: (text) => clipboard.writeText(text),
     log,
   });
@@ -1387,7 +1387,7 @@ async function main() {
     log.info("delivered", { audio_id: payload.audioId, text_length: payload.text.length, notice: result.notice });
     historyChanged();
     e2e?.onFinished({ delivered: payload.text, notice: result.notice });
-    if (payload.kind === "dictate" && result.notice === null) {
+    if (payload.kind === "dictate" && result.pasted) {
       editTracker.track({ audioId: payload.audioId, text: payload.text });
       memory
         .onDelivered({

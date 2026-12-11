@@ -659,6 +659,7 @@ export default {
   "delivery": {
     "silent": "沒有聽到聲音",
     "asrFallback": "潤色暫不可用，已貼出本地識別原稿",
+    "targetChanged": "輸入目標已切換，文字已複製到剪貼簿",
     "noAccessibility": "沒有輔助功能權限：文字已複製，按 ⌘V 貼上",
     "pasteFailed": "沒能自動貼上：文字已複製，按 ⌘V 貼上",
     "elevated": "那個視窗是以管理員身份執行的，貼不進去：文字已複製，按 Ctrl+V 貼上"

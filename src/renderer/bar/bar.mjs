@@ -148,6 +148,7 @@ function start() {
     .then(async () => {
       if (!current.config?.contextAware || typeof window.speakmax.readContext !== "function") return;
       const context = await window.speakmax.readContext();
+      current.targetWindow = context?.window;
       await current.begun;
       if (session === current && !current.cancelled && context) voice.sendContext(context);
     })
@@ -242,7 +243,7 @@ async function stop() {
     const resultMark = performance.now();
     const result = await voice.finish({ durationSeconds: recorded.durationSeconds });
     const resultWaitMs = Math.round(performance.now() - resultMark);
-    const { notice } = await window.speakmax.deliver({
+    const { notice, pasted } = await window.speakmax.deliver({
       audioId: current.audioId,
       kind: current.feature.id,
       text: result.text,
@@ -250,10 +251,12 @@ async function stop() {
       stoppedAt,
       captureStopMs,
       resultWaitMs,
+      targetWindow: current.targetWindow,
       ...current.feature.delivered(current.state, result),
       durationSeconds: recorded.durationSeconds,
       audio: await audioBytesPromise,
     });
+    if (pasted) voice.confirmDelivery(current.audioId);
     dispatch({ type: "RESULT", message: notice });
   } catch (error) {
     console.error("这次听写失败", error);

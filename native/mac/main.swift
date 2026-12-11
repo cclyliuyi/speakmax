@@ -100,7 +100,8 @@ Thread.detachNewThread {
                 emit(["event": "error", "message": "paste 需要 id 和 text"])
                 continue
             }
-            DispatchQueue.main.async { paste(id: id, text: text) }
+            let targetWindow = object["target_window"] as? Int
+            DispatchQueue.main.async { paste(id: id, text: text, targetWindow: targetWindow) }
         case "capture":
             guard let parsed = parseRegions(object["regions"]) else {
                 emit(["event": "error", "message": "capture 需要 regions：一组 { id, x, y, width, height }"])

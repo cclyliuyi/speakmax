@@ -84,17 +84,18 @@ func (r region) contains(x, y float64) bool {
 }
 
 type command struct {
-	Cmd      string          `json:"cmd"`
-	ID       *int            `json:"id"`
-	Text     *string         `json:"text"`
-	Before   *int            `json:"before"`
-	After    *int            `json:"after"`
-	Regions  json.RawMessage `json:"regions"`
-	Outside  json.RawMessage `json:"outside"`
-	Bindings json.RawMessage `json:"bindings"`
-	On       json.RawMessage `json:"on"`
-	Mods     json.RawMessage `json:"mods"`
-	Key      json.RawMessage `json:"key"`
+	Cmd          string          `json:"cmd"`
+	ID           *int            `json:"id"`
+	Text         *string         `json:"text"`
+	TargetWindow uint64          `json:"target_window"`
+	Before       *int            `json:"before"`
+	After        *int            `json:"after"`
+	Regions      json.RawMessage `json:"regions"`
+	Outside      json.RawMessage `json:"outside"`
+	Bindings     json.RawMessage `json:"bindings"`
+	On           json.RawMessage `json:"on"`
+	Mods         json.RawMessage `json:"mods"`
+	Key          json.RawMessage `json:"key"`
 }
 
 func parseCommand(line []byte) (command, error) {

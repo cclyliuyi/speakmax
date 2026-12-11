@@ -164,6 +164,12 @@ export class VoiceSocket {
     }
   }
 
+  confirmDelivery(audioId) {
+    if (this.#socket?.readyState === WebSocket.OPEN) {
+      this.#socket.send(JSON.stringify({ type: "confirm_audio_delivery", audio_id: audioId }));
+    }
+  }
+
   close() {
     this.#current = null;
     this.#socket?.close();

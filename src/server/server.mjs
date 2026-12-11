@@ -147,6 +147,7 @@ function handleConnection(
   let session = null;
   /** 正在进行的整理，连接断开时用来取消 */
   const refining = new Map();
+  const awaitingDelivery = new Map();
   /**
    * 录音时先听一眼：一次只跑一条，跑的时候来了新块只留最新那一份快照。
    * 松键后停止派发预览。已经进原生引擎的那一段由转写进程串行收尾。
@@ -174,6 +175,7 @@ function handleConnection(
     const message = parseClientMessage(text);
     switch (message.type) {
       case ClientType.START: {
+        if (refining.has(message.audioId)) throw new ProtocolError("audio_id_in_use", "该录音正在整理");
         if (session) {
           // 客户端取消录音时不发 end_audio，直接开始下一次
           log.info("session_abandoned", { audio_id: session.audioId, chunks: session.chunkCount });
@@ -228,6 +230,10 @@ function handleConnection(
           previewPending = null;
         }
         refining.get(message.audioId)?.abort();
+        awaitingDelivery.delete(message.audioId);
+        break;
+      case ClientType.DELIVERED:
+        confirmDelivery(message.audioId);
         break;
     }
   };
@@ -341,6 +347,23 @@ function handleConnection(
     schedulePreview(current);
   };
 
+  const confirmDelivery = (audioId) => {
+    const delivered = awaitingDelivery.get(audioId);
+    awaitingDelivery.delete(audioId);
+    if (!delivered || performance.now() - delivered.completedAt > 5_000) return;
+    const { text, context, vocabulary } = delivered;
+    rollingMemory?.record(context, text);
+    if (vocabulary.length === 0) return;
+    const lower = text.toLowerCase();
+    const usedTerms = vocabulary.filter((term) => term.length >= 2 && lower.includes(term.toLowerCase()));
+    if (usedTerms.length === 0) return;
+    try {
+      recordVocabularyAffinity(usedTerms, context);
+    } catch (error) {
+      log.warn("vocabulary_affinity_record_failed", { audio_id: audioId, error: String(error?.message ?? error) });
+    }
+  };
+
   const finish = async (finished) => {
     const startedAt = performance.now();
     const context = {
@@ -405,21 +428,13 @@ function handleConnection(
       });
       abort.signal.throwIfAborted();
       if (finished.definition.id === "dictate" && finished.context && result.text?.trim()) {
-        rollingMemory?.record(finished.context, result.text);
-      }
-      if (finished.context && vocabulary.length > 0 && result.text) {
-        const lowerOut = result.text.toLowerCase();
-        const usedTerms = vocabulary.filter((t) => t.length >= 2 && lowerOut.includes(t.toLowerCase()));
-        if (usedTerms.length > 0) {
-          try {
-            recordVocabularyAffinity(usedTerms, finished.context);
-          } catch (error) {
-            log.warn("vocabulary_affinity_record_failed", {
-              audio_id: finished.audioId,
-              error: String(error?.message ?? error),
-            });
-          }
-        }
+        awaitingDelivery.set(finished.audioId, {
+          text: result.text,
+          context: finished.context,
+          vocabulary,
+          completedAt: performance.now(),
+        });
+        if (awaitingDelivery.size > 8) awaitingDelivery.delete(awaitingDelivery.keys().next().value);
       }
       // 日志只记长度：成品是用户说的话，不该留在日志里；上下文也只记有没有，不留原文字
       log.info("refined", {
@@ -501,6 +516,7 @@ function handleConnection(
     }
     session = null;
     previewPending = null;
+    awaitingDelivery.clear();
     for (const abort of refining.values()) abort.abort();
   });
 }

@@ -68,6 +68,10 @@ export function normalizeContext(raw) {
   if (before) normalized.before = before;
   if (selected) normalized.selected = selected;
   if (after) normalized.after = after;
+  if (Number.isSafeInteger(raw.window) && raw.window > 0) normalized.window = raw.window;
+  if (typeof raw.fieldId === "string" && raw.fieldId.length > 0 && raw.fieldId.length <= 384) {
+    normalized.fieldId = raw.fieldId;
+  }
   if (recentDictations.length > 0) normalized.recentDictations = recentDictations;
   if (noteEntities.length > 0) normalized.noteEntities = noteEntities;
   return normalized;
@@ -162,8 +166,8 @@ export function formatExtraContextBlocks(context, { includeStyle = true } = {}) 
   return blocks;
 }
 
-function windowKeyOf(context) {
-  if (!context || typeof context !== "object") return null;
+function fieldKeyOf(context) {
+  if (!Number.isSafeInteger(context?.window) || context.window <= 0 || !context.fieldId) return null;
   const app = String(context.app ?? "")
     .trim()
     .split(/[\\/]/)
@@ -171,13 +175,11 @@ function windowKeyOf(context) {
     ?.toLowerCase();
   const title = String(context.title ?? "").trim();
   if (!app && !title) return null;
-  return `${app || "*"}::${title || "*"}`;
+  return JSON.stringify([app, title, context.window, context.fieldId]);
 }
 
 /**
- * 维护同窗口 3 分钟滚动工作记忆：
- * 在聊天回车清空输入框、远程桌面、管理员窗口及自绘 Canvas 应用（系统 UI Automation 读不到光标前文）中，
- * 自动为后续分段口述提供最近 2 次成品前文，解决跨句指代（“上面说的第三点”）与术语一致性断层。
+ * 确认投递后为同一输入控件保存最近两条前文。读不到控件身份时跳过，避免串到同标题的另一个输入框。
  */
 export function createRollingContextMemory({
   ttlMs = 180_000,
@@ -198,7 +200,7 @@ export function createRollingContextMemory({
 
   return {
     record(context, text) {
-      const key = windowKeyOf(context);
+      const key = fieldKeyOf(context);
       if (!key) return;
       const clean = sanitizeField(text, maxEntryChars, { trim: true });
       if (!clean) return;
@@ -218,7 +220,7 @@ export function createRollingContextMemory({
     },
 
     recall(context) {
-      const key = windowKeyOf(context);
+      const key = fieldKeyOf(context);
       if (!key) return [];
       const currentMs = now();
       prune(currentMs);

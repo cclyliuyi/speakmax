@@ -152,7 +152,7 @@ export function startHelper(command, { args = [], onEvent, log }) {
      * 把文字贴进当前输入框。
      * @returns {Promise<{ ok: boolean, reason: string | null }>} ok 为 false 时文字留在剪贴板里
      */
-    paste(text) {
+    paste(text, { targetWindow } = {}) {
       if (exited || stopping) return Promise.reject(new Error("原生小帮手没有在运行"));
       const id = nextId++;
       return new Promise((resolve, reject) => {
@@ -161,7 +161,7 @@ export function startHelper(command, { args = [], onEvent, log }) {
           reject(new Error("粘贴没有在限时内完成"));
         }, PASTE_TIMEOUT_MS);
         pending.set(id, { resolve, reject, timer });
-        child.stdin.write(`${JSON.stringify({ cmd: "paste", id, text })}\n`);
+        send({ cmd: "paste", id, text, ...(targetWindow ? { target_window: targetWindow } : {}) });
       });
     },
     /**
@@ -280,6 +280,7 @@ export function startHelper(command, { args = [], onEvent, log }) {
             app: typeof event.app === "string" ? event.app : "",
             title: typeof event.title === "string" ? event.title : "",
             window: Number.isFinite(event.window) ? event.window : null,
+            ...(typeof event.field_id === "string" ? { fieldId: event.field_id } : {}),
             before: typeof event.before === "string" ? event.before : "",
             selected: typeof event.selected === "string" ? event.selected : "",
             after: typeof event.after === "string" ? event.after : "",

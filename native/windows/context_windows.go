@@ -50,6 +50,10 @@ func readContext(maxBefore, maxAfter int) (focusContext, string) {
 		base.Reason = "failed"
 		return base, className
 	}
+	if foreground, _, _ := procGetForegroundWindow.Call(); foreground != hwnd {
+		base.Reason = "target_changed"
+		return base, className
+	}
 	ctx.App = base.App
 	ctx.Title = base.Title
 	ctx.Window = base.Window

@@ -25,9 +25,9 @@ function setup(paste = async () => ({ ok: true, reason: null }), log = { warn() 
   const delivery = createDelivery({
     recordingsDir: join(dir, "Recordings"),
     history: { add: (row) => rows.push(row) },
-    paste: (text) => {
+    paste: (text, options) => {
       pasted.push(text);
-      return paste(text);
+      return paste(text, options);
     },
     writeClipboard: (text) => clipboard.push(text),
     log,
@@ -73,7 +73,7 @@ test("原稿贴出后提示润色回退，投递日志只记录分段耗时和�
 
 test("成品：存录音、记历史、贴出去", async () => {
   const { delivery, rows, pasted } = setup();
-  assert.deepEqual(await delivery.completed(payload()), { notice: null });
+  assert.deepEqual(await delivery.completed(payload()), { notice: null, pasted: true });
 
   // 历史里只记文件名：家目录搬了家也对得上
   assert.deepEqual([...readFileSync(join(dir, "Recordings", `${AUDIO_ID}.webm`))], [0x1a, 0x45, 0xdf, 0xa3, 7]);
@@ -92,6 +92,18 @@ test("成品：存录音、记历史、贴出去", async () => {
     },
   ]);
   assert.deepEqual(pasted, ["我们后天开会。"]);
+});
+
+test("原生检测到前台变化时改为复制，保留历史且不确认自动投递", async () => {
+  const { delivery, clipboard, rows } = setup(async (_text, { targetWindow }) => {
+    assert.equal(targetWindow, 1234);
+    return { ok: false, reason: "target_changed" };
+  });
+  const result = await delivery.completed(payload({ targetWindow: 1234 }));
+  assert.equal(result.pasted, false);
+  assert.equal(result.notice?.key, "delivery.targetChanged");
+  assert.deepEqual(clipboard, ["我们后天开会。"]);
+  assert.equal(rows[0].status, "completed");
 });
 
 test("没有听到声音：记历史但不去贴", async () => {
@@ -151,7 +163,7 @@ test("语音翻译：贴的是译文，原文和目标语言只进历史", async
     sourceText: "我们后天开会。",
     outputLanguage: "en",
   });
-  assert.deepEqual(await delivery.completed(translated), { notice: null });
+  assert.deepEqual(await delivery.completed(translated), { notice: null, pasted: true });
   assert.deepEqual(pasted, ["Let's meet the day after tomorrow."]);
   assert.deepEqual(
     [rows[0].kind, rows[0].refinedText, rows[0].sourceText, rows[0].outputLanguage],
@@ -218,7 +230,7 @@ test("先贴字后落盘：paste 先于写盘和记历史执行；即便落盘/�
     writeClipboard() {},
     log: { warn() {}, error: (ev, fields) => errors.push({ ev, fields }) },
   });
-  assert.deepEqual(await delivery.completed(payload()), { notice: null });
+  assert.deepEqual(await delivery.completed(payload()), { notice: null, pasted: true });
   assert.deepEqual(order, ["paste", "history"]);
   assert.ok(existsSync(join(dir, "Recordings", `${AUDIO_ID}.webm`)));
 
@@ -234,6 +246,6 @@ test("先贴字后落盘：paste 先于写盘和记历史执行；即便落盘/�
     writeClipboard() {},
     log: { warn() {}, error: (ev, fields) => errors.push({ ev, fields }) },
   });
-  assert.deepEqual(await brokenRecord.completed(payload()), { notice: null });
+  assert.deepEqual(await brokenRecord.completed(payload()), { notice: null, pasted: true });
   assert.ok(errors.some((e) => e.ev === "delivery_record_failed"));
 });

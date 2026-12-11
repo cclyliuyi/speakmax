@@ -698,7 +698,7 @@ test("replace_audio_context：录音过程中送来的上下文会一并交给 r
   assert.deepEqual(seen, [{ app: "Code.exe", title: "app.mjs", before: "function test() {" }]);
 });
 
-test("同窗口 3 分钟滚动前文记忆：连续两次口述且输入框已清空（before 为空）时，第二次自动携带第一次成品摘要", async () => {
+test("同一输入框只召回收到投递回执的前文", async () => {
   const seenContexts = [];
   let turn = 0;
   const port = await start({
@@ -710,21 +710,24 @@ test("同窗口 3 分钟滚动前文记忆：连续两次口述且输入框已�
   });
   const client = await connect(port);
 
-  for (const id of ["r1", "r2"]) {
+  for (const id of ["r1", "r2", "r3", "r4"]) {
     client.sendJson({ type: "start_audio", audio_id: id, mode: "voice_transcript" });
     await client.next();
     client.sendJson({
       type: "replace_audio_context",
       audio_id: id,
-      audio_context: { app: "WeChat.exe", title: "架构群", before: "" },
+      audio_context: { app: "WeChat.exe", title: "架构群", before: "", window: 199, fieldId: id === "r4" ? "b" : "a" },
     });
     await sendChunk(client, id, 1, ogg("one"));
     client.sendJson({ type: "end_audio", audio_id: id, total_duration: 3 });
     await until(client, "audio_processing_completed");
+    if (id === "r2") client.sendJson({ type: "confirm_audio_delivery", audio_id: id });
   }
 
   assert.equal(seenContexts[0].recentDictations, undefined);
-  assert.deepEqual(seenContexts[1].recentDictations, ["第一点先把鉴权网关切过去"]);
+  assert.equal(seenContexts[1].recentDictations, undefined);
+  assert.deepEqual(seenContexts[2].recentDictations, ["第二点让张伟盯监控"]);
+  assert.equal(seenContexts[3].recentDictations, undefined);
 });
 
 test("关闭悬浮条预览或语音翻译时仍走后台 ingest 增量定稿，且取消/断连时调用 abandon 回收", async () => {
