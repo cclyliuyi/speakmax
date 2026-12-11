@@ -36,7 +36,34 @@ import { ModelError } from "../providers/errors.mjs";
 const PREVIEW_SECONDS = 8;
 const PREVIEW_DISPLAY_MAX_CHARS = 48;
 const MAX_CLAUSE_SESSIONS = 8;
+const NOTE_ENTITY_TIMEOUT_MS = 15;
 const FAST_SHORT_MAX_SECONDS = 3.5;
+
+function withHardTimeout(promise, ms, fallback) {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      resolve(fallback);
+    }, ms);
+    timer.unref?.();
+    Promise.resolve(promise).then(
+      (val) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(val);
+      },
+      () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
 const FAST_SHORT_MAX_CHARS = 12;
 const FILLER_OR_SELF_EDIT =
   /(嗯|呃|啊|哦|噢|唉|那个|这个|就是|然后|对吧|不对|不是|应该是|我是说|说错了|讲错了|等一下我|先不做)/;
@@ -356,26 +383,20 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       signal?.throwIfAborted();
       let enrichedContext = context;
       if (typeof recallNoteEntities === "function" && transcript.trim().length >= 4) {
-        try {
-          const entities = await recallNoteEntities(transcript);
-          if (Array.isArray(entities) && entities.length > 0) {
-            enrichedContext = { ...(context ?? {}), noteEntities: entities.slice(0, 5) };
-          }
-        } catch {
-          // 笔记库事中检索异常或熔断绝不影响第二跳正常发出
+        const entities = await withHardTimeout(recallNoteEntities(transcript), NOTE_ENTITY_TIMEOUT_MS, []);
+        if (Array.isArray(entities) && entities.length > 0) {
+          enrichedContext = { ...(context ?? {}), noteEntities: entities.slice(0, 5) };
         }
       }
-      const promptVocabulary =
-        stableVocabulary && stableVocabulary.length > 0
-          ? vocabulary.length > stableVocabulary.length
-            ? orderTermsForPrompt(vocabulary, stableVocabulary)
-            : stableVocabulary
-          : vocabulary;
+      const fittedStable =
+        stableVocabulary && stableVocabulary.length > 0 ? orderTermsForPrompt(vocabulary, stableVocabulary) : null;
+      const hasStableOverflow = Boolean(fittedStable && fittedStable.length < stableVocabulary.length);
       const refined = await polisher.polish(transcript, {
         task,
         signal,
         audioId,
-        vocabulary: promptVocabulary,
+        vocabulary: hasStableOverflow ? vocabulary : (fittedStable ?? vocabulary),
+        ...(hasStableOverflow ? { stableVocabulary } : {}),
         ...(enrichedContext === null ? {} : { context: enrichedContext }),
         ...(corrections.length > 0 ? { corrections } : {}),
       });

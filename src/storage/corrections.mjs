@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { LocalizedError, msg } from "../i18n/index.mjs";
-import { findPhoneticSpanInTranscript } from "../vocabulary/phonetics.mjs";
+import { findPhoneticSpanInTranscript, parseTranscriptStructure } from "../vocabulary/phonetics.mjs";
 import { normalizeTerm, termKey, termLength } from "../vocabulary/terms.mjs";
 import { replaceFile } from "./vocabulary.mjs";
 
@@ -148,9 +148,11 @@ export function matchCorrectionsForTranscript(transcript, pairs, { limit = 15 } 
   }
 
   const matched = [...exactMatched];
+  if (fuzzyCandidates.length === 0) return matched;
+  const parsed = parseTranscriptStructure(text);
   for (const pair of fuzzyCandidates) {
     if (matched.length >= limit) break;
-    const span = findPhoneticSpanInTranscript(text, pair.from, { allowCrossLingual: false });
+    const span = findPhoneticSpanInTranscript(text, pair.from, { parsed, allowCrossLingual: false });
     if (span) {
       matched.push({ ...pair, matchedSpan: span });
     }

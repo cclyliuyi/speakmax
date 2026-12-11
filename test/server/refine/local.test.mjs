@@ -463,3 +463,17 @@ test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完
   assert.match(polishedInputs[0], /^第一点性能要稳，.*明天上线。$/);
   assert.match(finalOut.text, /^润色后：第一点性能要稳，/);
 });
+
+test("笔记实体事中注入在 local 层同样受 15ms 硬超时熔断保护，慢回调绝不拖慢二跳请求", async () => {
+  const { seen, decode, transcriber, polisher } = parts({ transcript: "测试一下笔记实体超时熔断" });
+  const refiner = createLocalRefiner({ transcriber, polisher, log: recordingLog(), decode });
+  const t0 = performance.now();
+  await refiner.refine(Buffer.from("x"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    recallNoteEntities: () => new Promise((resolve) => setTimeout(() => resolve(["慢实体"]), 300)),
+  });
+  const elapsed = performance.now() - t0;
+  assert.ok(elapsed < 120, `expected 15ms circuit breaker to fire quickly, took ${elapsed}ms`);
+  assert.equal(seen.polished[0].options.context, undefined);
+});

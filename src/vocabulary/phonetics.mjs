@@ -627,7 +627,7 @@ function smallEditDistance(a, b) {
   return prev[n];
 }
 
-function parseTranscriptStructure(transcript) {
+export function parseTranscriptStructure(transcript) {
   const hanRuns = [];
   for (const m of transcript.matchAll(HAN_RUN)) {
     const chars = [...m[0]];

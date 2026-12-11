@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { parentPort } from "node:worker_threads";
-import { findPhoneticSpanInTranscript } from "../vocabulary/phonetics.mjs";
+import { findPhoneticSpanInTranscript, parseTranscriptStructure } from "../vocabulary/phonetics.mjs";
 import { normalizeTerm, termKey } from "../vocabulary/terms.mjs";
 import { extractTerms, LOCAL_EMBED_MODEL } from "./embedder.mjs";
 
@@ -196,6 +196,7 @@ export function scanNoteEntities({ db, cleaned, limit = 5, maxChunks = 1200 }) {
 
   const qTerms = new Set(extractTerms(text));
   const lowerText = text.toLowerCase();
+  const parsedTranscript = parseTranscriptStructure(text);
   const stmt = db.prepare(
     `SELECT title, heading, content
      FROM memory_chunks
@@ -227,7 +228,9 @@ export function scanNoteEntities({ db, cleaned, limit = 5, maxChunks = 1200 }) {
 
       let phoneticHit = phoneticChecked.get(key);
       if (phoneticHit === undefined) {
-        phoneticHit = Boolean(findPhoneticSpanInTranscript(text, entity, { allowCrossLingual: true }));
+        phoneticHit = Boolean(
+          findPhoneticSpanInTranscript(text, entity, { parsed: parsedTranscript, allowCrossLingual: true }),
+        );
         phoneticChecked.set(key, phoneticHit);
       }
 
