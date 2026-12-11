@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CONTEXT_LIMITS, formatContextBlock, normalizeContext } from "../../src/server/context.mjs";
+import {
+  CONTEXT_LIMITS,
+  createRollingContextMemory,
+  detectOutputRegister,
+  formatContextBlock,
+  formatExtraContextBlocks,
+  normalizeContext,
+} from "../../src/server/context.mjs";
 
 describe("context helpers", () => {
   it("returns null for empty or non-object inputs", () => {
@@ -53,5 +60,54 @@ describe("context helpers", () => {
     assert.match(block, /光标前文字：\nconst user = /);
     assert.match(block, /光标后文字：\n;/);
     assert.match(block, /<\/上下文>$/);
+  });
+
+  it("tracks 3-minute rolling dictations per window, deduplicates against context.before, and expires after TTL", () => {
+    let clock = 1_000_000;
+    const mem = createRollingContextMemory({ now: () => clock });
+    const wechatWin = { app: "WeChat.exe", title: "项目群" };
+    const codeWin = { app: "Code.exe", title: "index.mjs" };
+
+    mem.record(wechatWin, "第一点是接口鉴权必须加签名。");
+    clock += 20_000;
+    mem.record(wechatWin, "第二点是超时熔断设成 15 毫秒。");
+
+    // 同一聊天窗口输入框已回车清空（before 为空）：召回最近两条前文辅助指代消歧与列表续接
+    assert.deepEqual(mem.recall({ app: "WeChat.exe", title: "项目群", before: "" }), [
+      "第一点是接口鉴权必须加签名。",
+      "第二点是超时熔断设成 15 毫秒。",
+    ]);
+
+    // 若编辑器 UIA 已经读到了某条原文，不再重复塞进近期前文
+    assert.deepEqual(
+      mem.recall({ app: "WeChat.exe", title: "项目群", before: "前面写了：第二点是超时熔断设成 15 毫秒。" }),
+      ["第一点是接口鉴权必须加签名。"],
+    );
+
+    // 不同窗口互不串台
+    assert.deepEqual(mem.recall(codeWin), []);
+
+    // 超过 3 分钟自动过期
+    clock += 181_000;
+    assert.deepEqual(mem.recall(wechatWin), []);
+  });
+
+  it("detects chat / formal / markdown registers and formats user-turn extra blocks without touching system prompt", () => {
+    assert.equal(detectOutputRegister({ app: "WeChat.exe", title: "张三" }), "chat");
+    assert.equal(detectOutputRegister({ app: "WINWORD.EXE", title: "重点研发项目结题报告.docx" }), "formal");
+    assert.equal(detectOutputRegister({ app: "Obsidian.exe", title: "架构笔记" }), "markdown");
+    assert.equal(detectOutputRegister({ app: "Code.exe", title: "README.md - SpeakMax" }), "markdown");
+    assert.equal(detectOutputRegister({ app: "Code.exe", title: "server.mjs" }), null);
+
+    const blocks = formatExtraContextBlocks({
+      app: "Obsidian.exe",
+      title: "调研笔记.md",
+      recentDictations: ["上一段讲了缓存前缀稳定性"],
+      noteEntities: ["华镁钛", "Kymeta"],
+    });
+    const joined = blocks.join("\n\n");
+    assert.match(joined, /<近期前文>[\s\S]*上一段讲了缓存前缀稳定性[\s\S]*<\/近期前文>/);
+    assert.match(joined, /<笔记关联词>[\s\S]*华镁钛[\s\S]*Kymeta[\s\S]*<\/笔记关联词>/);
+    assert.match(joined, /<输出风格>[\s\S]*Markdown[\s\S]*<\/输出风格>/);
   });
 });

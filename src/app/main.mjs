@@ -495,6 +495,7 @@ async function main() {
     logFile: PATHS.logFile,
   });
   // 每次调模型记一笔账，开着的历史窗口跟着更新花费（记账出错由整理流程写日志，不连累听写）
+  let memory = null;
   const service = EXTERNAL_SERVER_URL
     ? null
     : await startService({
@@ -517,6 +518,8 @@ async function main() {
         vocabularyAffinity: vocabulary.affinity,
         recordVocabularyAffinity: vocabulary.recordAffinity,
         corrections: corrections.list,
+        recallNoteEntities: (text) => (memory ? memory.recallEntitiesForDictation(text) : []),
+        warmNoteEntities: () => memory?.warmEntityRecall(),
       });
   const serverUrl = EXTERNAL_SERVER_URL ?? service.url;
   const e2e = process.env.SPEAKMAX_E2E_OUT ? await import("./e2e.mjs") : null;
@@ -1290,7 +1293,7 @@ async function main() {
     log,
   });
 
-  const memory = createMemoryController({
+  memory = createMemoryController({
     dbFile: PATHS.memoryDb,
     isEnabled: () => !e2e && currentMemoryResurfacingSetting(),
     folders: currentMemoryFolders,

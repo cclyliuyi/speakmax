@@ -49,6 +49,8 @@ export async function startService({
   vocabularyAffinity = () => ({}),
   recordVocabularyAffinity = () => {},
   corrections = () => [],
+  recallNoteEntities = null,
+  warmNoteEntities = null,
   livePreview: initialLivePreview = true,
   fastShortPaste: initialFastShortPaste = true,
   createRefiner = createModeRefiner,
@@ -237,6 +239,8 @@ export async function startService({
     vocabularyAffinity,
     recordVocabularyAffinity,
     corrections,
+    recallNoteEntities,
+    warmNoteEntities,
     // 页面的每条消息都算动静：录音时每三秒一块音频，比最短的一分钟空闲短得多；取消了就不再有消息，到点自然释放
     onActivity: () => restartIdleTimer(),
     refiner: {

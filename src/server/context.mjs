@@ -1,5 +1,5 @@
-// 光标上下文的规范化、裁剪与用户消息格式化。
-// 上下文只拼进用户消息，绝不修改 system prompt，以免破坏大模型 prompt cache。
+// 光标上下文的规范化、裁剪、同窗口 3 分钟滚动工作记忆与语域自适应用户消息格式化。
+// 所有动态语境、前文记忆、笔记实体与输出风格提示一律只拼进 user 消息，绝不修改 system prompt，100% 保住大模型 Prompt Cache。
 
 export const CONTEXT_LIMITS = Object.freeze({
   app: 120,
@@ -7,11 +7,21 @@ export const CONTEXT_LIMITS = Object.freeze({
   before: 1500,
   selected: 500,
   after: 500,
+  recentItem: 240,
+  entityItem: 48,
 });
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: 需要剥除零宽与不可打印控制字符，防止干扰模型或注入分隔符
 const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
-const CLOSING_TAG = /<\/(上下文|原文|识别结果)>/g;
+const CLOSING_TAG = /<\/(上下文|原文|识别结果|近期前文|笔记关联词|输出风格)>/g;
+
+const CHAT_APPS =
+  /\b(wechat|weixin|wxwork|feishu|lark|dingtalk|slack|discord|telegram|qq|tim|teams|messages|whatsapp)\b|(微信|企微|企业微信|飞书|钉钉)/i;
+const MARKDOWN_APPS = /\b(obsidian|typora|logseq|marktext|notion)\b/i;
+const CODE_EDITORS = /\b(code|vscode|cursor|windsurf|antigravity|zed|sublime_text|webstorm|pycharm|idea64|clion)\b/i;
+const MARKDOWN_TITLE = /\.(md|markdown|mdx)\b/i;
+const FORMAL_APPS = /\b(winword|word|wps|pages|outlook|thunderbird|foxmail|mail)\b/i;
+const FORMAL_TITLES = /(\.(docx?|rtf)\b|公文|报告|结题|申请书|合同|纪要|实施方案|立项|邮件)/i;
 
 /** 剥除控制字符（保留换行与制表符），并转义闭合边界标签以免文本伪造结构结束。 */
 function sanitizeField(value, maxLength, { trim = false, tail = false } = {}) {
@@ -23,8 +33,21 @@ function sanitizeField(value, maxLength, { trim = false, tail = false } = {}) {
   return tail ? clean.slice(clean.length - maxLength) : clean.slice(0, maxLength);
 }
 
+function sanitizeStringList(list, itemMaxChars, maxItems) {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  const out = [];
+  for (const item of list) {
+    const clean = sanitizeField(item, itemMaxChars, { trim: true });
+    if (clean) {
+      out.push(clean);
+      if (out.length >= maxItems) break;
+    }
+  }
+  return out;
+}
+
 /**
- * 规范化来自原生辅助程序或客户端的上下文载荷。
+ * 规范化来自原生辅助程序或服务端增强后的上下文载荷。
  * 无任何有效字段时返回 null。
  */
 export function normalizeContext(raw) {
@@ -34,23 +57,29 @@ export function normalizeContext(raw) {
   const before = sanitizeField(raw.before, CONTEXT_LIMITS.before, { tail: true });
   const selected = sanitizeField(raw.selected, CONTEXT_LIMITS.selected);
   const after = sanitizeField(raw.after, CONTEXT_LIMITS.after);
-  if (!app && !title && !before && !selected && !after) return null;
+  const recentDictations = sanitizeStringList(raw.recentDictations, CONTEXT_LIMITS.recentItem, 3);
+  const noteEntities = sanitizeStringList(raw.noteEntities, CONTEXT_LIMITS.entityItem, 5);
+  if (!app && !title && !before && !selected && !after && recentDictations.length === 0 && noteEntities.length === 0) {
+    return null;
+  }
   const normalized = {};
   if (app) normalized.app = app;
   if (title) normalized.title = title;
   if (before) normalized.before = before;
   if (selected) normalized.selected = selected;
   if (after) normalized.after = after;
+  if (recentDictations.length > 0) normalized.recentDictations = recentDictations;
+  if (noteEntities.length > 0) normalized.noteEntities = noteEntities;
   return normalized;
 }
 
 /**
  * 把规范化后的光标上下文渲染为只进 user turn 的参考块。
- * 没有上下文时返回空字符串。
+ * 没有基础窗口/光标字段时返回空字符串。
  */
 export function formatContextBlock(context) {
   const ctx = normalizeContext(context);
-  if (!ctx) return "";
+  if (!ctx || (!ctx.app && !ctx.title && !ctx.selected && !ctx.before && !ctx.after)) return "";
   const lines = ["<上下文>"];
   if (ctx.app) lines.push(`应用：${ctx.app}`);
   if (ctx.title) lines.push(`窗口：${ctx.title}`);
@@ -59,4 +88,148 @@ export function formatContextBlock(context) {
   if (ctx.after) lines.push(`光标后文字：\n${ctx.after}`);
   lines.push("</上下文>");
   return lines.join("\n");
+}
+
+/**
+ * 根据前台进程名与窗口标题推断当前应用语域：
+ * - "chat"     即时通讯/群聊（保留自然口语与紧凑单行短句）
+ * - "markdown" Markdown 笔记/代码仓库文档（允许原生 Markdown 列表与反引号代码标识）
+ * - "formal"   Word / 邮件 / 公文报告（适度收敛零碎口语词为得体书面语）
+ * - null       通用输入场景（沿用默认纯文本规则，不增加额外提示 token）
+ * @param {object | null | undefined} context
+ * @returns {"chat" | "markdown" | "formal" | null}
+ */
+export function detectOutputRegister(context) {
+  if (!context || typeof context !== "object") return null;
+  const app = String(context.app ?? "").trim();
+  const title = String(context.title ?? "").trim();
+  if (!app && !title) return null;
+
+  const appBase = app.split(/[\\/]/).pop() ?? app;
+  if (CHAT_APPS.test(appBase) || CHAT_APPS.test(title)) return "chat";
+  if (MARKDOWN_APPS.test(appBase) || (CODE_EDITORS.test(appBase) && MARKDOWN_TITLE.test(title))) {
+    return "markdown";
+  }
+  if (!CODE_EDITORS.test(appBase) && (FORMAL_APPS.test(appBase) || FORMAL_TITLES.test(title))) {
+    return "formal";
+  }
+  return null;
+}
+
+const REGISTER_STYLE_HINTS = Object.freeze({
+  chat: "当前处于即时聊天窗口：保持自然轻松的日常口语语气，短内容优先单行输出，除非明确列举多项事务否则不强行拆成编号列表。",
+  formal:
+    "当前处于正式文档/邮件编辑场景：适度收敛零碎随意的口语词（如“啥”“咋”“搞一下”可顺滑整理为得体书面表达），保持逻辑严谨、层次清晰。",
+  markdown:
+    "当前正在编辑 Markdown 笔记或技术文档：允许使用原生 Markdown 列表格式，技术标识符、命令、文件名与短代码符号可用行内反引号包裹。",
+});
+
+/**
+ * 渲染仅注入 user 消息的增强语境块（同窗口 3 分钟滚动前文、笔记库事中专有词、应用语域风格提示）。
+ * 100% 不触碰 system prompt，零破缓存风险。
+ * @param {object | null | undefined} context
+ * @param {{ includeStyle?: boolean }} [options]
+ * @returns {string[]}
+ */
+export function formatExtraContextBlocks(context, { includeStyle = true } = {}) {
+  const ctx = normalizeContext(context);
+  if (!ctx) return [];
+  const blocks = [];
+
+  if (ctx.recentDictations && ctx.recentDictations.length > 0) {
+    const lines = [
+      "<近期前文>",
+      "同一窗口 3 分钟内刚输入的前文（仅供跨句指代消歧、术语统一与列表续接参考，绝不能复述或输出）：",
+      ...ctx.recentDictations.map((entry) => `- ${entry}`),
+      "</近期前文>",
+    ];
+    blocks.push(lines.join("\n"));
+  }
+
+  if (ctx.noteEntities && ctx.noteEntities.length > 0) {
+    blocks.push(
+      `<笔记关联词>\n用户本地笔记库中与当前话题相关的专有词汇/标题（若原文出现同音或近音错词，优先按此标准写法修正）：\n${ctx.noteEntities.map((e) => `- ${e}`).join("\n")}\n</笔记关联词>`,
+    );
+  }
+
+  if (includeStyle) {
+    const register = detectOutputRegister(ctx);
+    if (register && REGISTER_STYLE_HINTS[register]) {
+      blocks.push(`<输出风格>\n${REGISTER_STYLE_HINTS[register]}\n</输出风格>`);
+    }
+  }
+
+  return blocks;
+}
+
+function windowKeyOf(context) {
+  if (!context || typeof context !== "object") return null;
+  const app = String(context.app ?? "")
+    .trim()
+    .split(/[\\/]/)
+    .pop()
+    ?.toLowerCase();
+  const title = String(context.title ?? "").trim();
+  if (!app && !title) return null;
+  return `${app || "*"}::${title || "*"}`;
+}
+
+/**
+ * 维护同窗口 3 分钟滚动工作记忆：
+ * 在聊天回车清空输入框、远程桌面、管理员窗口及自绘 Canvas 应用（系统 UI Automation 读不到光标前文）中，
+ * 自动为后续分段口述提供最近 2 次成品前文，解决跨句指代（“上面说的第三点”）与术语一致性断层。
+ */
+export function createRollingContextMemory({
+  ttlMs = 180_000,
+  maxEntriesPerWindow = 2,
+  maxWindows = 16,
+  maxEntryChars = CONTEXT_LIMITS.recentItem,
+  now = () => Date.now(),
+} = {}) {
+  const windows = new Map();
+
+  function prune(currentMs) {
+    for (const [key, list] of windows) {
+      const fresh = list.filter((item) => currentMs - item.at <= ttlMs);
+      if (fresh.length === 0) windows.delete(key);
+      else if (fresh.length !== list.length) windows.set(key, fresh);
+    }
+  }
+
+  return {
+    record(context, text) {
+      const key = windowKeyOf(context);
+      if (!key) return;
+      const clean = sanitizeField(text, maxEntryChars, { trim: true });
+      if (!clean) return;
+      const currentMs = now();
+      prune(currentMs);
+
+      const list = windows.get(key) ?? [];
+      list.push({ text: clean, at: currentMs });
+      while (list.length > maxEntriesPerWindow) list.shift();
+      windows.delete(key);
+      windows.set(key, list);
+
+      while (windows.size > maxWindows) {
+        const oldest = windows.keys().next().value;
+        windows.delete(oldest);
+      }
+    },
+
+    recall(context) {
+      const key = windowKeyOf(context);
+      if (!key) return [];
+      const currentMs = now();
+      prune(currentMs);
+      const list = windows.get(key);
+      if (!list || list.length === 0) return [];
+      const before = typeof context?.before === "string" ? context.before : "";
+      return list.map((item) => item.text).filter((entry) => !before?.includes(entry));
+    },
+
+    clear() {
+      windows.clear();
+    },
+  };
 }

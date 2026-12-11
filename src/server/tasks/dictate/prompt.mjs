@@ -1,5 +1,5 @@
 import { formatCorrectionsBlock } from "../../../storage/corrections.mjs";
-import { formatContextBlock } from "../../context.mjs";
+import { formatContextBlock, formatExtraContextBlocks } from "../../context.mjs";
 
 // 给模型的系统提示词。原版的提示词在服务端，逆向看不到，这一份是自己写的，
 // 用 scripts/dev/eval-prompt.mjs 拿真实录音和原版的成品对照着调过。几处写法是试出来的：
@@ -26,9 +26,13 @@ export const TASK_REMINDER = "把上面这段录音整理成成品文字，只�
  * 两者均为空时与 TASK_REMINDER 一字不差。
  */
 export function nativeReminder(context = null, corrections = []) {
-  const blocks = [formatContextBlock(context), formatCorrectionsBlock(corrections)].filter(Boolean);
+  const blocks = [
+    formatContextBlock(context),
+    ...formatExtraContextBlocks(context),
+    formatCorrectionsBlock(corrections),
+  ].filter(Boolean);
   if (blocks.length === 0) return TASK_REMINDER;
-  return `${blocks.join("\n\n")}\n\n上面是用户当前光标上下文及历史易错映射（仅供参考，帮助判断专业术语、人名、语气和纠偏；不能复述或输出上下文里已有的文字）。\n${TASK_REMINDER}`;
+  return `${blocks.join("\n\n")}\n\n上面是用户当前光标上下文、近期前文及历史易错映射（仅供参考，帮助判断专业术语、人名、语气和纠偏；不能复述或输出上下文里已有的文字）。\n${TASK_REMINDER}`;
 }
 
 export const SYSTEM_PROMPT = `你是语音输入法的整理引擎。用户对着麦克风口述，你听完后写出他**想打出来的那段字**，输出会被原样粘贴进输入框。

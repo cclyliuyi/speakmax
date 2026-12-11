@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
 import { encodeVector, isFatalCloudConfigError, sanitizeEmbedInput } from "./embedder.mjs";
 import { chunkMarkdown, scanMarkdownFolderAsync } from "./markdown.mjs";
-import { scanAndScoreChunks } from "./search-worker.mjs";
+import { scanAndScoreChunks, scanNoteEntities } from "./search-worker.mjs";
 
 // 跨时间语义共振的独立向量存储（<SPEAKMAX_HOME>/data/memory.db）。
 // 独立于 history.db，不会影响现有历史表的版本迁移和回退。
@@ -572,6 +572,81 @@ export function openMemoryStore(dbFile) {
 
       const { hits } = await scoreCandidates({ cleaned, query, minScore, excludeId, cutoffMs, dismissed, limit });
       return hits;
+    },
+
+    /** 开口说话时预先唤醒只读检索 Worker，避免一跳结束时受线程冷启动影响 */
+    warmWorker() {
+      if (closed || dbFile === ":memory:") return;
+      ensureWorker();
+      scheduleWorkerIdle();
+    },
+
+    /**
+     * 事中毫秒级检索本地笔记 Top-5 专有实体/标题，内置硬超时熔断（默认 15ms）：
+     * 一旦笔记库正忙或检索超时，立即返回空数组放行第二跳大模型请求，绝不阻塞主听写链路。
+     * @param {{ text: string, limit?: number, timeoutMs?: number }} options
+     * @returns {Promise<{ entities: string[], timedOut: boolean, latencyMs: number }>}
+     */
+    async recallEntities({ text, limit = 5, timeoutMs = 15 } = {}) {
+      const cleaned = String(text ?? "").trim();
+      if (closed || !cleaned) return { entities: [], timedOut: false, latencyMs: 0 };
+      const cappedLimit = Math.max(1, Math.min(5, limit));
+      if (timeoutMs <= 0) return { entities: [], timedOut: true, latencyMs: 0 };
+
+      const startedAt = performance.now();
+      if (dbFile === ":memory:") {
+        const { entities } = scanNoteEntities({ db, cleaned, limit: cappedLimit });
+        return {
+          entities,
+          timedOut: false,
+          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        };
+      }
+
+      clearIdleTimer();
+      const id = nextReqId++;
+      const worker = ensureWorker();
+
+      return new Promise((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          // 熔断后保留静默吸收或直接移除挂起项，Worker 随后回来的迟到消息在 on("message") 中自动忽略
+          pendingSearches.delete(id);
+          scheduleWorkerIdle();
+          resolve({
+            entities: [],
+            timedOut: true,
+            latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+          });
+        }, timeoutMs);
+        timer.unref?.();
+
+        pendingSearches.set(id, {
+          resolve: (result) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve({
+              entities: Array.isArray(result?.entities) ? result.entities.slice(0, cappedLimit) : [],
+              timedOut: false,
+              latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+            });
+          },
+          reject: () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve({
+              entities: [],
+              timedOut: false,
+              latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+            });
+          },
+        });
+        worker.postMessage({ id, kind: "entities", dbFile, cleaned, limit: cappedLimit });
+      });
     },
 
     /**

@@ -1,5 +1,5 @@
 import { formatCorrectionsBlock } from "../../../storage/corrections.mjs";
-import { formatContextBlock } from "../../context.mjs";
+import { formatContextBlock, formatExtraContextBlocks } from "../../context.mjs";
 import { NO_SPEECH_MARK } from "./prompt.mjs";
 
 // 润色这一跳的提示词：本地模型转写出的原文 → 成品文字。整理的规矩和原生链路（prompt.mjs）一样，
@@ -137,9 +137,13 @@ export const POLISH_PROMPT = `你是语音输入法的整理引擎。用户对�
  */
 export function polishInput(transcript, context = null, corrections = []) {
   const base = `${OPEN}\n${transcript}\n${CLOSE}\n\n把上面${OPEN}里的内容整理成成品文字，只输出成品。`;
-  const blocks = [formatContextBlock(context), formatCorrectionsBlock(corrections, { transcript })].filter(Boolean);
+  const blocks = [
+    formatContextBlock(context),
+    ...formatExtraContextBlocks(context),
+    formatCorrectionsBlock(corrections, { transcript }),
+  ].filter(Boolean);
   if (blocks.length === 0) return base;
-  return `${blocks.join("\n\n")}\n\n上面是用户当前光标上下文或历史易错映射（仅供参考，帮助按语境纠正同音词、错听词、人名和术语；不能输出上下文里原本的文字）。\n\n${base}`;
+  return `${blocks.join("\n\n")}\n\n上面是用户当前光标上下文、近期前文、关联术语或历史易错映射（仅供参考，帮助按语境纠正同音词、错听词、人名、术语与输出语域；绝不能输出上下文或前文里原本的文字）。\n\n${base}`;
 }
 
 /**

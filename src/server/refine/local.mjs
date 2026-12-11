@@ -256,6 +256,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         context = null,
         corrections = [],
         fastShortPaste = false,
+        recallNoteEntities = null,
       },
     ) {
       const startedAt = performance.now();
@@ -353,6 +354,17 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
       }
       // 转写的这段时间里用户已经断开了：润色要花钱，不必再发
       signal?.throwIfAborted();
+      let enrichedContext = context;
+      if (typeof recallNoteEntities === "function" && transcript.trim().length >= 4) {
+        try {
+          const entities = await recallNoteEntities(transcript);
+          if (Array.isArray(entities) && entities.length > 0) {
+            enrichedContext = { ...(context ?? {}), noteEntities: entities.slice(0, 5) };
+          }
+        } catch {
+          // 笔记库事中检索异常或熔断绝不影响第二跳正常发出
+        }
+      }
       const promptVocabulary =
         stableVocabulary && stableVocabulary.length > 0
           ? vocabulary.length > stableVocabulary.length
@@ -364,7 +376,7 @@ export function createLocalRefiner({ transcriber, polisher, log, model, onCall =
         signal,
         audioId,
         vocabulary: promptVocabulary,
-        ...(context === null ? {} : { context }),
+        ...(enrichedContext === null ? {} : { context: enrichedContext }),
         ...(corrections.length > 0 ? { corrections } : {}),
       });
       // 只记长度和耗时：原文和成品都是用户说的话

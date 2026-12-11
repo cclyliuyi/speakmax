@@ -296,6 +296,28 @@ export function createMemoryController({
       return { ...syncStatus };
     },
 
+    /** 开口说话时预先唤醒只读检索 Worker */
+    warmEntityRecall() {
+      if (closed || !isEnabled()) return;
+      store.warmWorker();
+    },
+
+    /**
+     * 事中检索本地笔记 Top-5 专有实体供第二跳大模型消歧（15ms 硬超时熔断，绝不拖慢上屏）。
+     */
+    async recallEntitiesForDictation(text, { timeoutMs = 15 } = {}) {
+      if (closed || !isEnabled() || !text || text.trim() === "") return [];
+      try {
+        const res = await store.recallEntities({ text, limit: 5, timeoutMs });
+        if (res.timedOut) {
+          log.info?.("memory_entity_recall_timeout", { latency_ms: res.latencyMs });
+        }
+        return res.entities;
+      } catch {
+        return [];
+      }
+    },
+
     /**
      * 一次听写上屏之后异步跑：先写入本次索引，再检索是否命中跨时间共振。
      */

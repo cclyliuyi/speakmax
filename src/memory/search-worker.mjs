@@ -1,5 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { parentPort } from "node:worker_threads";
+import { findPhoneticSpanInTranscript } from "../vocabulary/phonetics.mjs";
+import { normalizeTerm, termKey } from "../vocabulary/terms.mjs";
 import { extractTerms, LOCAL_EMBED_MODEL } from "./embedder.mjs";
 
 // 在独立 Worker 线程流式扫描 memory_chunks（stmt.iterate），避免大向量库把全量 BLOB 一次加载到 Electron 主线程导致界面/鼠标卡顿。
@@ -149,15 +151,115 @@ export function scanAndScoreChunks({
   return { scanned, hits };
 }
 
+const ENTITY_SPLIT = /[\s/_|、，,：:；;（）()【】[\]—-]+|(?:与|和|及|以及)/;
+const BOLD_RE = /\*\*([^*\n]{2,22})\*\*/g;
+const CODE_RE = /`([^`\n]{2,24})`/g;
+const CAP_LATIN_RE = /\b[A-Z][A-Za-z0-9._+-]{1,23}\b/g;
+
+function collectChunkEntities(title, heading, content) {
+  const candidates = new Set();
+  const addPiece = (raw) => {
+    const clean = normalizeTerm(raw)
+      .replace(/^#+\s*|^\d+[.)、\s]+/g, "")
+      .trim();
+    const len = [...clean].length;
+    if (len >= 2 && len <= 22 && !/^\d+$/.test(clean)) candidates.add(clean);
+  };
+
+  if (title) {
+    const base =
+      String(title)
+        .split(/[\\/]/)
+        .pop()
+        ?.replace(/\.(md|markdown|mdx)$/i, "") ?? "";
+    addPiece(base);
+    for (const part of base.split(ENTITY_SPLIT)) addPiece(part);
+  }
+  if (heading) {
+    addPiece(heading);
+    for (const part of String(heading).split(ENTITY_SPLIT)) addPiece(part);
+  }
+  const snippet = String(content ?? "").slice(0, 600);
+  for (const m of snippet.matchAll(BOLD_RE)) addPiece(m[1]);
+  for (const m of snippet.matchAll(CODE_RE)) addPiece(m[1]);
+  for (const m of snippet.matchAll(CAP_LATIN_RE)) addPiece(m[0]);
+
+  return [...candidates];
+}
+
+/**
+ * 事中毫秒级专有实体召回：扫描本地笔记标题、小节标题与加粗/代码专名，结合语境重合与拼音同音匹配返回 Top-5 实体。
+ */
+export function scanNoteEntities({ db, cleaned, limit = 5, maxChunks = 1200 }) {
+  const text = String(cleaned ?? "").trim();
+  if (!text) return { entities: [], scanned: 0 };
+
+  const qTerms = new Set(extractTerms(text));
+  const lowerText = text.toLowerCase();
+  const stmt = db.prepare(
+    `SELECT title, heading, content
+     FROM memory_chunks
+     WHERE source = 'markdown'
+     ORDER BY created_at DESC
+     LIMIT ?`,
+  );
+
+  const scores = new Map();
+  const surfaceOf = new Map();
+  const phoneticChecked = new Map();
+  let scanned = 0;
+
+  for (const row of stmt.iterate(maxChunks)) {
+    scanned += 1;
+    const headerSummary = `${row.title ?? ""}\n${row.heading ?? ""}\n${String(row.content ?? "").slice(0, 260)}`;
+    let shared = 0;
+    if (qTerms.size > 0) {
+      for (const dt of extractTerms(headerSummary)) {
+        if (qTerms.has(dt)) shared += 1;
+      }
+    }
+
+    const entities = collectChunkEntities(row.title, row.heading, row.content);
+    for (const entity of entities) {
+      const key = termKey(entity);
+      if (!key) continue;
+      if (!surfaceOf.has(key)) surfaceOf.set(key, entity);
+
+      let phoneticHit = phoneticChecked.get(key);
+      if (phoneticHit === undefined) {
+        phoneticHit = Boolean(findPhoneticSpanInTranscript(text, entity, { allowCrossLingual: true }));
+        phoneticChecked.set(key, phoneticHit);
+      }
+
+      if (!phoneticHit && shared < 1) continue;
+      const alreadyExact = lowerText.includes(entity.toLowerCase());
+      let gain = 0;
+      if (phoneticHit) gain += 120;
+      if (shared >= 1) gain += Math.min(75, shared * 22) * (alreadyExact ? 0.25 : 1);
+      if (gain <= 0) continue;
+
+      const prev = scores.get(key) ?? 0;
+      if (gain > prev) scores.set(key, gain);
+    }
+  }
+
+  const entities = [...scores.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
+    .slice(0, Math.max(1, Math.min(5, limit)))
+    .map(([key]) => surfaceOf.get(key));
+
+  return { entities, scanned };
+}
+
 if (parentPort) {
   parentPort.on("message", (msg) => {
-    const { id, dbFile, ...params } = msg ?? {};
+    const { id, kind = "chunks", dbFile, ...params } = msg ?? {};
     let db = null;
     try {
       // 每次检索完即关闭只读连接，避免在 Windows 上长期占用文件句柄
       db = new DatabaseSync(dbFile, { readOnly: true });
       db.exec("PRAGMA busy_timeout = 2000");
-      const result = scanAndScoreChunks({ db, ...params });
+      const result = kind === "entities" ? scanNoteEntities({ db, ...params }) : scanAndScoreChunks({ db, ...params });
       parentPort.postMessage({ id, ok: true, result });
     } catch (error) {
       parentPort.postMessage({ id, ok: false, error: String(error?.message ?? error) });

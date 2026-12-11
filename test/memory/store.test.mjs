@@ -357,3 +357,41 @@ test("Worker 离线流式检索大批量高维向量时不阻塞主线程事件�
   assert.equal(probe.scanned, 300);
   assert.equal(probe.hits[0].sourceId, "bulk-42");
 });
+
+test("recallEntities：从已索引笔记标题/标题行/加粗专名中按同音与语境毫秒级召回 Top-5 实体，并受 15ms 超时硬熔断保护", async () => {
+  const vault = join(dir, "entity-vault");
+  mkdirSync(vault, { recursive: true });
+  writeFileSync(
+    join(vault, "华镁钛超表面结题.md"),
+    "# 华镁钛相控阵课题\n\n## 欧阳修与 Kymeta 馈电联调\n\n重点核对 **可调谐二极管** 在高频下的插损数据。",
+  );
+  await store.syncFolders([vault], { embedder });
+  store.warmWorker();
+  // 等 Worker 线程冷启动就绪后再测事中检索
+  await store.recallEntities({ text: "预热", timeoutMs: 300 });
+
+  const recalled = await store.recallEntities({
+    text: "把画梅太那个相控阵课题里欧羊修负责的馈电联调数据发一下",
+    limit: 5,
+    timeoutMs: 80,
+  });
+  assert.equal(recalled.timedOut, false);
+  assert.ok(recalled.entities.length <= 5);
+  assert.ok(
+    recalled.entities.some((e) => e.includes("华镁钛")),
+    `expected 华镁钛 in ${JSON.stringify(recalled.entities)}`,
+  );
+  assert.ok(
+    recalled.entities.some((e) => e.includes("欧阳修") || e.includes("Kymeta")),
+    `expected 欧阳修/Kymeta in ${JSON.stringify(recalled.entities)}`,
+  );
+
+  // 超极短超时（0ms）验证硬熔断立即返回空列表，绝不卡死主链路
+  const tripped = await store.recallEntities({
+    text: "把画梅太那个课题发一下",
+    limit: 5,
+    timeoutMs: 0,
+  });
+  assert.equal(tripped.timedOut, true);
+  assert.deepEqual(tripped.entities, []);
+});

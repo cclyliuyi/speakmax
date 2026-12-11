@@ -676,3 +676,32 @@ test("replace_audio_context：录音过程中送来的上下文会一并交给 r
   await client.next();
   assert.deepEqual(seen, [{ app: "Code.exe", title: "app.mjs", before: "function test() {" }]);
 });
+
+test("同窗口 3 分钟滚动前文记忆：连续两次口述且输入框已清空（before 为空）时，第二次自动携带第一次成品摘要", async () => {
+  const seenContexts = [];
+  let turn = 0;
+  const port = await start({
+    async refine(_audio, { context }) {
+      seenContexts.push(context);
+      turn += 1;
+      return done(turn === 1 ? "第一点先把鉴权网关切过去" : "第二点让张伟盯监控");
+    },
+  });
+  const client = await connect(port);
+
+  for (const id of ["r1", "r2"]) {
+    client.sendJson({ type: "start_audio", audio_id: id, mode: "voice_transcript" });
+    await client.next();
+    client.sendJson({
+      type: "replace_audio_context",
+      audio_id: id,
+      audio_context: { app: "WeChat.exe", title: "架构群", before: "" },
+    });
+    await sendChunk(client, id, 1, ogg("one"));
+    client.sendJson({ type: "end_audio", audio_id: id, total_duration: 3 });
+    await until(client, "audio_processing_completed");
+  }
+
+  assert.equal(seenContexts[0].recentDictations, undefined);
+  assert.deepEqual(seenContexts[1].recentDictations, ["第一点先把鉴权网关切过去"]);
+});

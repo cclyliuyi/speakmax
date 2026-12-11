@@ -7,7 +7,11 @@ const LOCATION_FIRST = new RegExp(
 );
 
 const VERB_FIRST = new RegExp(
-  `${LEAD_IN.source}(?:找一下|查一下|搜一下|搜索一下|检索一下|翻一下|找找|查查|搜搜|找|查|搜)(?:我|我的)?(?:本地)?(?:笔记本|笔记库|笔记|知识库|历史记录|语音记录|之前记的|之前说的|以前记的|以前说的)(?:里面|里|中)?`,
+  `${LEAD_IN.source}(?:找一下|查一下|搜一下|搜索一下|检索一下|翻一下|翻翻|找找|查查|搜搜|找|查|搜)(?:我|我的)?(?:本地)?(?:笔记本|笔记库|笔记|知识库|历史记录|语音记录|之前记的|之前说的|以前记的|以前说的)(?:里面|里|中)?`,
+);
+
+const QUESTION_FIRST = new RegExp(
+  `${LEAD_IN.source}(?:我|我的)?(?:本地)?(?:笔记本|笔记库|笔记|知识库|历史记录|语音记录)(?:里面|里|中)?(?:有没有记过|有没有写过|记没记过|写没写过|记过没有|有没有记录|有没有关于|有没有)`,
 );
 
 const QUERY_FILLER_PREFIX =
@@ -26,7 +30,7 @@ export function parseVoiceSearchCommand(text) {
 
   // 若前面只有简单语气词或主语，允许先跳过，如“哎，去我的笔记里找一下…”
   const cleaned = raw.replace(/^(?:哎|嗯|那个|然后|对了)[,，\s]*/, "");
-  const match = LOCATION_FIRST.exec(cleaned) ?? VERB_FIRST.exec(cleaned);
+  const match = LOCATION_FIRST.exec(cleaned) ?? VERB_FIRST.exec(cleaned) ?? QUESTION_FIRST.exec(cleaned);
   if (!match) return null;
 
   let query = cleaned.slice(match[0].length);

@@ -1,5 +1,6 @@
 import { WebSocket, WebSocketServer } from "ws";
 import { msg } from "../i18n/index.mjs";
+import { createRollingContextMemory } from "./context.mjs";
 import {
   ClientType,
   envelope,
@@ -40,6 +41,9 @@ export function startServer({
   vocabularyAffinity = () => ({}),
   recordVocabularyAffinity = () => {},
   corrections = () => [],
+  recallNoteEntities = null,
+  warmNoteEntities = null,
+  rollingMemory = createRollingContextMemory(),
   onActivity = () => {},
 }) {
   return new Promise((resolve, reject) => {
@@ -100,6 +104,9 @@ export function startServer({
         affinityFor,
         recordVocabularyAffinity,
         correctionsFor,
+        recallNoteEntities,
+        warmNoteEntities,
+        rollingMemory,
         onActivity,
       }),
     );
@@ -130,6 +137,9 @@ function handleConnection(
     affinityFor,
     recordVocabularyAffinity,
     correctionsFor,
+    recallNoteEntities,
+    warmNoteEntities,
+    rollingMemory,
     onActivity,
   },
 ) {
@@ -222,13 +232,14 @@ function handleConnection(
     }
     const { task } = current;
     Promise.resolve()
-      .then(() =>
-        refiner.prepare?.({
+      .then(() => {
+        warmNoteEntities?.();
+        return refiner.prepare?.({
           task,
           vocabulary: vocabularyFor(current.audioId),
           stableVocabulary: stableVocabularyFor(current.audioId),
-        }),
-      )
+        });
+      })
       .catch((error) => log.warn("prepare_failed", { audio_id: current.audioId, error: String(error?.message) }));
   };
 
@@ -338,6 +349,13 @@ function handleConnection(
     const stableVocabulary = stableVocabularyFor(finished.audioId);
     const affinity = affinityFor(finished.audioId);
     const corrections = correctionsFor(finished.audioId);
+    let effectiveContext = finished.context;
+    if (finished.definition.id === "dictate" && finished.context && rollingMemory) {
+      const recentDictations = rollingMemory.recall(finished.context);
+      if (recentDictations.length > 0) {
+        effectiveContext = { ...finished.context, recentDictations };
+      }
+    }
     try {
       const result = await refiner.refine(finished.merge(), {
         task: finished.task,
@@ -347,9 +365,13 @@ function handleConnection(
         vocabulary,
         ...(stableVocabulary ? { stableVocabulary } : {}),
         ...(affinity && Object.keys(affinity).length > 0 ? { affinity } : {}),
-        context: finished.context,
+        context: effectiveContext,
         ...(corrections.length > 0 ? { corrections } : {}),
+        ...(typeof recallNoteEntities === "function" ? { recallNoteEntities } : {}),
       });
+      if (finished.definition.id === "dictate" && finished.context && result.text?.trim()) {
+        rollingMemory?.record(finished.context, result.text);
+      }
       if (finished.context && vocabulary.length > 0 && result.text) {
         const lowerOut = result.text.toLowerCase();
         const usedTerms = vocabulary.filter((t) => t.length >= 2 && lowerOut.includes(t.toLowerCase()));

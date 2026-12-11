@@ -15,6 +15,10 @@ test("parseVoiceSearchCommand 识别去笔记里查找的语音口令并剥离�
   const verbFirst = parseVoiceSearchCommand("帮我找一下本地知识库里有关低功耗蓝牙的方案。");
   assert.ok(verbFirst);
   assert.equal(verbFirst.query, "低功耗蓝牙的方案");
+
+  const questionStyle = parseVoiceSearchCommand("我的笔记里有没有记过液晶超表面馈电损耗的数据？");
+  assert.ok(questionStyle);
+  assert.equal(questionStyle.query, "液晶超表面馈电损耗的数据");
 });
 
 test("parseVoiceSearchCommand 不误触普通口述与空内容口令", () => {
