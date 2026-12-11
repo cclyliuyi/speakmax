@@ -1,7 +1,7 @@
 {
   "name": "speakmax",
   "productName": "SpeakMax",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "AI 语音输入与跨时间语义记忆助手：按一下热键说话，整理润色贴入当前输入框，支持历史语音与本地笔记语义共振",
   "license": "MIT",
