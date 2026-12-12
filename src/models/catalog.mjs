@@ -224,9 +224,9 @@ export const MODELS = Object.freeze(
       name: "Qwen3-ASR 1.7B (Q8_0)",
       engine: "transcribe-cpp",
       family: "qwen3-asr",
-      // 1.7B 解码器容量更大（hidden_size=2048）：RTX 5060 Ti Vulkan0 实测 maxChars=1200 可载入 202 个热词（+63%），
-      // 11s 录音 429ms、综合 29.2x 实时，而 >=1600 耗时略升且长句输出偶有收窄，故锁定为 1200
-      vocabulary: vocabularySupport("hotwords", { maxChars: 1200 }),
+      // 1.7B 实测（RTX 5060 Ti Vulkan0）：maxChars=1200（~171–200 词）会稀释热词注意力且略慢，
+      // 真实录音中出现 Gemini→Gemma 来 / 键盘来；收紧至 800（~120 词）后延迟更低且专有名词命中显著改善
+      vocabulary: vocabularySupport("hotwords", { maxChars: 800 }),
       license: APACHE_LICENSE,
       author: "Qwen/Qwen3-ASR-1.7B",
       origin: {

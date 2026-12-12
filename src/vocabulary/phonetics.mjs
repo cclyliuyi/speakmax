@@ -10,6 +10,186 @@ const PINYIN_COLLATOR = new Intl.Collator("zh-CN-u-co-pinyin");
 const HAN_CHAR = /^\p{Script=Han}$/u;
 const HAN_RUN = /\p{Script=Han}{2,}/gu;
 const LATIN_WORD = /[A-Za-z][A-Za-z0-9._+-]*/g;
+const CROSS_LINGUAL_EDGE_STOP = new Set([
+  ..."的得地了着过是在我有你他它这那把从到和与也都就还很太已个一不没要会能可吗呢吧啊呀哦嗯呃被让将向对为之而或但因所些们里中上下内外如若",
+]);
+const CROSS_LINGUAL_FUZZY_EDGE_STOP = new Set([..."给做看写说想问找用拿带帮叫听买卖跑走去来"]);
+const CROSS_LINGUAL_INNER_STOP = new Set([..."的得地了着过是在把被给从和与也都就有个一不吗呢吧啊呀哦"]);
+const HAN_TWO_CHAR_PARTICLE_STOP = new Set([..."的了是在着过"]);
+const DRIFT_TAIL_SYLLABLES = new Set(["ni", "nai", "lai", "nei"]);
+const COMMON_SHORT_ENGLISH = new Set([
+  "the",
+  "and",
+  "for",
+  "are",
+  "but",
+  "not",
+  "you",
+  "all",
+  "any",
+  "can",
+  "had",
+  "her",
+  "was",
+  "one",
+  "our",
+  "out",
+  "new",
+  "now",
+  "old",
+  "see",
+  "way",
+  "who",
+  "how",
+  "its",
+  "let",
+  "put",
+  "say",
+  "she",
+  "too",
+  "use",
+  "run",
+  "set",
+  "get",
+  "bug",
+  "app",
+  "api",
+  "log",
+  "doc",
+  "fix",
+  "add",
+  "key",
+  "pro",
+  "dev",
+  "web",
+  "big",
+  "top",
+  "end",
+  "try",
+  "yes",
+  "non",
+  "off",
+  "per",
+  "via",
+  "did",
+  "has",
+  "him",
+  "his",
+  "may",
+  "own",
+  "two",
+  "few",
+  "hot",
+  "lot",
+  "low",
+  "raw",
+  "sub",
+  "tag",
+  "var",
+  "yet",
+  "son",
+  "line",
+  "node",
+  "note",
+  "none",
+  "loan",
+  "lean",
+  "lion",
+  "noon",
+  "need",
+  "good",
+  "look",
+  "make",
+  "time",
+  "work",
+  "code",
+  "file",
+  "test",
+  "user",
+  "text",
+  "data",
+  "page",
+  "mode",
+  "view",
+  "open",
+  "read",
+  "load",
+  "save",
+  "edit",
+  "copy",
+  "show",
+  "hide",
+  "help",
+  "info",
+  "more",
+  "most",
+  "some",
+  "only",
+  "also",
+  "just",
+  "like",
+  "then",
+  "than",
+  "this",
+  "that",
+  "with",
+  "from",
+  "have",
+  "been",
+  "will",
+  "your",
+  "they",
+  "them",
+  "what",
+  "when",
+  "here",
+  "into",
+  "over",
+  "such",
+  "very",
+  "route",
+  "serve",
+  "state",
+  "style",
+  "store",
+  "start",
+  "stage",
+  "stack",
+  "scale",
+  "scope",
+  "share",
+  "shell",
+  "shift",
+  "short",
+  "since",
+  "small",
+  "sound",
+  "space",
+  "split",
+  "table",
+  "title",
+  "token",
+  "total",
+  "touch",
+  "trace",
+  "track",
+  "trade",
+  "train",
+  "value",
+  "video",
+  "visit",
+  "voice",
+  "watch",
+  "where",
+  "which",
+  "while",
+  "white",
+  "whole",
+  "world",
+  "would",
+  "write",
+  "wrong",
+]);
 
 /**
  * 经 ICU zh-CN-u-co-pinyin 严格单调性校验的 406 个普通话音节边界首字表。
@@ -35,7 +215,7 @@ const PINYIN_ANCHORS = Object.freeze([
   ["bie", "憋"],
   ["bin", "宾"],
   ["bing", "兵"],
-  ["bo", "玻"],
+  ["bo", "拨"],
   ["bu", "逋"],
   ["ca", "擦"],
   ["cai", "猜"],
@@ -510,7 +690,7 @@ function encodeEnglishWord(word, { crossLingual = false } = {}) {
     .replace(/qu/g, "kw")
     .replace(/dg/g, "j")
     .replace(/(tion|sion)/g, "sn")
-    .replace(/sh/g, "s")
+    .replace(/sh/g, crossLingual ? "j" : "s")
     .replace(/ch/g, "j")
     .replace(/th/g, crossLingual ? "s" : "t")
     .replace(/c(?=[eiy])/g, "s")
@@ -520,6 +700,11 @@ function encodeEnglishWord(word, { crossLingual = false } = {}) {
     .replace(/v/g, "f");
 
   if (crossLingual) {
+    // 跨语种音译下识别软 g（Gemini → 杰米尼），先将双写 gg 与高频硬 g 词首锁定为 k（保住 Logger/GitHub 召回）
+    w = w
+      .replace(/gg/g, "k")
+      .replace(/^(get|git|give|girl|gear|gift)/, (m) => `k${m.slice(1)}`)
+      .replace(/g(?=[eiy])/g, "j");
     // 音译中元音后紧跟辅音前的卷舌 r 通常不单独成音节（如 Carbon → 卡本）
     w = w.replace(/([aeiouy])r(?=[^aeiouy])/g, "$1");
   }
@@ -563,33 +748,198 @@ export function englishPhoneticCode(text) {
   return collapseAdjacent(words.map((w) => encodeEnglishWord(w, { crossLingual: false })).join(""));
 }
 
+function pinyinInitialCode(syl, index) {
+  if (!syl) return "";
+  if (syl.startsWith("zh") || syl.startsWith("ch") || syl.startsWith("sh")) return "J";
+  const ch = syl[0];
+  if (ch === "b" || ch === "p") return "P";
+  if (ch === "d" || ch === "t") return "T";
+  if (ch === "g" || ch === "k") return "K";
+  if (ch === "f") return "F";
+  if (ch === "h") return "H";
+  if (ch === "l") return "L";
+  if (ch === "m") return "M";
+  if (ch === "n") return "N";
+  if (ch === "r") return "R";
+  if (ch === "w") return "W";
+  if (ch === "y") return index === 0 ? "A" : "";
+  if ("jq".includes(ch)) return "J";
+  if ("zcsx".includes(ch)) return "S";
+  return index === 0 ? "A" : "";
+}
+
 function pinyinSyllableSkeleton(syl, index) {
   if (!syl) return "";
-  let s = syl;
-  let initial = "";
-  if (s.startsWith("zh") || s.startsWith("ch") || s.startsWith("sh")) {
-    initial = "S";
-    s = s.slice(2);
-  } else if ("bpmfdtnlgkhjqxzcsryw".includes(s[0])) {
-    const ch = s[0];
-    s = s.slice(1);
-    if (ch === "b" || ch === "p") initial = "P";
-    else if (ch === "d" || ch === "t") initial = "T";
-    else if (ch === "g" || ch === "k") initial = "K";
-    else if (ch === "f") initial = "F";
-    else if (ch === "h") initial = "H";
-    else if (ch === "l") initial = "L";
-    else if (ch === "m") initial = "M";
-    else if (ch === "n") initial = "N";
-    else if (ch === "r") initial = "R";
-    else if (ch === "w") initial = "W";
-    else if (ch === "y") initial = index === 0 ? "A" : "";
-    else if ("zcsxjq".includes(ch)) initial = "S";
-  } else if (index === 0) {
-    initial = "A";
-  }
-  const nasal = s.endsWith("ng") || s.endsWith("n") ? "N" : "";
+  const initial = pinyinInitialCode(syl, index);
+  const rest =
+    syl.startsWith("zh") || syl.startsWith("ch") || syl.startsWith("sh")
+      ? syl.slice(2)
+      : "bpmfdtnlgkhjqxzcsryw".includes(syl[0])
+        ? syl.slice(1)
+        : syl;
+  const nasal = rest.endsWith("ng") || rest.endsWith("n") ? "N" : "";
   return initial + nasal;
+}
+
+const digitsOf = (text) => String(text ?? "").replace(/\D/g, "");
+const vowelsOf = (word) => word.toLowerCase().replace(/[^aeiou]/g, "");
+const normNL = (word) => word.toLowerCase().replace(/l/g, "n");
+
+const isLabialPair = (a, b) => (a === "M" && b === "P") || (a === "P" && b === "M");
+const isSonorantPair = (a, b) => (a === "N" && b === "L") || (a === "L" && b === "N");
+
+/**
+ * 短英文专有词（3–5 字母且辅音骨架 < 3，如 Neon ↔ Leo/Neo/Leon）的元音锁定 + 仅限 N/L 混淆或 1 字符尾缺匹配。
+ * 不允许无关辅音任意替换，避免 site→Vite、demo→Deno、beta→Meta、zoom→Loom、soda→Sora 等误召回。
+ */
+function matchesShortEnglishTerm(candidate, target) {
+  if (!/^[A-Za-z]{3,5}$/.test(candidate) || !/^[A-Za-z]{3,5}$/.test(target)) return false;
+  const lowCand = candidate.toLowerCase();
+  const lowTarget = target.toLowerCase();
+  if (lowCand === lowTarget || COMMON_SHORT_ENGLISH.has(lowCand)) return false;
+  const tv = vowelsOf(lowTarget);
+  if (tv.length < 2 || vowelsOf(lowCand) !== tv) return false;
+  const a = normNL(lowCand);
+  const b = normNL(lowTarget);
+  if (a === b) return true;
+  if (a.length + 1 === b.length && b.startsWith(a)) return true;
+  if (b.length + 1 === a.length && a.startsWith(b)) return true;
+  return false;
+}
+
+/**
+ * 3 音节英文专有词（如 Gemini → 键盘来/基本来/金本来/键盘奶）的中文三字音译漂移匹配：
+ * 要求首声母严格对位（如软 g 仅认 j 声母，不吃 zh/ch/sh/q/x）、末字严格落入 ni/nai/lai/nei 音节，
+ * 且仅容许音节内双唇音（M↔P）与鼻边音（N↔L）漂移，防止界面里/脚本里/设备里/起不来等日常中文词误召回。
+ */
+function matchesThreeSyllableDrift(syllables, target, targetSkel) {
+  if (syllables.length !== 3 || targetSkel.length !== 3) return false;
+  const low = target.toLowerCase();
+  if (!/^[a-z]{5,}$/.test(low) || !/[iy]$/.test(low)) return false;
+  const i0 = pinyinInitialCode(syllables[0], 0);
+  const i1 = pinyinInitialCode(syllables[1], 1);
+  const i2 = pinyinInitialCode(syllables[2], 2);
+  if (i0 !== targetSkel[0]) return false;
+  // 软 g/j 词首（如 Gemini）严格要求中文首字是 j 声母，避免设备里/直播里/起不来等 zh/sh/q 声母误触发
+  if (targetSkel[0] === "J" && !syllables[0].startsWith("j")) return false;
+  if (i1 !== targetSkel[1] && !isLabialPair(i1, targetSkel[1])) return false;
+  if (i2 !== targetSkel[2] && !isSonorantPair(i2, targetSkel[2])) return false;
+  const firstVowel = low.match(/[aeiou]/)?.[0] ?? "";
+  if ((firstVowel === "e" || firstVowel === "i") && !/[ie]/.test(syllables[0])) return false;
+  if (!DRIFT_TAIL_SYLLABLES.has(syllables[2])) return false;
+  return true;
+}
+
+/**
+ * 混合中英残片匹配（如 "Gemma 来" → "Gemini"）：
+ * 仅针对以 -i/-y 结尾的多音节专有词（避免误吞 build 如→Builder、port 来→Portal 等常见动词/连词结构）；
+ * 要求英文前缀至少 4 字母、不是目标词的纯词干前缀、不在词典和常见词中、长度接近且骨架尚未饱和，
+ * 后继单汉字严格落入 DRIFT_TAIL_SYLLABLES 并按完整音节骨架比对。
+ */
+function findMixedLatinHanSpan(transcript, cleanTarget, targetSkel, latinWords, isKnownSpan) {
+  const lowTarget = cleanTarget.toLowerCase();
+  if (!/^[a-z]{5,}$/.test(lowTarget) || !/[iy]$/.test(lowTarget) || targetSkel.length < 3 || latinWords.length === 0) {
+    return null;
+  }
+  const targetPrefix = lowTarget.slice(0, 3);
+  for (const lw of latinWords) {
+    const lowW = lw.text.toLowerCase();
+    if (lw.text.length < 4 || lw.text.length < cleanTarget.length - 2) continue;
+    if (lowTarget.startsWith(lowW)) continue;
+    if (isKnownSpan(lw.text) || COMMON_SHORT_ENGLISH.has(lowW)) continue;
+    if (!lowW.startsWith(targetPrefix)) continue;
+    const prefixSkel = crossLingualSkeleton(lw.text);
+    if (prefixSkel.length === 0 || prefixSkel.length >= targetSkel.length) continue;
+    const after = transcript.slice(lw.index + lw.text.length);
+    const match = after.match(/^([ \t]?)(\p{Script=Han})/u);
+    if (!match) continue;
+    const hanChar = match[2];
+    if (CROSS_LINGUAL_EDGE_STOP.has(hanChar)) continue;
+    const syl = hanPinyin(hanChar);
+    if (!DRIFT_TAIL_SYLLABLES.has(syl)) continue;
+    const tailSkel = pinyinSyllableSkeleton(syl, 1);
+    if (!tailSkel) continue;
+    const combined = collapseAdjacent(prefixSkel + tailSkel);
+    if (combined.length !== targetSkel.length || combined[0] !== targetSkel[0]) continue;
+    let fuzzyCount = 0;
+    let ok = true;
+    for (let k = 1; k < combined.length; k += 1) {
+      if (combined[k] === targetSkel[k]) continue;
+      if (isSonorantPair(combined[k], targetSkel[k]) || isLabialPair(combined[k], targetSkel[k])) {
+        fuzzyCount += 1;
+      } else {
+        ok = false;
+        break;
+      }
+    }
+    if (ok && fuzzyCount <= 1) return `${lw.text}${match[1]}${hanChar}`;
+  }
+  return null;
+}
+
+/**
+ * 惰性构建并缓存当前原文的跨语种中文滑窗骨架索引：
+ * 将 500–1000 词全词典扫描从 O(|vocab| × |transcript| × window) 降到接近 O(|transcript| + |vocab|)，
+ * 直接复用 parseTranscriptStructure 已算出的 run.exact，不再在内层循环重复计算拼音。
+ */
+function ensureCrossLingualIndex(structure) {
+  if (structure.crossLingualIndex) return structure.crossLingualIndex;
+  const bySkel = new Map();
+  const byFirstLong = new Map();
+  const drift3 = [];
+
+  for (const run of structure.hanRuns) {
+    const maxLen = Math.min(6, run.chars.length);
+    for (let len = 3; len <= maxLen; len += 1) {
+      for (let i = 0; i <= run.chars.length - len; i += 1) {
+        if (CROSS_LINGUAL_EDGE_STOP.has(run.chars[i]) || CROSS_LINGUAL_EDGE_STOP.has(run.chars[i + len - 1])) {
+          continue;
+        }
+        let hasInnerStop = false;
+        for (let k = 1; k < len - 1; k += 1) {
+          if (CROSS_LINGUAL_INNER_STOP.has(run.chars[i + k])) {
+            hasInnerStop = true;
+            break;
+          }
+        }
+        if (hasInnerStop) continue;
+
+        let rawSkel = "";
+        for (let k = 0; k < len; k += 1) {
+          rawSkel += pinyinSyllableSkeleton(run.exact[i + k], k);
+        }
+        const skel = collapseAdjacent(rawSkel);
+        const slice = run.chars.slice(i, i + len).join("");
+        if (skel.length >= 3) {
+          let list = bySkel.get(skel);
+          if (!list) {
+            list = [];
+            bySkel.set(skel, list);
+          }
+          list.push(slice);
+          if (
+            len >= 4 &&
+            skel.length >= 4 &&
+            !CROSS_LINGUAL_FUZZY_EDGE_STOP.has(run.chars[i]) &&
+            !CROSS_LINGUAL_FUZZY_EDGE_STOP.has(run.chars[i + len - 1])
+          ) {
+            let firstList = byFirstLong.get(skel[0]);
+            if (!firstList) {
+              firstList = [];
+              byFirstLong.set(skel[0], firstList);
+            }
+            firstList.push({ slice, skel, len });
+          }
+        }
+        if (len === 3 && DRIFT_TAIL_SYLLABLES.has(run.exact[i + 2])) {
+          drift3.push({ slice, syllables: run.exact.slice(i, i + 3) });
+        }
+      }
+    }
+  }
+
+  structure.crossLingualIndex = { bySkel, byFirstLong, drift3 };
+  return structure.crossLingualIndex;
 }
 
 /**
@@ -651,12 +1001,17 @@ export function parseTranscriptStructure(transcript) {
  * @param {{ parsed?: ReturnType<typeof parseTranscriptStructure>, allowCrossLingual?: boolean }} [options]
  * @returns {string | null} 命中的原文片段
  */
-export function findPhoneticSpanInTranscript(transcript, target, { parsed = null, allowCrossLingual = false } = {}) {
+export function findPhoneticSpanInTranscript(
+  transcript,
+  target,
+  { parsed = null, allowCrossLingual = false, knownKeys = null } = {},
+) {
   const cleanTarget = normalizeTerm(target);
   const chars = [...cleanTarget];
   if (chars.length < 2 || !transcript) return null;
   if (transcript.toLowerCase().includes(cleanTarget.toLowerCase())) return null;
 
+  const isKnownSpan = (span) => Boolean(knownKeys?.has(termKey(normalizeTerm(span))));
   const structure = parsed ?? parseTranscriptStructure(transcript);
   const isPureHan = chars.every((ch) => HAN_CHAR.test(ch));
 
@@ -679,58 +1034,102 @@ export function findPhoneticSpanInTranscript(transcript, target, { parsed = null
           if (run.fuzzy[i + k] === targetFuzzy[k]) fuzzyMatches += 1;
         }
         // 2 字词严格要求：两字无声调拼音完全一致，或其中一字相同且另一字模糊音一致
-        if (L === 2) {
-          if (exactMatches === 2 || (charMatches >= 1 && fuzzyMatches === 2)) {
-            return run.chars.slice(i, i + L).join("");
+        const hit =
+          L === 2
+            ? exactMatches === 2 || (charMatches >= 1 && fuzzyMatches === 2)
+            : fuzzyMatches === L || (L >= 4 && fuzzyMatches >= L - 1 && exactMatches >= L - 2);
+        if (hit) {
+          const span = run.chars.slice(i, i + L).join("");
+          if (
+            L === 2 &&
+            !HAN_TWO_CHAR_PARTICLE_STOP.has(chars[0]) &&
+            !HAN_TWO_CHAR_PARTICLE_STOP.has(chars[1]) &&
+            (HAN_TWO_CHAR_PARTICLE_STOP.has(run.chars[i]) || HAN_TWO_CHAR_PARTICLE_STOP.has(run.chars[i + 1]))
+          ) {
+            continue;
           }
-        } else if (fuzzyMatches === L || (L >= 4 && fuzzyMatches >= L - 1 && exactMatches >= L - 2)) {
-          return run.chars.slice(i, i + L).join("");
+          if (!isKnownSpan(span)) return span;
         }
       }
     }
     return null;
   }
 
-  // 2. 英文/技术词：先匹配原文中的 1–2 个连续英文词（如 githb ↔ get hub ↔ GitHub）
+  // 2. 英文/技术词：先匹配原文中的 1–2 个连续英文词（如 githb ↔ get hub ↔ GitHub，Leo/Neo ↔ Neon）
   const targetEnCode = englishPhoneticCode(cleanTarget);
-  if (targetEnCode.length >= 3 && structure.latinWords.length > 0) {
-    for (let i = 0; i < structure.latinWords.length; i += 1) {
-      const w1 = structure.latinWords[i].text;
-      if (w1.length >= 3) {
-        const c1 = englishPhoneticCode(w1);
+  const targetDigits = digitsOf(cleanTarget);
+  if (structure.latinWords.length > 0) {
+    if (targetEnCode.length >= 3) {
+      for (let i = 0; i < structure.latinWords.length; i += 1) {
+        const w1 = structure.latinWords[i].text;
         if (
-          c1 === targetEnCode ||
-          (targetEnCode.length >= 4 && c1.length >= 4 && smallEditDistance(c1, targetEnCode) <= 1)
+          w1.length >= 3 &&
+          !isKnownSpan(w1) &&
+          !COMMON_SHORT_ENGLISH.has(w1.toLowerCase()) &&
+          digitsOf(w1) === targetDigits
         ) {
-          return w1;
+          const c1 = englishPhoneticCode(w1);
+          const nearMatch =
+            targetEnCode.length >= 4 &&
+            c1.length >= 4 &&
+            c1[0] === targetEnCode[0] &&
+            smallEditDistance(c1, targetEnCode) <= 1;
+          if (c1 === targetEnCode || nearMatch) {
+            return w1;
+          }
+        }
+        if (i + 1 < structure.latinWords.length) {
+          const prev = structure.latinWords[i];
+          const next = structure.latinWords[i + 1];
+          const between = transcript.slice(prev.index + prev.text.length, next.index);
+          if (/^[ \t-]{1,2}$/.test(between) && !(isKnownSpan(w1) && isKnownSpan(next.text))) {
+            const pairText = `${w1}${between}${next.text}`;
+            if (!isKnownSpan(pairText) && digitsOf(pairText) === targetDigits) {
+              const c2 = englishPhoneticCode(pairText);
+              if (c2 === targetEnCode) return pairText;
+            }
+          }
         }
       }
-      if (i + 1 < structure.latinWords.length) {
-        const pairText = `${w1} ${structure.latinWords[i + 1].text}`;
-        const c2 = englishPhoneticCode(pairText);
-        if (c2 === targetEnCode) return pairText;
+    } else if (/^[A-Za-z]{3,5}$/.test(cleanTarget)) {
+      for (const { text: w1 } of structure.latinWords) {
+        if (!isKnownSpan(w1) && matchesShortEnglishTerm(w1, cleanTarget)) {
+          return w1;
+        }
       }
     }
   }
 
-  // 3. 跨语种音译召回（英文专有词 ↔ 原文中的 3–6 字中文音译，如 React ↔ 瑞艾克特、Anthropic ↔ 安索皮克）
+  // 3. 跨语种音译召回（英文专有词 ↔ 原文中的中英混合残片或 3–6 字中文音译，如 Gemma 来 / 键盘来 ↔ Gemini、React ↔ 瑞艾克特）
   if (allowCrossLingual && /^[A-Za-z][A-Za-z0-9._+-]{3,}$/.test(cleanTarget)) {
     const targetSkel = crossLingualSkeleton(cleanTarget);
     if (targetSkel.length >= 3) {
-      const minWin = Math.max(2, Math.min(3, targetSkel.length));
-      const maxWin = Math.min(6, targetSkel.length + 2);
-      for (const run of structure.hanRuns) {
-        for (let len = minWin; len <= Math.min(maxWin, run.chars.length); len += 1) {
-          for (let i = 0; i <= run.chars.length - len; i += 1) {
-            const slice = run.chars.slice(i, i + len).join("");
-            const skel = crossLingualSkeleton(slice);
-            if (skel.length < 3) continue;
-            if (
-              skel === targetSkel ||
-              (targetSkel.length >= 5 && skel.length >= 4 && smallEditDistance(skel, targetSkel) <= 1)
-            ) {
+      const mixed = findMixedLatinHanSpan(transcript, cleanTarget, targetSkel, structure.latinWords, isKnownSpan);
+      if (mixed && !isKnownSpan(mixed)) return mixed;
+
+      const { bySkel, byFirstLong, drift3 } = ensureCrossLingualIndex(structure);
+      const exactSlices = bySkel.get(targetSkel);
+      if (exactSlices) {
+        const maxWin = Math.min(6, targetSkel.length + 2);
+        for (const slice of exactSlices) {
+          if (slice.length <= maxWin && !isKnownSpan(slice)) return slice;
+        }
+      }
+      if (targetSkel.length >= 5) {
+        const longCandidates = byFirstLong.get(targetSkel[0]);
+        if (longCandidates) {
+          const maxWin = Math.min(6, targetSkel.length + 2);
+          for (const { slice, skel, len } of longCandidates) {
+            if (len <= maxWin && !isKnownSpan(slice) && smallEditDistance(skel, targetSkel) <= 1) {
               return slice;
             }
+          }
+        }
+      }
+      if (targetSkel.length === 3 && drift3.length > 0) {
+        for (const { slice, syllables } of drift3) {
+          if (!isKnownSpan(slice) && matchesThreeSyllableDrift(syllables, cleanTarget, targetSkel)) {
+            return slice;
           }
         }
       }
@@ -742,7 +1141,7 @@ export function findPhoneticSpanInTranscript(transcript, target, { parsed = null
 
 /**
  * 从转写原文中扫描与个人词典同音/音近（但字面未精确命中）的候选专有词。
- * 限定词长 >= 2，供短句快贴安全护栏及超长词典动态召回使用。
+ * 限定词长 >= 2，自动避开原文中已是合法词典词的片段，供二跳音似提示与短句快贴护栏使用。
  * @param {string} transcript
  * @param {readonly string[]} vocabulary
  * @param {{ limit?: number }} [options]
@@ -754,6 +1153,11 @@ export function findPhoneticVocabularyHints(transcript, vocabulary, { limit = 10
   if (parsed.hanRuns.length === 0 && parsed.latinWords.length === 0) return [];
 
   const lower = String(transcript).toLowerCase();
+  const knownKeys = new Set();
+  for (const raw of vocabulary) {
+    const key = termKey(normalizeTerm(raw));
+    if (key) knownKeys.add(key);
+  }
   const results = [];
   const seenKeys = new Set();
 
@@ -764,7 +1168,7 @@ export function findPhoneticVocabularyHints(transcript, vocabulary, { limit = 10
     if (seenKeys.has(key)) continue;
     if (lower.includes(term.toLowerCase())) continue;
 
-    const span = findPhoneticSpanInTranscript(transcript, term, { parsed, allowCrossLingual: true });
+    const span = findPhoneticSpanInTranscript(transcript, term, { parsed, allowCrossLingual: true, knownKeys });
     if (span) {
       seenKeys.add(key);
       results.push({ span, term });

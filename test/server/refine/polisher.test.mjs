@@ -315,3 +315,53 @@ test("polish：词典超出 600 词上限被截断的尾部词条，若在原文
   assert.doesNotMatch(requests[0].system, /Anthropic/);
   assert.match(requests[0].user, /安索皮克.*→ Anthropic/);
 });
+
+test("polish：词典未超 600 词上限时，也通过 user 消息音素召回易错专有词且不动 system，并与已有映射去重", async () => {
+  const requests = [];
+  const client = {
+    async ping() {},
+    async complete(request) {
+      requests.push(request);
+      return { text: "什么 Gemini 呀，什么 Neon 呢", problem: null, usage: USAGE };
+    },
+  };
+  const polisher = createPolisher({
+    endpoint: { id: "deepseek", name: "DeepSeek" },
+    client,
+    log: quiet,
+  });
+
+  const vocab = ["SpeakMax", "Neon", "Gemini"];
+  await polisher.polish("人家肯定知道你是用 Leo 写的，用键盘来", {
+    task: DICTATION,
+    vocabulary: vocab,
+  });
+  assert.equal(requests[0].system, polishPromptWith(vocab));
+  assert.match(requests[0].user, /Leo → Neon/);
+  assert.match(requests[0].user, /键盘来 → Gemini/);
+
+  // 已有显式映射时不再重复注入同一条
+  await polisher.polish("什么 Gemini 呀，什么 Leo 呢", {
+    task: DICTATION,
+    vocabulary: vocab,
+    corrections: [{ from: "Leo", to: "Neon" }],
+  });
+  assert.equal((requests[1].user.match(/Leo → Neon/g) ?? []).length, 1);
+
+  // 已有 hop:"polish" 保留原文规则时，不注入与其矛盾的音似映射
+  await polisher.polish("人家肯定知道你是用 Leo 写的", {
+    task: DICTATION,
+    vocabulary: ["Neon"],
+    corrections: [{ from: "Neon", to: "Leo", hop: "polish" }],
+  });
+  assert.match(requests[2].user, /原文已有 Leo 时保留该写法，避免润色成 Neon/);
+  assert.doesNotMatch(requests[2].user, /Leo → Neon/);
+
+  // 已有同音历史映射（matchedSpan）命中时，不再重复注入同一目标词
+  await polisher.polish("我们接入了安索皮克", {
+    task: DICTATION,
+    vocabulary: ["Anthropic"],
+    corrections: [{ from: "安索匹克", to: "Anthropic" }],
+  });
+  assert.equal((requests[3].user.match(/→ Anthropic/g) ?? []).length, 1);
+});

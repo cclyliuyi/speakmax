@@ -1,4 +1,5 @@
 import { LocalizedError } from "../../i18n/index.mjs";
+import { matchCorrectionsForTranscript } from "../../storage/corrections.mjs";
 import { findPhoneticVocabularyHints } from "../../vocabulary/phonetics.mjs";
 import { orderTermsForPrompt } from "../../vocabulary/rank.mjs";
 import { PROMPT_VOCABULARY } from "../../vocabulary/support.mjs";
@@ -87,13 +88,41 @@ export function createPolisher({
         log.info("vocabulary_fitted", { audio_id: audioId, hop: "polish", sent: terms.length, of: sourcePool.length });
       }
       let effectiveCorrections = corrections;
-      if (sourcePool.length > terms.length) {
-        const fittedKeys = new Set(terms.map((t) => termKey(normalizeTerm(t))));
-        const overflow = sourcePool.filter((t) => !fittedKeys.has(termKey(normalizeTerm(t))));
-        const rescued = findPhoneticVocabularyHints(transcript, overflow, { limit: 6 }).map(({ span, term }) => ({
-          from: span,
-          to: term,
-        }));
+      if (sourcePool.length > 0) {
+        // 无论词典是否超出 600 词上限，都对原文做全词典音似召回并仅注入 user 消息：
+        // 既保持 system prompt 前缀 100% 稳定以命中 Prompt Cache，又能把埋在数百行词典里的易错专有词（如 Leo→Neon、键盘来→Gemini）显式递到二跳眼前。
+        const scanPool = [];
+        const seenPoolKeys = new Set();
+        for (const term of [...vocabulary, ...(stableVocabulary ?? [])]) {
+          const key = termKey(normalizeTerm(term));
+          if (!key || seenPoolKeys.has(key)) continue;
+          seenPoolKeys.add(key);
+          scanPool.push(term);
+        }
+        // 与本次已命中的历史映射对齐去重：覆盖 from/matchedSpan/to，并尊重 hop:"polish"（避免生成与“保留原文写法”矛盾的映射）
+        const matchedExisting = matchCorrectionsForTranscript(transcript, corrections);
+        const coveredSpans = new Set();
+        const coveredTargets = new Set();
+        for (const pair of matchedExisting) {
+          const fromKey = termKey(normalizeTerm(pair.from));
+          const toKey = termKey(normalizeTerm(pair.to));
+          const spanKey = pair.matchedSpan ? termKey(normalizeTerm(pair.matchedSpan)) : "";
+          if (fromKey) coveredSpans.add(fromKey);
+          if (spanKey) coveredSpans.add(spanKey);
+          if (toKey) coveredTargets.add(toKey);
+          if (pair.hop === "polish") {
+            if (toKey) coveredSpans.add(toKey);
+            if (fromKey) coveredTargets.add(fromKey);
+          }
+        }
+        const rescued = findPhoneticVocabularyHints(transcript, scanPool, { limit: 18 })
+          .filter(({ span, term }) => {
+            const sk = termKey(normalizeTerm(span));
+            const tk = termKey(normalizeTerm(term));
+            return !coveredSpans.has(sk) && !coveredTargets.has(tk);
+          })
+          .slice(0, 6)
+          .map(({ span, term }) => ({ from: span, to: term }));
         if (rescued.length > 0) effectiveCorrections = [...corrections, ...rescued];
       }
       try {
