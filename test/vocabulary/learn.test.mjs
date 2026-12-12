@@ -147,4 +147,33 @@ describe("vocabulary learn helpers", () => {
     assert.deepEqual(extractHighConfidenceLocal("这个方案不错", "这个思路很好"), []);
     assert.deepEqual(extractHighConfidenceLocal("测试一哈效果", "测试一下效果"), []);
   });
+
+  it("ignores Chinese IME pinyin pre-edit strings so composing text never pollutes vocabulary or corrections", () => {
+    assert.equal(locateEditedSegment("", "看不到公式推导", "tiao'd导"), null);
+    assert.equal(locateEditedSegment("", "这个技术栈不错", "这个ji'shu'zhan不错"), null);
+    assert.deepEqual(extractTermsLocal("看不到公式推导", "tiao'd导"), []);
+    assert.deepEqual(extractTermsLocal("这个精华部分", "这个突出ke'xu部分"), []);
+    assert.deepEqual(extractTermsLocal("这个读一下", "这个变量huo一下"), []);
+    assert.deepEqual(extractTermsLocal("这个读了", "这个变量huo的"), []);
+    assert.deepEqual(extractTermsLocal("相应功能", "相应zh'n功能"), []);
+    assert.deepEqual(extractTermsLocal("转换器", "zhuanhuan'q"), []);
+    assert.deepEqual(
+      parseLearnedTerms('["tiao\'d", "ji\'shu\'zhan", "变量huo", "GitHub"]', {
+        pastedText: "看看 get hub 的技术",
+        editedSegment: "看看 GitHub 的 tiao'd ji'shu'zhan 变量huo",
+      }),
+      ["GitHub"],
+    );
+    // 正常英文所有格/缩写与常见中英混排技术词不误杀
+    const englishLoc = locateEditedSegment("", "check the user's K metal config", "check the user's Kymeta config");
+    assert.ok(englishLoc);
+    assert.deepEqual(extractTermsLocal(englishLoc.pastedText, englishLoc.editedSegment), ["Kymeta"]);
+    assert.deepEqual(
+      parseLearnedTerms('["微信app", "语音asr", "接口api", "o\'clock"]', {
+        pastedText: "旧文本",
+        editedSegment: "微信app 语音asr 接口api o'clock",
+      }),
+      ["微信app", "语音asr", "接口api", "o'clock"],
+    );
+  });
 });

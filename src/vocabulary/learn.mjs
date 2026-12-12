@@ -130,6 +130,139 @@ const TECH_CHAR = /[A-Za-z0-9._+-]/;
 const HAS_ALPHA = /[A-Za-z]/;
 const ONLY_DIGITS_OR_PUNCT = /^[\d\s\p{P}\p{S}]+$/u;
 const CJK_CLOSING_TAG = /<\/(识别原文|用户修改后|原文)>/g;
+/** 常见英文缩写白名单，避免误判成中文输入法拼音撇号切分（如 tiao'd、ji'shu'zhan） */
+const ENGLISH_CONTRACTION =
+  /^(?:i'm|i've|i'll|i'd|you're|you've|you'll|you'd|he's|he'd|he'll|she's|she'd|she'll|it's|it'd|it'll|we're|we've|we'll|we'd|they're|they've|they'll|they'd|that's|that'd|that'll|there's|there'd|there'll|here's|where's|where'd|what's|what'd|who's|who'd|how's|how'd|let's|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|wouldn't|couldn't|shouldn't|could've|would've|should've|might've|must've|ain't|o'clock)$/;
+/** 常见英文所有格（单撇号 's，词干 >=3 字母且含元音，如 user's / app's / today's），避免误杀正常英文句 */
+const ENGLISH_POSSESSIVE = /^[a-z]{3,}'s$/;
+const HAS_VOWEL = /[aeiouy]/;
+const LOWER_APOSTROPHE_RUN = /(?<![A-Za-z])[a-z]{1,12}(?:'[a-z]{1,12})+(?![A-Za-z])/g;
+/** 常见技术缩写/短词白名单：紧贴汉字（如 微信app、接口api、语音asr）时属于正常混排而非拼音残留 */
+const COMMON_LOWER_TECH = new Set([
+  "app",
+  "api",
+  "asr",
+  "llm",
+  "mcp",
+  "pdf",
+  "git",
+  "sql",
+  "css",
+  "html",
+  "json",
+  "yaml",
+  "yml",
+  "xml",
+  "url",
+  "uri",
+  "sdk",
+  "cli",
+  "gui",
+  "ide",
+  "gpu",
+  "cpu",
+  "ram",
+  "rom",
+  "ssh",
+  "ssl",
+  "tls",
+  "tcp",
+  "udp",
+  "http",
+  "https",
+  "grpc",
+  "wasm",
+  "npm",
+  "node",
+  "vue",
+  "react",
+  "go",
+  "rust",
+  "py",
+  "js",
+  "ts",
+  "mjs",
+  "cjs",
+  "exe",
+  "dmg",
+  "zip",
+  "tar",
+  "png",
+  "jpg",
+  "svg",
+  "mp3",
+  "wav",
+  "webm",
+  "ogg",
+  "opus",
+  "doc",
+  "docx",
+  "ppt",
+  "pptx",
+  "xls",
+  "xlsx",
+  "csv",
+  "md",
+  "txt",
+  "log",
+  "env",
+  "ios",
+  "mac",
+  "win",
+  "ui",
+  "ux",
+  "ai",
+  "ml",
+  "dl",
+  "nlp",
+  "rag",
+  "tts",
+  "vad",
+  "rms",
+  "vpn",
+  "dns",
+  "cdn",
+  "oss",
+  "cos",
+  "s3",
+  "k8s",
+  "ci",
+  "cd",
+  "pr",
+  "mr",
+  "qa",
+  "e2e",
+  "ok",
+  "vs",
+  "id",
+  "ip",
+  "web",
+  "bug",
+  "dev",
+  "ops",
+]);
+/** 汉字后紧贴纯小写字母串（如 变量huo、变量huo的），用于识别未上屏拼音残留 */
+const IME_HAN_LOWER_RUN = /\p{Script=Han}([a-z]{2,8})(?![A-Za-z0-9])/gu;
+
+function isBenignEnglishApostrophe(run) {
+  if (ENGLISH_CONTRACTION.test(run)) return true;
+  if (ENGLISH_POSSESSIVE.test(run) && HAS_VOWEL.test(run.slice(0, -2))) return true;
+  return false;
+}
+
+export function hasImeApostrophePinyin(text) {
+  const matches = String(text ?? "").match(LOWER_APOSTROPHE_RUN);
+  return Boolean(matches?.some((run) => !isBenignEnglishApostrophe(run)));
+}
+
+export function isImeComposingTerm(text) {
+  const value = String(text ?? "");
+  if (hasImeApostrophePinyin(value)) return true;
+  for (const match of value.matchAll(IME_HAN_LOWER_RUN)) {
+    if (!COMMON_LOWER_TECH.has(match[1])) return true;
+  }
+  return false;
+}
 
 const stripIgnored = (text) => text.replace(PUNCT_OR_SPACE, "");
 const isAllHan = (text) => {
@@ -287,6 +420,8 @@ export function locateEditedSegment(beforeText, pastedText, currentText, afterTe
   const spans = diffSpans(pasted, editedSegment);
   const meaningful = spans.some((s) => stripIgnored(s.to) !== "" || stripIgnored(s.from) !== "");
   if (!meaningful) return null;
+  // 只检查本次新增/改写片段是否处于输入法拼音组合态，不误伤原文里原本就有的英文撇号
+  if (spans.some((s) => hasImeApostrophePinyin(s.to))) return null;
   // 纯补充插字（例如把“匹配”前头补上“语义”变成“语义匹配”）说明识别原文没念错；
   // 句中纯删字（例如退格删掉错词、正在拼音选词）则尚未完成修改，避免过早结算并提前结束观察
   const editedChars = [...editedSegment];
@@ -310,6 +445,7 @@ function validCandidateTerm(raw, pastedText) {
   const len = termLength(term);
   if (len < 2 || len > MAX_LEARNED_LENGTH) return null;
   if (ONLY_DIGITS_OR_PUNCT.test(term)) return null;
+  if (isImeComposingTerm(term)) return null;
   if (isAllHan(term) && len < 2) return null;
   // 必须是改后文本里真实出现的原串，且不能原本就已经一模一样出现在识别结果里
   if (!raw) return null;
@@ -482,6 +618,8 @@ function collectLocalTerms(pastedText, editedSegment, { onlyHighConfidence = fal
   for (const span of spans) {
     if (!span.to || stripIgnored(span.to) === "") continue;
     if (isPureInsertionSpan(span, chars)) continue;
+    // 改动片段本身带着输入法拼音中间态（如 突出ke'xu、变量huo）时直接跳过，避免把拼音残留抽成词
+    if (isImeComposingTerm(span.to)) continue;
 
     // 检查是不是落在了英文/数字/技术词上（含混排替换如“瑞艾克特→React”“Speakmore→SpeakMax”“Claude→Carbon”）
     const touchesTech =

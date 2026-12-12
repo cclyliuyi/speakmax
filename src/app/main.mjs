@@ -33,7 +33,7 @@ import { refineWarning } from "../hotkeys/validate.mjs";
 import { createTranslator, LocalizedError, msg, problemOf, resolveLocale, SYSTEM_LOCALE } from "../i18n/index.mjs";
 import { createInstance } from "../instance.mjs";
 import { LANGUAGES } from "../languages.mjs";
-import { alsoLogTo, log } from "../log.mjs";
+import { alsoLogTo, log, logToFile } from "../log.mjs";
 import { createEmbedder, testCloudEmbedding } from "../memory/index.mjs";
 import { chipOf, downloadSize, MODELS, makerOf, measuredOn, SOURCES, tagsOn } from "../models/catalog.mjs";
 import { sizeText } from "../models/describe.mjs";
@@ -334,6 +334,24 @@ function loginItemEnabled() {
 // 打成应用后没有终端，日志自己写文件。由命令启动时标准输出已经被接到同一个文件里了。
 // Windows 上从开始菜单起的（不是命令行起的）也没有终端
 if (PRELUDE === null && (app.isPackaged || (INSTALLED_ON_WINDOWS && !LAUNCHED_BY_CLI))) alsoLogTo(PATHS.logFile);
+if (PRELUDE === null) {
+  // 直接落盘到 main.log（不经过可能断管的 stderr），避免 EPIPE 递归；
+  // 致命异常用 uncaughtExceptionMonitor 只记录不吞崩溃，免得坏进程占着单实例锁导致重启不起来
+  process.on("uncaughtExceptionMonitor", (error) => {
+    logToFile(PATHS.logFile, "error", "uncaught_exception", { error: String(error?.stack ?? error) });
+  });
+  process.on("unhandledRejection", (reason) => {
+    logToFile(PATHS.logFile, "error", "unhandled_rejection", { error: String(reason?.stack ?? reason) });
+  });
+  app.on("child-process-gone", (_event, details) => {
+    log.error("child_process_gone", {
+      type: details.type,
+      reason: details.reason,
+      exit_code: details.exitCode,
+      name: details.name,
+    });
+  });
+}
 
 // 同一个家目录只跑一个。这里给的数据会随 second-instance 事件送到已经在运行的那一个手里
 const isOnlyInstance = PRELUDE === null && app.requestSingleInstanceLock({ byCli: LAUNCHED_BY_CLI });
@@ -635,8 +653,8 @@ async function main() {
   /** 上面任何一样变了都调一次：菜单栏和主窗口跟着更新 */
   function setupChanged() {
     refreshTrayMenu();
-    hubWindow?.webContents.send("setup:changed");
-    onboardingWindow?.webContents.send("setup:changed");
+    if (hubWindow && !hubWindow.isDestroyed()) hubWindow.webContents.send("setup:changed");
+    if (onboardingWindow && !onboardingWindow.isDestroyed()) onboardingWindow.webContents.send("setup:changed");
   }
 
   // ---------- 主题 ----------
@@ -679,9 +697,20 @@ async function main() {
 
   // ---------- 悬浮条 ----------
 
+  let quitting = false;
+  const barRestartTimes = [];
+  const helperRestartTimes = [];
+  function allowRestart(times, max = 3, windowMs = 60_000) {
+    const now = Date.now();
+    while (times.length > 0 && now - times[0] > windowMs) times.shift();
+    if (times.length >= max) return false;
+    times.push(now);
+    return true;
+  }
+
   function createBar() {
     const { workArea } = screen.getPrimaryDisplay();
-    const bar = new BrowserWindow({
+    const current = new BrowserWindow({
       ...BAR_SIZE,
       x: Math.round(workArea.x + (workArea.width - BAR_SIZE.width) / 2),
       // 贴着屏幕可用区域的底边。条离底边多远由 bar.css 定
@@ -701,17 +730,31 @@ async function main() {
     // 点击一旦落在我们的窗口上，系统就会把我们切到最前面（面板类型的窗口也一样，实测过），输入框照样丢焦点。
     // 所以点击是原生小帮手在事件到达任何窗口之前截下来的，见下面的 bar:capture。
     // 鼠标移动照样转给页面（forward）：语音翻译的语言胶囊要靠悬停展开，点选项还是小帮手截
-    bar.setIgnoreMouseEvents(true, { forward: true });
+    current.setIgnoreMouseEvents(true, { forward: true });
     // 浮在一切之上，露出来时再顶一次（on-top.mjs，GitHub issue #16）
-    floatAboveAll(bar, { mac: !WINDOWS });
-    bar.loadFile(join(sourceDir, "renderer", "bar", "bar.html"));
-    return bar;
+    floatAboveAll(current, { mac: !WINDOWS });
+    // 悬浮条渲染进程崩了要立刻隐藏窗口、放掉截取并限频重建，避免残影挡屏或热键从此哑火
+    current.webContents.on("render-process-gone", (_event, details) => {
+      log.error("bar_gone", { reason: details.reason, exit_code: details.exitCode });
+      if (!current.isDestroyed()) current.hide();
+      releaseBarCapture();
+      if (quitting || bar !== current) return;
+      if (!allowRestart(barRestartTimes)) return;
+      setTimeout(() => {
+        if (quitting || bar !== current) return;
+        if (!current.isDestroyed()) current.destroy();
+        bar = createBar();
+        log.info("bar_recreated", { attempt: barRestartTimes.length });
+      }, 300).unref();
+    });
+    current.loadFile(join(sourceDir, "renderer", "bar", "bar.html"));
+    return current;
   }
 
-  const bar = createBar();
-  /** 给悬浮条的页面发消息。退出途中窗口已经销毁，这时再发会抛错 */
+  let bar = createBar();
+  /** 给悬浮条的页面发消息。退出途中或重建窗口时已经销毁，这时再发会抛错 */
   const tellBar = (channel, payload) => {
-    if (!bar.isDestroyed()) bar.webContents.send(channel, payload);
+    if (bar && !bar.isDestroyed()) bar.webContents.send(channel, payload);
   };
   const notify = (message) => tellBar("notice", message);
   /** 悬浮条上方的操作提示开不开（设置里的 barHint，on / off）。每次现读：被环境变量盖着时是环境变量里的 */
@@ -740,6 +783,7 @@ async function main() {
     helper.release();
   }
   ipcMain.on("bar:set-visible", (_event, visible) => {
+    if (!bar || bar.isDestroyed()) return;
     if (visible) {
       showAboveAll(bar);
       return;
@@ -749,11 +793,6 @@ async function main() {
     // 万一它漏说了，esc 会一直被吞掉，在哪个应用里都按不出来
     releaseBarCapture();
   });
-  // 页面崩了就更没人说"不截了"
-  bar.webContents.on("render-process-gone", (_event, details) => {
-    log.error("bar_gone", { reason: details.reason });
-    releaseBarCapture();
-  });
   // 听写进行中，页面让小帮手把 esc 和条上两个按钮的点击截下来（null 是不截了）。
   // 页面给的是按钮在窗口里的位置，小帮手要的是在屏幕上的位置
   ipcMain.on("bar:capture", (_event, regions) => {
@@ -761,6 +800,7 @@ async function main() {
       releaseBarCapture();
       return;
     }
+    if (!bar || bar.isDestroyed()) return;
     if (!Array.isArray(regions)) {
       log.error("bar_capture_invalid", { type: typeof regions });
       return;
@@ -947,7 +987,17 @@ async function main() {
         setBarControls(false);
         log.error("helper_exited", { code: event.code, signal: event.signal });
         setupChanged();
-        notify(msg("bar.helperStopped", { hotkey: chordsName(hotkeys.chords.dictate) }));
+        if (!quitting && allowRestart(helperRestartTimes)) {
+          const exitedGeneration = helperGeneration;
+          log.warn("helper_restarting", { attempt: helperRestartTimes.length });
+          setTimeout(() => {
+            if (!quitting && helperState === "stopped" && helperGeneration === exitedGeneration) {
+              launchHelper({ prompt: false });
+            }
+          }, 1_500).unref();
+        } else {
+          notify(msg("bar.helperStopped", { hotkey: chordsName(hotkeys.chords.dictate) }));
+        }
         break;
       default:
         log.warn("helper_unknown_event", { event: event.event });
@@ -997,7 +1047,10 @@ async function main() {
    * 切到别的应用了就照常听写，不然热键在哪都按不出来，还没有任何提示；
    * 悬浮条在屏幕上（切出去开了一段听写又切回来）时也给条，不然这一段停不下来
    */
-  const onboardingTestsHotkey = () => hotkeyToOnboarding && onboardingWindow?.isFocused() && !bar.isVisible();
+  const onboardingTestsHotkey = () =>
+    hotkeyToOnboarding &&
+    Boolean(onboardingWindow && !onboardingWindow.isDestroyed() && onboardingWindow.isFocused()) &&
+    !(bar && !bar.isDestroyed() && bar.isVisible());
 
   /** 测快捷键时的绑定事件：带上是哪个动作，引导页按它认"按到了哪个功能"（onboarding/key-check.mjs）。取消键不送 */
   function toOnboarding(event) {
@@ -1144,7 +1197,7 @@ async function main() {
     log,
   });
   function historyChanged() {
-    hubWindow?.webContents.send("history:changed");
+    if (hubWindow && !hubWindow.isDestroyed()) hubWindow.webContents.send("history:changed");
   }
   // 历史里重跑：按另一条路线跑一次，结果另存一条（app/rerun.mjs）。连着单独启动的服务端时路线归那边，做不了
   const rerun = service
@@ -1345,7 +1398,7 @@ async function main() {
       historyChanged();
     },
     onLearned: (terms = [], pairs = []) => {
-      if (terms.length > 0) hubWindow?.webContents.send("vocabulary:changed");
+      if (terms.length > 0 && hubWindow && !hubWindow.isDestroyed()) hubWindow.webContents.send("vocabulary:changed");
       const sep = locale.startsWith("zh") ? "、" : ", ";
       const termsPreview = terms.slice(0, 2).join(sep);
       const pairsPreview = pairs
@@ -2384,6 +2437,8 @@ async function main() {
     if (!additionalData?.byCli) showMain();
   });
   app.on("before-quit", () => {
+    quitting = true;
+    log.info("quitting");
     editTracker.cancel("quit");
     memoryCard.destroy();
     memory.dispose();

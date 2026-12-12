@@ -496,13 +496,13 @@ test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完
     return out;
   };
 
-  // 三段式长句口述：
-  // 阶段 1 (3.4s): 2.2s 人声 + 0.7s 停顿 + 0.5s 下一句开头
-  // 阶段 2 (6.5s): + 1.7s 人声 + 0.7s 停顿 + 0.7s 第三句开头
-  // 阶段 3 停口 (7.5s): + 1.0s 第三句收尾
-  const s1 = concatF32(makeTone(2.2), makeTone(0.7, 0), makeTone(0.5));
-  const s2 = concatF32(s1, makeTone(1.7), makeTone(0.7, 0), makeTone(0.7));
-  const s3 = concatF32(s2, makeTone(1.0));
+  // 三段式长句口述（每句 >= 3s 且句间停顿 >= 900ms 才触发增量定稿）：
+  // 阶段 1 (5.3s): 3.4s 人声 + 1.1s 停顿 + 0.8s 下一句开头
+  // 阶段 2 (10.3s): + 3.0s 人声 + 1.1s 停顿 + 0.9s 第三句开头
+  // 阶段 3 停口 (11.5s): + 1.2s 第三句收尾
+  const s1 = concatF32(makeTone(3.4), makeTone(1.1, 0), makeTone(0.8));
+  const s2 = concatF32(s1, makeTone(3.0), makeTone(1.1, 0), makeTone(0.9));
+  const s3 = concatF32(s2, makeTone(1.2));
 
   const buffers = new Map([
     ["chunk1", s1],
@@ -518,23 +518,23 @@ test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完
       async transcribe(samples) {
         const sec = Math.round((samples.length / RATE) * 100) / 100;
         transcribeCalls.push(sec);
-        if (sec >= 2.3 && sec <= 2.8) return { text: "第一点性能要稳，" };
-        if (sec >= 2.3 && sec <= 3.1) return { text: "第二点回滚要快，" };
-        if (sec < 1.0) return { text: "暂定半句" };
+        if (sec >= 3.2 && sec <= 3.7) return { text: "第一点性能要稳，" };
+        if (sec >= 3.7 && sec <= 4.6) return { text: "第二点回滚要快，" };
+        if (sec < 1.5) return { text: "暂定半句" };
         return { text: "明天上线。" };
       },
     },
     polisher: {
       async warmUp() {},
-      async polish(text, { segments }) {
-        polishedInputs.push({ text, segments });
+      async polish(text, options) {
+        polishedInputs.push({ text, segments: options.segments });
         return { text: `润色后：${text}`, source: null };
       },
     },
     log: recordingLog(),
   });
 
-  // 区分第 1 句（~2.55s）和第 2 句（~2.9s）：让第 2 句稍长一点方便假转写器按时长分辨
+  // 区分第 1 句（~3.5s）和第 2 句（~4.0s）：让假转写器按时长分辨
   const p1 = await refiner.preview(Buffer.from("chunk1"), {
     mimeType: "audio/webm",
     audioId: "vad-session-1",
@@ -556,14 +556,42 @@ test("说话期 VAD 增量切句定稿（合一预览）：边说边定稿已完
     audioId: "vad-session-1",
   });
 
-  // 松开热键后只跑了最后 1 次尾句转写（约 1.7~2.1s），绝不重新转写整段 7.5s 音频！
+  // 松开热键后只跑了最后 1 次尾句转写（约 2.1s），绝不重新转写整段 11.5s 音频！
   assert.equal(transcribeCalls.length - callsBeforeStop, 1);
   const tailSec = transcribeCalls.at(-1);
-  assert.ok(tailSec < 2.5, `expected post-stop ASR only on short tail (<2.5s), got ${tailSec}s`);
+  assert.ok(tailSec < 3.0, `expected post-stop ASR only on short tail (<3.0s), got ${tailSec}s`);
   assert.match(polishedInputs[0].text, /^第一点性能要稳，.*明天上线。$/);
-  assert.equal(polishedInputs[0].segments[0], "第一点性能要稳，");
-  assert.equal(polishedInputs[0].segments.at(-1), "明天上线。");
+  // 不再把机械切句的 segments 传给润色器换行拼接，避免小模型只输出第一行导致截断
+  assert.equal(polishedInputs[0].segments, undefined);
   assert.match(finalOut.text, /^润色后：第一点性能要稳，/);
+});
+
+test("实时听写遇到二跳大幅截断时自动回退完整原稿并记日志", async () => {
+  const log = recordingLog();
+  const refiner = createLocalRefiner({
+    decode: async () => new Float32Array(16_000),
+    transcriber: {
+      async transcribe() {
+        return { text: "将这篇文章给我。发表在小程序上，就用那个洞见工作流。" };
+      },
+    },
+    polisher: {
+      async warmUp() {},
+      async polish() {
+        return { text: "将这篇文章给我", source: null };
+      },
+    },
+    log,
+  });
+  const result = await refiner.refine(Buffer.from("a"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    audioId: "trunc-1",
+    interactive: true,
+  });
+  assert.equal(result.fallback, true);
+  assert.equal(result.text, "将这篇文章给我。发表在小程序上，就用那个洞见工作流");
+  assert.ok(log.events.some((entry) => entry.event === "local_polish_fallback" && entry.reason === "truncated_output"));
 });
 
 test("笔记实体事中注入在 local 层同样受 15ms 硬超时熔断保护，慢回调绝不拖慢二跳请求", async () => {
@@ -596,8 +624,8 @@ test("后台静默增量定稿（ingest）、前序分句热词反馈、abandon 
     return out;
   };
 
-  // 1.5s 说话 + 0.5s 停顿 + 0.8s 第二句
-  const full = concatF32(tone(1.5), tone(0.5, 0), tone(0.8));
+  // 3.4s 说话 + 1.1s 停顿 + 1.2s 第二句
+  const full = concatF32(tone(3.4), tone(1.1, 0), tone(1.2));
   const seenVocabs = [];
   const log = recordingLog();
   let callIndex = 0;

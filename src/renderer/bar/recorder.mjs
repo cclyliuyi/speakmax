@@ -19,14 +19,15 @@ export async function startRecording({ onChunk, onLevel, onError }) {
   const recorder = new MediaRecorder(stream, { mimeType: MIME_TYPE, audioBitsPerSecond: 32_000 });
   const chunks = [];
   let cancelled = false;
+  let stopped = false;
 
   recorder.addEventListener("dataavailable", (event) => {
-    if (cancelled || event.data.size === 0) return;
+    if (cancelled || stopped || event.data.size === 0) return;
     chunks.push(event.data);
     onChunk(event.data);
   });
   recorder.addEventListener("error", (event) => {
-    if (!cancelled) {
+    if (!cancelled && !stopped) {
       const reason = event.error?.message ?? msg("common.unknownReason");
       onError(new LocalizedError(msg("bar.recordError", { reason })));
     }
@@ -43,28 +44,45 @@ export async function startRecording({ onChunk, onLevel, onError }) {
   recorder.start(CHUNK_MS);
 
   return {
-    /** 结束录音。最后一块会先经 onChunk 交出去，然后这里才返回 */
+    /** 结束录音。最后一块会先经 onChunk 交出去，然后这里才返回；若录音器已提前失效或超时则兜底收尾，不永久卡死 */
     stop() {
       return new Promise((resolve) => {
-        recorder.addEventListener(
-          "stop",
-          () => {
-            release();
-            resolve({
-              blob: new Blob(chunks, { type: MIME_TYPE }),
-              durationSeconds: (performance.now() - startedAt) / 1000,
-              hadSignal: meter.hadSignal(),
-            });
-          },
-          { once: true },
-        );
-        recorder.stop();
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          stopped = true;
+          clearTimeout(guard);
+          recorder.removeEventListener("stop", finish);
+          release();
+          resolve({
+            blob: new Blob(chunks, { type: MIME_TYPE }),
+            durationSeconds: (performance.now() - startedAt) / 1000,
+            hadSignal: meter.hadSignal(),
+          });
+        };
+        const guard = setTimeout(finish, 2_000);
+        if (recorder.state === "inactive") {
+          finish();
+          return;
+        }
+        recorder.addEventListener("stop", finish, { once: true });
+        try {
+          recorder.stop();
+        } catch {
+          finish();
+        }
       });
     },
     /** 丢弃这次录音，已经录下的不再交出去 */
     cancel() {
       cancelled = true;
-      if (recorder.state !== "inactive") recorder.stop();
+      stopped = true;
+      try {
+        if (recorder.state !== "inactive") recorder.stop();
+      } catch {
+        // 录音器已异常失效时照常释放麦克风音轨
+      }
       release();
     },
   };

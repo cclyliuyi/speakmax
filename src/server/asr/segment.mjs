@@ -233,16 +233,19 @@ export function joinTexts(parts) {
 
 /** 裁剪首尾静音时各留 120 ms 软边，保护爆破音起音与鼻音收尾 */
 const PAD_FRAMES = 6;
-/** 紧贴当前流末尾保留 40 ms 安全区（远大于降采样 1ms 滤波半径；切点本身取停顿中点，天然距末尾 >= 220ms） */
+/** 紧贴当前流末尾保留 40 ms 安全区（远大于降采样 1ms 滤波半径；切点本身取停顿中点，天然距末尾 >= 450ms） */
 const TAIL_GUARD_FRAMES = 2;
-/** 判定自然句间停顿所需的最短连续安静时长：360 ms（18 帧） */
-const CLAUSE_PAUSE_FRAMES = 18;
-/** 定稿一个分句前至少要有约 0.7 秒的有效发声帧，避免把短促语气词切得过碎 */
-const MIN_SPEECH_FRAMES = 35;
-/** 连续语流超过 10 秒仍无明显停顿时，在后半程最安静的谷底安全切一刀 */
-const FORCE_CLAUSE_SECONDS = 10;
-/** 独立收尾音频中若夹着 >= 0.8 秒的思考长静音，拆成干净短句分别送检以消除静音幻觉 */
-const LONG_PAUSE_FRAMES = 40;
+/** 判定自然句间停顿所需的最短连续安静时长：900 ms（45 帧），避免把 360ms 词间换气切碎 */
+const CLAUSE_PAUSE_FRAMES = 45;
+/** 定稿一个分句前至少要有 3.0 秒有效发声帧，给 Qwen3-ASR 留足语境，防止 1–2s 孤立短片误判成外语乱码 */
+const MIN_SPEECH_FRAMES = 150;
+/** 连续语流超过 18 秒仍无明显停顿时，在后半程最安静的谷底安全切一刀 */
+const FORCE_CLAUSE_SECONDS = 18;
+/** 独立收尾音频中若夹着 >= 1.2 秒的思考长静音且已说满 2 秒，再拆句送检 */
+const LONG_PAUSE_FRAMES = 60;
+const MIN_SPLIT_SPEECH_FRAMES = 100;
+/** 严格静音底线 RMS：跳过前导空白时只认这条硬底线，绝不借自适应门限把轻声人声当静音吞掉 */
+const STRICT_SILENCE_RMS = 0.0035;
 
 /** 计算每 20 ms 一帧的均方根音量（RMS）及自适应安静门限（抗风扇/空调底噪与单样本尖刺） */
 function analyzeFrames(samples, sampleRate) {
@@ -262,9 +265,10 @@ function analyzeFrames(samples, sampleRate) {
   const sorted = Float32Array.from(rms).sort();
   const p05 = sorted[Math.floor((count - 1) * 0.05)];
   const p90 = sorted[Math.floor((count - 1) * 0.9)];
-  // 兼顾安静房间与风扇/空调底噪：不低于 0.0035，不高于 0.022，且不超过主语音能量的 15%
-  const adaptive = Math.min(0.022, Math.max(p05 * 2.4, 0.0035));
-  const quietThreshold = p90 > 0.015 ? Math.max(0.0035, Math.min(adaptive, p90 * 0.15)) : 0.0035;
+  // 仅当 p05 处于常见环境底噪区间（< 0.008）时按底噪自适应；若整段都在发声（p05 >= 0.008），退回硬底线，防止裁掉轻声首尾
+  const adaptive = p05 < 0.008 ? Math.min(0.012, Math.max(p05 * 1.8, STRICT_SILENCE_RMS)) : STRICT_SILENCE_RMS;
+  const quietThreshold =
+    p90 > 0.015 ? Math.max(STRICT_SILENCE_RMS, Math.min(adaptive, p90 * 0.15)) : STRICT_SILENCE_RMS;
   return { frameLen, count, rms, quietThreshold };
 }
 
@@ -308,9 +312,9 @@ export function scanIncrementalClauses(samples, cursor, sampleRate) {
   const valleyWindow = Math.round(0.24 / FRAME_SECONDS);
 
   while (curFrame < safeEndFrame) {
-    // 1. 先跳过句首连续超过 0.6 秒的纯静音，避免用户按完热键先思考几秒时占着游标
+    // 1. 只跳过句首连续超过 0.6 秒的严格纯静音，避免用户先思考时占着游标，同时绝不吞掉轻声人声
     let firstSpeech = curFrame;
-    while (firstSpeech < safeEndFrame && rms[firstSpeech] < quietThreshold) firstSpeech++;
+    while (firstSpeech < safeEndFrame && rms[firstSpeech] < STRICT_SILENCE_RMS) firstSpeech++;
     if (firstSpeech - curFrame >= 30) {
       curFrame = Math.max(curFrame, firstSpeech - PAD_FRAMES);
       scanCursor = curFrame * frameLen;
@@ -320,6 +324,7 @@ export function scanIncrementalClauses(samples, cursor, sampleRate) {
 
     // 2. 向后扫描有效发声帧与连续安静停顿
     let activeFrames = 0;
+    let firstActiveFrame = -1;
     let quietRun = 0;
     let cutFrame = -1;
 
@@ -332,13 +337,14 @@ export function scanIncrementalClauses(samples, cursor, sampleRate) {
           break;
         }
       } else {
+        if (firstActiveFrame === -1) firstActiveFrame = f;
         activeFrames++;
         quietRun = 0;
       }
 
-      // 3. 连续语流超过 10 秒未换气：在 5–9.5 秒区间内找能量最低的 240 ms 谷底切开
-      if (f - curFrame >= forceFrames && activeFrames >= MIN_SPEECH_FRAMES) {
-        const searchStart = curFrame + Math.floor(forceFrames * 0.5);
+      // 3. 连续语流超过 18 秒未换气（从首个有效发声帧算起，避免把前导底噪当成说话时长切出纯噪声片）
+      if (firstActiveFrame !== -1 && f - firstActiveFrame >= forceFrames && activeFrames >= MIN_SPEECH_FRAMES) {
+        const searchStart = firstActiveFrame + Math.floor(forceFrames * 0.5);
         const searchEnd = f - valleyWindow;
         let bestFrame = Math.floor((searchStart + f) / 2);
         let minEnergy = Number.POSITIVE_INFINITY;
@@ -359,10 +365,11 @@ export function scanIncrementalClauses(samples, cursor, sampleRate) {
 
     const segStart = Math.max(scanCursor, curFrame * frameLen);
     const segEnd = Math.min(samples.length, cutFrame * frameLen);
-    const trimmed = trimSilence(samples.subarray(segStart, segEnd), sampleRate);
+    const segRaw = samples.subarray(segStart, segEnd);
+    const trimmed = trimSilence(segRaw, sampleRate);
     if (trimmed.length > 0) {
       clauses.push({ slice: trimmed, endCursor: segEnd });
-    } else if (clauses.length === 0) {
+    } else if (clauses.length === 0 && isSilent(segRaw)) {
       baseCursor = segEnd;
     }
     scanCursor = segEnd;
@@ -382,11 +389,12 @@ export function scanIncrementalClauses(samples, cursor, sampleRate) {
 export function splitSpeechClauses(samples, sampleRate) {
   if (!samples || samples.length === 0 || isSilent(samples)) return [];
   const { frameLen, count, rms, quietThreshold } = analyzeFrames(samples, sampleRate);
-  const forceFrames = Math.round((FORCE_CLAUSE_SECONDS * 1.2) / FRAME_SECONDS);
+  const forceFrames = Math.round(FORCE_CLAUSE_SECONDS / FRAME_SECONDS);
   const valleyWindow = Math.round(0.24 / FRAME_SECONDS);
 
   const slices = [];
   let segStartFrame = 0;
+  let firstActiveFrame = -1;
   let activeFrames = 0;
   let quietRun = 0;
 
@@ -399,20 +407,22 @@ export function splitSpeechClauses(samples, sampleRate) {
   for (let f = 0; f < count; f++) {
     if (rms[f] < quietThreshold) {
       quietRun++;
-      if (activeFrames >= MIN_SPEECH_FRAMES && quietRun >= LONG_PAUSE_FRAMES) {
+      if (activeFrames >= MIN_SPLIT_SPEECH_FRAMES && quietRun >= LONG_PAUSE_FRAMES) {
         const cut = f - Math.floor(quietRun / 2);
         pushRange(segStartFrame, cut);
         segStartFrame = cut;
+        firstActiveFrame = -1;
         activeFrames = 0;
         quietRun = 0;
       }
     } else {
+      if (firstActiveFrame === -1) firstActiveFrame = f;
       activeFrames++;
       quietRun = 0;
     }
 
-    if (f - segStartFrame >= forceFrames && activeFrames >= MIN_SPEECH_FRAMES) {
-      const searchStart = segStartFrame + Math.floor(forceFrames * 0.5);
+    if (firstActiveFrame !== -1 && f - firstActiveFrame >= forceFrames && activeFrames >= MIN_SPLIT_SPEECH_FRAMES) {
+      const searchStart = firstActiveFrame + Math.floor(forceFrames * 0.5);
       const searchEnd = f - valleyWindow;
       let bestFrame = Math.floor((searchStart + f) / 2);
       let minEnergy = Number.POSITIVE_INFINITY;
@@ -426,11 +436,15 @@ export function splitSpeechClauses(samples, sampleRate) {
       }
       pushRange(segStartFrame, bestFrame);
       segStartFrame = bestFrame;
+      firstActiveFrame = -1;
       activeFrames = 0;
       quietRun = 0;
+      // 回退到切点处重扫 [bestFrame, f] 之间的已发声帧，避免强切后后半截语音被漏计或整段丢弃
+      if (bestFrame > 0) f = bestFrame - 1;
     }
   }
 
-  if (segStartFrame < count) pushRange(segStartFrame, count);
+  // 尾部纯环境底噪（无任何有效发声帧）不再单独送给 ASR，避免空噪诱发幻觉
+  if (segStartFrame < count && activeFrames > 0) pushRange(segStartFrame, count);
   return slices;
 }

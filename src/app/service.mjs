@@ -94,9 +94,18 @@ export async function startService({
   /** 正在用本地模型的几件事（整理、检查转写器）：用着的时候不释放 */
   let busy = 0;
 
+  function notifyLocalModel(model = local?.model ?? null) {
+    try {
+      onLocalModel();
+    } catch (error) {
+      // 状态回调（如更新已销毁窗口或托盘）抛错不能中断模型装卸，也不能变成未捕获异常
+      log.error("local_model_callback_failed", { model, error: String(error?.stack ?? error) });
+    }
+  }
+
   function setLocal(next) {
     local = next;
-    onLocalModel();
+    notifyLocalModel(next?.model ?? null);
   }
 
   /**
@@ -142,23 +151,28 @@ export async function startService({
     loading = job;
     setLocal({ state: "loading", model });
     job.ready = startLocal({ modelId: model, modelsDir, log, acceleration });
-    job.ready.then(
-      (transcriber) => {
-        if (loading !== job) {
-          // 等它装好的这段时间里用户已经换了模型
-          transcriber.dispose();
-          return;
-        }
-        job.transcriber = transcriber;
-        setLocal({ state: "ready", model, backend: transcriber.backend });
-        restartIdleTimer();
-      },
-      (error) => {
-        if (loading !== job) return;
-        log.error("local_model_failed", { model, error: String(error?.stack ?? error) });
-        setLocal({ state: "failed", model, problem: msg("local.modelFailed", { reason: problemOf(error) }) });
-      },
-    );
+    job.ready
+      .then(
+        (transcriber) => {
+          if (loading !== job) {
+            // 等它装好的这段时间里用户已经换了模型
+            transcriber.dispose();
+            return;
+          }
+          job.transcriber = transcriber;
+          setLocal({ state: "ready", model, backend: transcriber.backend });
+          restartIdleTimer();
+        },
+        (error) => {
+          if (loading !== job) return;
+          log.error("local_model_failed", { model, error: String(error?.stack ?? error) });
+          setLocal({ state: "failed", model, problem: msg("local.modelFailed", { reason: problemOf(error) }) });
+        },
+      )
+      .catch((error) => {
+        // 状态回调（如更新已销毁窗口或托盘）抛错不能演变成主进程未捕获的 Promise 拒绝
+        log.error("local_model_callback_failed", { model, error: String(error?.stack ?? error) });
+      });
   }
 
   /** 卸掉装着（或正在装）的模型，状态换成 next；什么都没装、也不在等开口时不动 */
@@ -329,7 +343,7 @@ export async function startService({
     /** 模型库变了（下好了、删了、下载进度）：要的那个刚下好就装上 */
     modelsChanged() {
       followRoute();
-      if (local.state === "missing") onLocalModel();
+      if (local.state === "missing") notifyLocalModel();
     },
 
     /** 换内存设置：改成常驻就当场装上；改成按需装载、换了时长的从现在起重新算空闲 */

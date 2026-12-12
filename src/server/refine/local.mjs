@@ -37,10 +37,13 @@ const PREVIEW_SECONDS = 8;
 /** 悬浮条最多展示最近多少字（两行容量），超出在开头加省略号 */
 const PREVIEW_DISPLAY_MAX_CHARS = 90;
 const MAX_CLAUSE_SESSIONS = 8;
-/** 算力充裕的独显（实时倍数 >= 14x）才对尚未停顿的半截尾句做额外预览；核显/CPU 只跑 100% 可复用的定稿分句 */
+/** 算力充裕的独显（实时倍数 >= 14x）才对尚未停顿的尾句做额外预览；核显/CPU 只跑 100% 可复用的定稿分句 */
 const FAST_TAIL_REALTIME = 14;
-/** 高速独显上未停顿尾句的轻量探针预览上限（秒） */
-const INITIAL_PROBE_MAX_SECONDS = 3.2;
+/** 高速独显尾句探针预览下限与上限（秒）：至少 2s 才探针，避免 0.5s 半截残片诱发外语乱码 */
+const FAST_TAIL_MIN_SECONDS = 2.0;
+const INITIAL_PROBE_MAX_SECONDS = 6.0;
+/** 未经增量定稿的录音不超过此秒数时整段一次识别，保留完整上下文 */
+const WHOLE_CLIP_MAX_SECONDS = 15;
 const NOTE_ENTITY_TIMEOUT_MS = 15;
 const FAST_SHORT_MAX_SECONDS = 3.5;
 const FAST_SHORT_REPLY = /^(?:好的(?:[，,、 ]?收到)?|收到|明白了?|知道了|没问题|可以|谢谢|辛苦了)[。！!]?$/;
@@ -138,37 +141,48 @@ export function createLocalRefiner({
     if (!state) return;
     state.streamReleased = true;
     if (!state.decodeDone) {
-      state.stream?.close();
+      try {
+        state.stream?.close();
+      } catch {
+        // WASM 解码器异常后释放失败不该向外炸穿 finally
+      }
       state.stream = null;
     }
   }
 
   async function decodeSnapshot(state, audio, mimeType, signal, { final = false } = {}) {
-    if (final && state?.decodeDone) await state.decodeDone;
-    if (state && !state.streamReleased && decode === toSpeech && mimeType === "audio/webm") {
-      signal?.throwIfAborted();
-      const complete = Promise.withResolvers();
-      state.decodeDone = complete.promise;
-      try {
-        state.stream ??= await createSpeechStream();
+    try {
+      if (final && state?.decodeDone) await state.decodeDone;
+      if (state && !state.streamReleased && decode === toSpeech && mimeType === "audio/webm") {
         signal?.throwIfAborted();
-        if (state.streamBytes > audio.length) throw new Error("累计 WebM 录音变短了");
-        const samples = await state.stream.append(audio.subarray(state.streamBytes), { final });
-        if (final && samples.length === 0) throw new Error("流式解码未读到音频样本");
-        state.streamBytes = audio.length;
-        return samples;
-      } catch (error) {
-        signal?.throwIfAborted();
-        releaseStream(state);
-        log.warn("local_audio_stream_fallback", { reason: error?.name ?? "unknown" });
-      } finally {
-        state.decodeDone = null;
-        complete.resolve();
-        if (state.streamReleased || final) releaseStream(state);
+        const complete = Promise.withResolvers();
+        state.decodeDone = complete.promise;
+        try {
+          state.stream ??= await createSpeechStream();
+          signal?.throwIfAborted();
+          if (state.streamBytes > audio.length) throw new Error("累计 WebM 录音变短了");
+          const samples = await state.stream.append(audio.subarray(state.streamBytes), { final });
+          if (final && samples.length === 0) throw new Error("流式解码未读到音频样本");
+          state.streamBytes = audio.length;
+          return samples;
+        } catch (error) {
+          // 只有在“尚未触碰解码器就被取消”时才保留流给正式整理复用；真正解码出错时必须先释放坏流
+          const abortedBeforeFailure = Boolean(signal?.aborted && error === signal.reason);
+          if (!abortedBeforeFailure) releaseStream(state);
+          signal?.throwIfAborted();
+          log.warn("local_audio_stream_fallback", { reason: error?.name ?? "unknown" });
+        } finally {
+          state.decodeDone = null;
+          complete.resolve();
+          if (state.streamReleased || final) releaseStream(state);
+        }
       }
+      if (!state?.streamBytes && sameAudioSnapshot(state, audio)) return state.lastSamples;
+      return decode(audio, mimeType);
+    } finally {
+      // 无论正式整理在等待 decodeDone 还是进入前被取消，都确保释放流式 WASM 解码器，避免永久泄漏
+      if (final) releaseStream(state);
     }
-    if (!state?.streamBytes && sameAudioSnapshot(state, audio)) return state.lastSamples;
-    return decode(audio, mimeType);
   }
 
   function sameAudioSnapshot(state, audio) {
@@ -374,9 +388,9 @@ export function createLocalRefiner({
       const tailRaw = samples.subarray(Math.min(state.cursor, samples.length));
       const tailTrimmed = trimSilence(tailRaw, SPEECH_SAMPLE_RATE);
 
-      // 仅在算力充裕的独显（>= 14x 实时）上顺带预览尚未停顿的短尾；核显/CPU 只跑 100% 复用的定稿分句，杜绝重复推理
+      // 仅在算力充裕的独显（>= 14x 实时）且尾句已满 2s 时顺带预览；避免 0.5s 残片吐乱码
       const canFastTail =
-        tailTrimmed.length >= SPEECH_SAMPLE_RATE * 0.5 &&
+        tailTrimmed.length >= SPEECH_SAMPLE_RATE * FAST_TAIL_MIN_SECONDS &&
         measuredRealtime !== null &&
         measuredRealtime >= FAST_TAIL_REALTIME;
 
@@ -460,7 +474,7 @@ export function createLocalRefiner({
             if (text.trim()) parts.push(text.trim());
           }
           transcript = joinTexts(parts);
-        } else if (samples.length > 4 * SPEECH_SAMPLE_RATE && !isSilent(samples)) {
+        } else if (samples.length > WHOLE_CLIP_MAX_SECONDS * SPEECH_SAMPLE_RATE && !isSilent(samples)) {
           // 未经说话期增量的较长录音（如历史重跑或一次性长片段）：按自然停顿剔除长静音并分句识别
           const slices = splitSpeechClauses(samples, SPEECH_SAMPLE_RATE);
           for (const slice of slices) {
@@ -571,7 +585,6 @@ export function createLocalRefiner({
           ...(hasStableOverflow ? { stableVocabulary } : {}),
           ...(enrichedContext === null ? {} : { context: enrichedContext }),
           ...(corrections.length > 0 ? { corrections } : {}),
-          ...(task.id === "dictate" && parts.length > 1 ? { segments: parts } : {}),
         });
         polishSignal?.throwIfAborted();
         if (preserveDraft) fallbackReason = task.polish.check?.(refined.text, transcript);

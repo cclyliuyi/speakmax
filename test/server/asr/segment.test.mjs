@@ -142,7 +142,7 @@ test("findVadClauseCuts：说话期间检测 >=550ms 的自然句间停顿并在
   assert.deepEqual(findVadClauseCuts(samples, RATE, cuts[0]), [cuts[1]]);
 });
 
-test("scanIncrementalClauses：自适应底噪下仍能检出 >=360ms 停顿，跳过长前导静音，并在 10s 连续语流谷底强制切句", () => {
+test("scanIncrementalClauses：不切短停顿和短句，仅在 >=900ms 停顿且满 3s 人声或 18s 谷底切句，且不跳过轻声人声", () => {
   // 带风扇底噪（幅值 0.008 > 固定 SILENT_PEAK 0.005）的停顿，自适应 RMS 仍应识别为安静段
   const noisy = (sec, amp) =>
     Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) => amp * Math.sin((2 * Math.PI * 440 * i) / RATE));
@@ -156,27 +156,59 @@ test("scanIncrementalClauses：自适应底噪下仍能检出 >=360ms 停顿，�
     return out;
   };
 
-  // 1.2s 前导底噪 + 1.5s 说话 + 0.5s 停顿底噪 + 1.0s 尾句
-  const withNoise = concat(noisy(1.2, 0.008), noisy(1.5, 0.3), noisy(0.5, 0.008), noisy(1.0, 0.3));
+  // 短句 + 500ms 词间换气停顿不应被切碎（避免 1–2s 孤立短片诱发 ASR 语种误判）
+  const briefPause = concat(noisy(1.8, 0.3), noisy(0.5, 0.008), noisy(1.8, 0.3));
+  assert.equal(scanIncrementalClauses(briefPause, 0, RATE).clauses.length, 0);
+
+  // 1.2s 风扇底噪前导 + 3.4s 说话 + 1.0s 停顿底噪 + 1.0s 尾句：自适应底噪下仍能在 1.0s 停顿处定稿
+  const withNoise = concat(noisy(1.2, 0.008), noisy(3.4, 0.3), noisy(1.0, 0.008), noisy(1.0, 0.3));
   const res = scanIncrementalClauses(withNoise, 0, RATE);
   assert.equal(res.clauses.length, 1);
-  assert.ok(res.cursor >= 0.9 * RATE, `应跳过前导长静音，cursor=${res.cursor / RATE}s`);
   assert.ok(
-    res.clauses[0].endCursor >= 2.7 * RATE && res.clauses[0].endCursor <= 3.2 * RATE,
+    res.clauses[0].endCursor >= 4.6 * RATE && res.clauses[0].endCursor <= 5.6 * RATE,
     `切点应在停顿中点附近，endCursor=${res.clauses[0].endCursor / RATE}s`,
   );
 
-  // 连续说话 11.5s 中间仅在 7.0s 处有一小段低能量谷底：应触发 10s 强制切句并切在谷底附近
-  const unbroken = concat(noisy(7.0, 0.3), noisy(0.3, 0.03), noisy(4.2, 0.3));
+  // 1.2s 纯静音前导 + 1.0s 说话：仅严格纯静音会推进前导游标
+  const leadingSilence = concat(noisy(1.2, 0), noisy(1.0, 0.3));
+  const skipped = scanIncrementalClauses(leadingSilence, 0, RATE);
+  assert.ok(skipped.cursor >= 0.9 * RATE, `应跳过前导纯静音，cursor=${skipped.cursor / RATE}s`);
+
+  // 前句响亮、后段转为轻声人声（0.012 > SILENT_PEAK）：绝不能把轻声当“前导静音”永久跳过
+  const loudThenSoft = concat(noisy(3.5, 0.35), noisy(1.0, 0), noisy(1.2, 0.012), noisy(1.0, 0.3));
+  const firstPass = scanIncrementalClauses(loudThenSoft.subarray(0, Math.round(4.7 * RATE)), 0, RATE);
+  const afterFirst = firstPass.clauses[0]?.endCursor ?? firstPass.cursor;
+  const softPass = scanIncrementalClauses(loudThenSoft.subarray(0, Math.round(5.6 * RATE)), afterFirst, RATE);
+  assert.equal(softPass.cursor, afterFirst, "轻声人声不应推进游标而被吞掉");
+
+  // 15.5s 前导风扇底噪 + 3.2s 说话：强制切句从首个有效发声帧算起，绝不把前导底噪切出来送检
+  const leadingNoise = concat(noisy(15.5, 0.008), noisy(3.2, 0.3));
+  assert.equal(scanIncrementalClauses(leadingNoise, 0, RATE).clauses.length, 0);
+  const splitLeadingNoise = splitSpeechClauses(leadingNoise, RATE);
+  assert.equal(splitLeadingNoise.length, 1);
+
+  // 3.0s 说话 + 2.0s 尾段风扇底噪：splitSpeechClauses 绝不把尾段纯底噪单独送给 ASR
+  const trailingNoise = concat(noisy(3.0, 0.3), noisy(2.0, 0.008));
+  assert.equal(splitSpeechClauses(trailingNoise, RATE).length, 1);
+
+  // 18.02s 连续说话（13s 有谷底）+ 0.5s 尾段静音：强切后必须回退扫描 [bestFrame, f]，不能把后半截 5s 语音丢掉
+  const forceWithTailSilence = concat(noisy(13.0, 0.3), noisy(0.3, 0.03), noisy(4.72, 0.3), noisy(0.5, 0));
+  const forceSplit = splitSpeechClauses(forceWithTailSilence, RATE);
+  assert.equal(forceSplit.length, 2, "强切后剩余的 ~5s 人声必须保留为第二片");
+  const coveredSec = forceSplit.reduce((sum, slice) => sum + slice.length, 0) / RATE;
+  assert.ok(coveredSec >= 17.5, `强切不应丢弃后半段语音，实际保留 ${coveredSec.toFixed(2)}s`);
+
+  // 连续说话 19.5s 中间仅在 13.0s 处有一小段低能量谷底：应触发 18s 强制切句并切在谷底附近
+  const unbroken = concat(noisy(13.0, 0.3), noisy(0.3, 0.03), noisy(6.2, 0.3));
   const forced = scanIncrementalClauses(unbroken, 0, RATE);
   assert.equal(forced.clauses.length, 1);
   assert.ok(
-    forced.clauses[0].endCursor >= 6.8 * RATE && forced.clauses[0].endCursor <= 7.5 * RATE,
-    `强制切点应落在 7s 低能量谷底，endCursor=${forced.clauses[0].endCursor / RATE}s`,
+    forced.clauses[0].endCursor >= 12.6 * RATE && forced.clauses[0].endCursor <= 13.6 * RATE,
+    `强制切点应落在 13s 低能量谷底，endCursor=${forced.clauses[0].endCursor / RATE}s`,
   );
 });
 
-test("trimSilence 与 splitSpeechClauses：裁掉首尾空白并按 >=0.8s 思考长停顿拆成干净短句", () => {
+test("trimSilence 与 splitSpeechClauses：裁掉首尾空白、按 >=1.2s 长停顿拆分，且纯连续人声不误裁轻声边缘", () => {
   const padded = speech([
     ["quiet", 1.5],
     ["talk", 1.2],
@@ -185,11 +217,20 @@ test("trimSilence 与 splitSpeechClauses：裁掉首尾空白并按 >=0.8s 思�
   const trimmed = trimSilence(padded, RATE);
   assert.ok(trimmed.length < 1.6 * RATE && trimmed.length >= 1.2 * RATE);
 
+  // 整段都是人声（首尾轻声 0.014、中间响亮 0.35，无静音帧）：不能因 p05 偏高把轻声边缘裁丢
+  const softEdge = Float32Array.from({ length: Math.round(3.0 * RATE) }, (_, i) => {
+    const t = i / RATE;
+    const amp = t < 0.8 || t > 2.2 ? 0.014 : 0.35;
+    return amp * Math.sin((2 * Math.PI * 440 * i) / RATE);
+  });
+  const kept = trimSilence(softEdge, RATE);
+  assert.equal(kept.length, softEdge.length, "无静音的连续人声不应裁掉轻声首尾");
+
   const multi = speech([
     ["quiet", 1.0],
-    ["talk", 1.5],
-    ["quiet", 1.0],
-    ["talk", 1.5],
+    ["talk", 2.5],
+    ["quiet", 1.4],
+    ["talk", 2.5],
     ["quiet", 1.0],
   ]);
   const slices = splitSpeechClauses(multi, RATE);

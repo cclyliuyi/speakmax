@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { LocalizedError, msg } from "../i18n/index.mjs";
+import { hasImeApostrophePinyin } from "../vocabulary/learn.mjs";
 import { findPhoneticSpanInTranscript, parseTranscriptStructure } from "../vocabulary/phonetics.mjs";
 import { normalizeTerm, termKey, termLength } from "../vocabulary/terms.mjs";
 import { replaceFile } from "./vocabulary.mjs";
@@ -20,6 +21,8 @@ const validPairTerm = (raw) => {
   const len = termLength(term);
   if (len < MIN_PAIR_TERM_LEN || len > MAX_PAIR_TERM_LEN) return null;
   if (ONLY_DIGITS_OR_PUNCT.test(term)) return null;
+  // 只在易错映射读写层拦截确定无疑的拼音撇号中间态，避免误删“语音asr → 语音 ASR”这类合法映射
+  if (hasImeApostrophePinyin(term)) return null;
   return term;
 };
 

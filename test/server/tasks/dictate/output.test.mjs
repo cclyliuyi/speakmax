@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { textFromModelOutput } from "../../../../src/server/tasks/dictate/output.mjs";
+import { checkPolishedDictation, textFromModelOutput } from "../../../../src/server/tasks/dictate/output.mjs";
 import { NO_SPEECH_MARK, SYSTEM_PROMPT } from "../../../../src/server/tasks/dictate/prompt.mjs";
 
 test("提示词里写的无人声标记，和代码里判断的是同一个", () => {
@@ -51,4 +51,76 @@ test("中英混说开头的产品名、缩写和独立标题保留", () => {
     assert.equal(textFromModelOutput(text, text), text);
   }
   assert.equal(textFromModelOutput("DeepSeek这次正常", "迪普西克这次正常"), "DeepSeek这次正常");
+});
+
+test("checkPolishedDictation：拦截无改口意图的大幅截断，放行正常去口头禅与明确改口", () => {
+  // 真实故障复现：26 字原文被二跳截成 7 字
+  assert.equal(
+    checkPolishedDictation("将这篇文章给我", "将这篇文章给我。发表在小程序上，就用那个洞见工作流。"),
+    "truncated_output",
+  );
+  // 长段被截掉后半段
+  assert.equal(
+    checkPolishedDictation(
+      "这个方案我看了整体上是可以的",
+      "这个方案我看了整体上是可以的，但是我有两个担心，第一个是性能问题每次请求查三次库，第二个是回滚问题上线出事没法回滚。",
+    ),
+    "truncated_output",
+  );
+  // 正常润色（去口头禅、转数字、略精简）放行
+  assert.equal(
+    checkPolishedDictation(
+      "将这篇文章给我发表到小程序上，就用那个洞见的工作流",
+      "嗯那个将这篇文章给我发表在小程序上，就是用那个洞见工作流。",
+    ),
+    null,
+  );
+  // 明确改口允许删掉前面被否定的内容
+  assert.equal(
+    checkPolishedDictation(
+      "配色不用改，只把按钮改大",
+      "这个页面的配色我觉得太暗了你换成浅色的，不对，配色不用改，只把按钮改大。",
+    ),
+    null,
+  );
+  // 日常含“是不是”“应该是”的普通句子仍受防截断保护，不被误当改口放行
+  assert.equal(
+    checkPolishedDictation(
+      "帮我查一下",
+      "上周那个报表里的数据好像不太对，转化率那一列比后台看到的高了五个点，你帮我查一下是不是口径不一样。",
+    ),
+    "truncated_output",
+  );
+  assert.equal(
+    checkPolishedDictation(
+      "我觉得缓存有问题",
+      "我看了一下昨天的报错日志，我觉得这个问题应该是缓存过期之后并发击穿导致的，我们得加上单飞锁。",
+    ),
+    "truncated_output",
+  );
+  // 口述中文数字/百分比/金额转成阿拉伯数字不应被误判为截断
+  assert.equal(
+    checkPolishedDictation(
+      "我的手机号是 13800138000，订单号是 20260089123",
+      "我的手机号是一三八零零一三八零零零，订单号是二零二六零零八九一二三",
+    ),
+    null,
+  );
+  assert.equal(
+    checkPolishedDictation(
+      "把预算从 35.5% 调到 40.25%，共计 35680 元",
+      "把预算从百分之三十五点五调到百分之四十点二五，共计三万五千六百八十元",
+    ),
+    null,
+  );
+  // 英文长句被截断同样拦截
+  assert.equal(
+    checkPolishedDictation(
+      "Please send this",
+      "Please send this deployment checklist to the backend team before we start the release tonight.",
+    ),
+    "truncated_output",
+  );
+  // 短句不误判
+  assert.equal(checkPolishedDictation("好的", "嗯那个好的呀"), null);
 });

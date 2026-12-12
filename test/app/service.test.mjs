@@ -944,3 +944,40 @@ test("设置里关了文字预览：服务端连排都不排；当场打开，�
   service.setLivePreview(false);
   assert.deepEqual((await dictateWithPreviews(service.url)).previews, []);
 });
+
+test("本地模型装载完成后状态回调抛错时，只记错误日志，不抛出未捕获的 Promise 拒绝", async (t) => {
+  const errors = [];
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  t.after(() => process.off("unhandledRejection", onUnhandled));
+
+  let notifyCount = 0;
+  const service = await startService({
+    log: {
+      info() {},
+      warn() {},
+      error(event, fields) {
+        errors.push({ event, ...fields });
+      },
+    },
+    route: { mode: "local", transcriber: "qwen3-asr-0.6b-q8", polish: { vendor: "deepseek", model: "deepseek-flash" } },
+    modelsDir: "/tmp/models",
+    models: { isInstalled: () => true, status: () => ({ download: null }) },
+    localModelMemory: "resident",
+    onLocalModel() {
+      notifyCount += 1;
+      if (notifyCount >= 2) throw new Error("Object has been destroyed");
+    },
+    startLocal: async () => ({
+      backend: "vulkan",
+      transcribe: async () => ({ text: "" }),
+      dispose() {},
+    }),
+  });
+  t.after(() => service.close());
+
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(unhandled.length, 0);
+  assert.ok(errors.some((e) => e.event === "local_model_callback_failed"));
+});
