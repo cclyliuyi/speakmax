@@ -7,7 +7,7 @@
     Featuring cross-time semantic resonance, voice-triggered note lookup, self-learning dictionary, and 5 curated themes.
   </p>
   <p>
-    <a href="https://github.com/cclyliuyi/speakmax"><img src="https://img.shields.io/badge/source-v1.1.0-6366f1?style=flat-square" alt="Source version v1.1.0" /></a>
+    <a href="https://github.com/cclyliuyi/speakmax"><img src="https://img.shields.io/badge/source-v1.1.1-6366f1?style=flat-square" alt="Source version v1.1.1" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-1e293b?style=flat-square" alt="Windows | macOS" />
   </p>
