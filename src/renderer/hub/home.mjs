@@ -4,6 +4,7 @@ import { activityGrid } from "../../usage/insights.mjs";
 import { h } from "../shared/dom.mjs";
 import { t } from "../shared/i18n.mjs";
 import { keycapGroups } from "../shared/keycaps.mjs";
+import { createQuality } from "./quality.mjs";
 import { createSpend } from "./spend.mjs";
 
 /** 首页标题下列出来的功能：任何时候都能按的动作（取消只在说话时管用，不列） */
@@ -202,6 +203,7 @@ export function createHome({ onOpenMemory, onOpenVocabulary, onOpenHistory } = {
   }
 
   const spend = createSpend();
+  const quality = createQuality();
 
   $("heatmap-back").addEventListener("click", () => {
     pagesBack++;
@@ -221,11 +223,12 @@ export function createHome({ onOpenMemory, onOpenVocabulary, onOpenHistory } = {
     /**
      * @param {{ insights: object, usage: object, app: { version: string, hotkeys: object }, recent?: object[], vocabulary?: object }} data
      */
-    render({ insights, usage, app, recent = [], vocabulary }) {
+    render({ insights, usage, app, recent = [], vocabulary, quality: qualityReport }) {
       latest = insights;
       renderStats(insights);
       renderHeatmap();
       spend.render(usage);
+      if (qualityReport) quality.render(qualityReport);
       renderVocabulary(vocabulary);
       renderRecent(recent);
       // 清空了键的功能（划词翻译能清空）不列
@@ -243,10 +246,12 @@ export function createHome({ onOpenMemory, onOpenVocabulary, onOpenHistory } = {
     },
 
     renderIntelligence,
+    renderQuality: (report) => quality.render(report),
 
     /** 页面切到前台时，分段控件的底块要按真实宽度重新放（藏着时量不出来） */
     shown() {
       spend.shown();
+      quality.shown();
     },
   };
 }

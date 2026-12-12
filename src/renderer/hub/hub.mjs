@@ -124,16 +124,26 @@ async function refreshSetup() {
   return setup;
 }
 
+async function refreshQuality() {
+  try {
+    const quality = await window.speakmax.qualityReport?.();
+    if (quality) home.renderQuality(quality);
+  } catch (error) {
+    console.error("刷新准确率统计失败", error);
+  }
+}
+
 async function refreshData() {
   try {
-    const [usage, insights, app, recent, vocabularyData] = await Promise.all([
+    const [usage, insights, app, recent, vocabularyData, qualityData] = await Promise.all([
       window.speakmax.usageReport(),
       window.speakmax.insights(),
       window.speakmax.appInfo(),
       window.speakmax.listHistory({ limit: 3 }),
       window.speakmax.getVocabulary().catch(() => null),
+      window.speakmax.qualityReport?.().catch(() => null),
     ]);
-    home.render({ insights, usage, app, recent, vocabulary: vocabularyData });
+    home.render({ insights, usage, app, recent, vocabulary: vocabularyData, quality: qualityData });
     // 历史自己管搜索和筛选（history.mjs）：这里只请它重读，搜索的字、选了哪个功能都由它自己带
     await history.refresh();
   } catch (error) {
@@ -170,6 +180,7 @@ content.addEventListener("scroll", () => content.toggleAttribute("data-scrolled"
 // ---------- 主进程来的 ----------
 
 window.speakmax.onHistoryChanged(refreshData);
+window.speakmax.onQualityChanged?.(refreshQuality);
 window.speakmax.onSetupChanged(refreshSetup);
 window.speakmax.onVocabularyChanged?.(() => vocabulary.shown());
 // 菜单栏、命令行、首次引导要打开某一页（"显示历史记录"、"设置…"、"前往引擎"）

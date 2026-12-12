@@ -538,4 +538,148 @@ describe("edit tracker", () => {
     assert.ok(vocab.terms().includes("次世代"));
     assert.ok(recordedPairs.some((p) => p.from === "次时代" && p.to === "次世代"));
   });
+
+  it("reports clean, polish-dropped pure insertion, multi-step final diff, and baseline_missed via onObserved", async () => {
+    // 1. 免改句（用户未修改直接切窗 / 回车发送）
+    const observed = [];
+    let stage = 0;
+    const cleanTracker = createEditTracker({
+      readContext: async () => {
+        stage += 1;
+        if (stage <= 2) return { app: "Code.exe", title: "对话", before: "今天测试一下准确率统计" };
+        return { app: "Chrome.exe", title: "网页", before: "" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local" }),
+      keyOf: () => null,
+      vocabulary: makeMemoryVocab(),
+      onObserved: (evt) => observed.push(evt),
+      log: quiet,
+      timings: FAST,
+    });
+    cleanTracker.track({ audioId: "obs-clean", text: "今天测试一下准确率统计", asrText: "今天测试一下准确率统计" });
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(observed.length, 1);
+    assert.equal(observed[0].audioId, "obs-clean");
+    assert.equal(observed[0].status, "clean");
+
+    // 2. 二跳把词润没了，用户纯补词（词典学习不触发，但质量诊断必须捕获）
+    const dropObserved = [];
+    let dropStage = 0;
+    const dropTracker = createEditTracker({
+      readContext: async () => {
+        dropStage += 1;
+        if (dropStage === 1) return { app: "Code.exe", title: "对话", before: "帮我检查一下配置" };
+        return { app: "Code.exe", title: "对话", before: "帮我检查一下 Gemini 配置" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local" }),
+      keyOf: () => null,
+      vocabulary: makeMemoryVocab(),
+      onObserved: (evt) => dropObserved.push(evt),
+      log: quiet,
+      timings: FAST,
+    });
+    dropTracker.track({
+      audioId: "obs-drop",
+      text: "帮我检查一下配置",
+      asrText: "帮我检查一下 Gemini 配置",
+    });
+    await new Promise((r) => setTimeout(r, 90));
+    assert.ok(dropObserved.some((e) => e.audioId === "obs-drop" && e.status === "edited"));
+    const lastDrop = dropObserved.at(-1);
+    assert.equal(lastDrop.pastedText, "帮我检查一下配置");
+    assert.equal(lastDrop.editedText, "帮我检查一下 Gemini 配置");
+
+    // 3. 同一句分两步修改，onObserved 始终以最初 pastedText 为基线对比最终稿
+    const multiObserved = [];
+    let multiStage = 0;
+    const multiTracker = createEditTracker({
+      readContext: async () => {
+        multiStage += 1;
+        if (multiStage === 1) return { app: "Code.exe", title: "对话", before: "请章伟看看次时代方案" };
+        if (multiStage <= 6) return { app: "Code.exe", title: "对话", before: "请张伟看看次时代方案" };
+        return { app: "Code.exe", title: "对话", before: "请张伟看看次世代方案" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "private" }),
+      keyOf: () => null,
+      vocabulary: makeMemoryVocab(),
+      onObserved: (evt) => multiObserved.push(evt),
+      log: quiet,
+      timings: { ...FAST, noEditTimeoutMs: 200, maxWindowMs: 300 },
+    });
+    multiTracker.track({ audioId: "obs-multi", text: "请章伟看看次时代方案" });
+    await new Promise((r) => setTimeout(r, 160));
+    const finalMulti = multiObserved.filter((e) => e.status === "edited").at(-1);
+    assert.equal(finalMulti.pastedText, "请章伟看看次时代方案");
+    assert.equal(finalMulti.editedText, "请张伟看看次世代方案");
+
+    // 4. 无法读到目标输入框基线时上报 missed
+    const missedObserved = [];
+    const missedTracker = createEditTracker({
+      readContext: async () => ({ app: "Weixin.exe", title: "微信", before: "" }),
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local" }),
+      keyOf: () => null,
+      vocabulary: makeMemoryVocab(),
+      onObserved: (evt) => missedObserved.push(evt),
+      log: quiet,
+      timings: FAST,
+    });
+    missedTracker.track({ audioId: "obs-miss", text: "微信里读不到输入框" });
+    await new Promise((r) => setTimeout(r, 90));
+    assert.deepEqual(
+      missedObserved.map((e) => ({ audioId: e.audioId, status: e.status })),
+      [{ audioId: "obs-miss", status: "missed" }],
+    );
+
+    // 5. 改完错词后未等 idle 就继续续写长句并回车发送：保留已捕获的 edited，不误报 clean
+    const contObserved = [];
+    let contStage = 0;
+    const contTracker = createEditTracker({
+      readContext: async () => {
+        contStage += 1;
+        if (contStage === 1) return { app: "Code.exe", title: "对话", before: "用 Leo 写" };
+        if (contStage === 2) return { app: "Code.exe", title: "对话", before: "用 Neon 写" };
+        if (contStage === 3) return { app: "Code.exe", title: "对话", before: "用 Neon 写，顺便把后面一整段新需求也加上去测试一下超长续写" };
+        return { app: "Code.exe", title: "对话", before: "" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local" }),
+      keyOf: () => null,
+      vocabulary: makeMemoryVocab(),
+      onObserved: (evt) => contObserved.push(evt),
+      log: quiet,
+      timings: FAST,
+    });
+    contTracker.track({ audioId: "obs-cont", text: "用 Leo 写", asrText: "用 Leo 写" });
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(contObserved.at(-1)?.status, "edited");
+    assert.equal(contObserved.at(-1)?.editedText, "用 Neon 写");
+
+    // 6. idle 结算 edited 后用户 Ctrl+Z 撤销回原样再切窗：应覆盖上报 clean
+    const revertObserved = [];
+    let revStage = 0;
+    const revTracker = createEditTracker({
+      readContext: async () => {
+        revStage += 1;
+        if (revStage === 1) return { app: "Code.exe", title: "对话", before: "用 Leo 写" };
+        if (revStage <= 5) return { app: "Code.exe", title: "对话", before: "用 Neon 写" };
+        if (revStage <= 7) return { app: "Code.exe", title: "对话", before: "用 Leo 写" };
+        return { app: "Chrome.exe", title: "网页", before: "" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local" }),
+      keyOf: () => null,
+      vocabulary: makeMemoryVocab(),
+      onObserved: (evt) => revertObserved.push(evt),
+      log: quiet,
+      timings: { ...FAST, noEditTimeoutMs: 250, maxWindowMs: 350 },
+    });
+    revTracker.track({ audioId: "obs-rev", text: "用 Leo 写", asrText: "用 Leo 写" });
+    await new Promise((r) => setTimeout(r, 180));
+    assert.equal(revertObserved[0]?.status, "edited");
+    assert.equal(revertObserved.at(-1)?.status, "clean");
+  });
 });

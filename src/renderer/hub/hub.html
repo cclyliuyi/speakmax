@@ -231,6 +231,59 @@
               </div>
             </div>
 
+            <div class="card quality-card" id="home-quality">
+              <div class="bento-card-head quality-head">
+                <h2 class="bento-card-title">
+                  <svg class="icon" aria-hidden="true"><use href="#i-activity" /></svg>
+                  <span data-i18n="home.quality.title">Recognition accuracy &amp; error analysis</span>
+                </h2>
+                <div class="quality-tools">
+                  <div class="segmented" id="quality-periods" role="radiogroup" data-indicator="quality-periods" data-i18n-aria-label="home.quality.periodsLabel">
+                    <span class="indicator" aria-hidden="true"></span>
+                    <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented） -->
+                    <button type="button" class="segment" role="radio" aria-checked="false" data-period="today" data-i18n="periods.today">Today</button>
+                    <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented） -->
+                    <button type="button" class="segment" role="radio" aria-checked="true" data-period="week" data-i18n="home.quality.week">7 days</button>
+                    <!-- biome-ignore lint/a11y/useSemanticElements: 规范的分段控件是按钮加 radio 角色（window.css 的 .segmented） -->
+                    <button type="button" class="segment" role="radio" aria-checked="false" data-period="total" data-i18n="periods.total">All time</button>
+                  </div>
+                  <button type="button" class="button small ghost" id="quality-copy-log" data-i18n="home.quality.copyLog">Copy log path</button>
+                  <button type="button" class="button small ghost" id="quality-clear" data-i18n="home.quality.clear">Reset</button>
+                </div>
+              </div>
+
+              <div class="quality-kpis">
+                <div class="quality-kpi">
+                  <p class="stat-value" id="quality-char-acc">--</p>
+                  <p class="stat-label" data-i18n="home.quality.charAccuracy">Character accuracy</p>
+                </div>
+                <div class="quality-kpi">
+                  <p class="stat-value" id="quality-exact-rate">--</p>
+                  <p class="stat-label" data-i18n="home.quality.exactRate">No-edit rate</p>
+                  <p class="quality-kpi-sub" id="quality-exact-sub"></p>
+                </div>
+                <div class="quality-kpi">
+                  <p class="stat-value" id="quality-polish-issues">--</p>
+                  <p class="stat-label" data-i18n="home.quality.polishIssues">Polish drops &amp; alters</p>
+                  <p class="quality-kpi-sub" id="quality-polish-sub"></p>
+                </div>
+              </div>
+
+              <p class="quality-diagnosis" id="quality-diagnosis"></p>
+
+              <div class="quality-details" id="quality-details" hidden>
+                <div class="quality-col">
+                  <p class="quality-col-title" data-i18n="home.quality.categoryTitle">Error-prone word types</p>
+                  <ul class="quality-categories" id="quality-categories"></ul>
+                </div>
+                <div class="quality-col">
+                  <p class="quality-col-title" data-i18n="home.quality.hopAndSamplesTitle">Attribution &amp; frequent edits</p>
+                  <div class="quality-hops" id="quality-hops"></div>
+                  <ul class="quality-mistakes" id="quality-mistakes"></ul>
+                </div>
+              </div>
+            </div>
+
             <div class="bento-bottom">
               <!-- 花费：选一段时间；柱子加一条趋势线看花费怎么走，下面每个型号一行占几成（spend.mjs） -->
               <div class="card spend" id="spend" hidden>

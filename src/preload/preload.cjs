@@ -57,9 +57,12 @@ contextBridge.exposeInMainWorld("speakmax", {
   rerunOptions: (id) => ipcRenderer.invoke("history:rerun-options", id),
   rerunHistory: (request) => ipcRenderer.invoke("history:rerun", request),
   usageReport: () => ipcRenderer.invoke("usage:report"),
+  qualityReport: () => ipcRenderer.invoke("quality:report"),
+  clearQualityLog: () => ipcRenderer.invoke("quality:clear"),
   insights: () => ipcRenderer.invoke("insights:get"),
   copyText: (text) => ipcRenderer.invoke("clipboard:write", text),
   onHistoryChanged: (callback) => ipcRenderer.on("history:changed", () => callback()),
+  onQualityChanged: (callback) => ipcRenderer.on("quality:changed", () => callback()),
   onNavigate: (callback) => ipcRenderer.on("hub:navigate", (_event, target) => callback(target)),
   openHomepage: () => ipcRenderer.invoke("app:open-homepage"),
   // 设置 › 通用的软件更新：检查一次（真去问下载地址）、开始更新（另起进程，App 会退出再打开）

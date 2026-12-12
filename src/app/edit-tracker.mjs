@@ -1,6 +1,7 @@
 import { createChatClient } from "../server/chat/client.mjs";
 import { normalizeContext } from "../server/context.mjs";
 import { createMeter } from "../server/refine/meter.mjs";
+import { extractAnchoredSegment, locateObservedEdit } from "../storage/quality.mjs";
 import {
   alignCorrectionPairs,
   extractExistingVocabMatches,
@@ -163,6 +164,7 @@ async function defaultGenerateGemini({ apiKey, model, systemPrompt, userPrompt, 
  * @param {{ record(from: string, to: string): object | null } | null} [deps.corrections]
  * @param {(call: object) => void} [deps.onCall]
  * @param {(added: string[]) => void} [deps.onLearned]
+ * @param {(event: object) => void} [deps.onObserved]
  * @param {{ info: Function, warn: Function }} deps.log
  * @param {typeof createChatClient} [deps.createChat]
  * @param {typeof defaultGenerateGemini} [deps.generateGemini]
@@ -174,6 +176,7 @@ async function defaultGenerateGemini({ apiKey, model, systemPrompt, userPrompt, 
 export function createEditTracker({
   readContext,
   isEnabled,
+  canLearn = () => true,
   currentRoute,
   keyOf,
   vocabulary,
@@ -181,6 +184,7 @@ export function createEditTracker({
   writingStyle = null,
   onCall = () => {},
   onLearned = () => {},
+  onObserved = () => {},
   log,
   createChat = createChatClient,
   generateGemini = defaultGenerateGemini,
@@ -219,9 +223,64 @@ export function createEditTracker({
     inFlightSettles.clear();
   }
 
+  function reportObserved(payload) {
+    if (!payload?.audioId) return;
+    try {
+      onObserved(payload);
+    } catch (error) {
+      log.warn("edit_tracker_observed_failed", {
+        audio_id: payload.audioId,
+        error: String(error?.message ?? error),
+      });
+    }
+  }
+
+  function flushQuality(session, reason) {
+    const q = session.quality;
+    if (!q?.audioId) return;
+    if (q.pendingRevertClean) {
+      q.pendingRevertClean = false;
+      q.hasObservedEdit = false;
+      q.pendingEdit = false;
+      q.editedText = null;
+      q.cleanReported = true;
+      reportObserved({
+        audioId: q.audioId,
+        status: "clean",
+        app: q.app,
+        asrText: q.asrText,
+        pastedText: q.initialPasted,
+        reason,
+      });
+    } else if (q.pendingEdit && q.editedText) {
+      q.hasObservedEdit = true;
+      q.pendingEdit = false;
+      q.cleanReported = false;
+      reportObserved({
+        audioId: q.audioId,
+        status: "edited",
+        app: q.app,
+        asrText: q.asrText,
+        pastedText: q.initialPasted,
+        editedText: q.editedText,
+        reason,
+      });
+    } else if (!q.hasObservedEdit && !q.cleanReported) {
+      q.cleanReported = true;
+      reportObserved({
+        audioId: q.audioId,
+        status: "clean",
+        app: q.app,
+        asrText: q.asrText,
+        pastedText: q.initialPasted,
+        reason,
+      });
+    }
+  }
+
   /**
    * 马上结束当前轮询：如果用户已经改过文字（比如改完直接按热键开始下一句），不丢弃改动，转到后台完成抽取；
-   * 还没改过字则静默结束。
+   * 还没改过字则静默结束（但若已采到基线，通知质量追踪记为免改句）。
    */
   function flush(reason = "flushed") {
     const session = active;
@@ -229,6 +288,7 @@ export function createEditTracker({
     active = null;
     stopPolling(session);
     if (session.aborted) return;
+    flushQuality(session, reason);
     if (!session.dirty || !session.snapshot) {
       session.aborted = true;
       session.abortController.abort(new Error(reason));
@@ -336,7 +396,7 @@ export function createEditTracker({
     signal,
     reason,
   }) {
-    if (signal.aborted) return null;
+    if (signal.aborted || !canLearn()) return null;
     const loc = locateEditedSegment(anchorBefore, pasted, latestCurrentText, anchorAfter);
     if (!loc) return null;
     if (learnStyle && writingStyle) {
@@ -461,6 +521,12 @@ export function createEditTracker({
       before_len: lastBaseline?.before?.length ?? 0,
       after_len: lastBaseline?.after?.length ?? 0,
     });
+    reportObserved({
+      audioId: session.audioId,
+      status: "missed",
+      app: lastBaseline?.app ?? null,
+      reason: "baseline_missed",
+    });
     return null;
   }
 
@@ -475,6 +541,19 @@ export function createEditTracker({
       let lastEditAt = startedAt;
       let lastSeenFull = baseFull;
       let currentPasted = pastedNormalized;
+      session.quality = {
+        audioId: session.audioId,
+        initialPasted: pastedNormalized,
+        asrText: session.asrText,
+        anchorBefore,
+        anchorAfter,
+        app: baseline.app ?? null,
+        editedText: null,
+        pendingEdit: false,
+        pendingRevertClean: false,
+        hasObservedEdit: false,
+        cleanReported: false,
+      };
 
       const snapshotFor = (pastedTextSnap, latestCurrentText, reason) => ({
         audioId: session.audioId,
@@ -488,9 +567,16 @@ export function createEditTracker({
         reason,
       });
 
-      if (alreadyEdited && locateEditedSegment(anchorBefore, currentPasted, baseFull, anchorAfter)) {
-        session.dirty = true;
-        session.snapshot = snapshotFor(currentPasted, baseFull, "idle");
+      if (alreadyEdited) {
+        const obsInit = locateObservedEdit(anchorBefore, pastedNormalized, baseFull, anchorAfter, session.asrText);
+        if (obsInit) {
+          session.quality.editedText = obsInit;
+          session.quality.pendingEdit = true;
+        }
+        if (locateEditedSegment(anchorBefore, currentPasted, baseFull, anchorAfter)) {
+          session.dirty = true;
+          session.snapshot = snapshotFor(currentPasted, baseFull, "idle");
+        }
       }
 
       while (!session.aborted && session.polling) {
@@ -500,7 +586,7 @@ export function createEditTracker({
         const ctx = normalizeContext(rawCtx);
         if (session.aborted || !session.polling) return;
 
-        // 切走窗口或应用：如果用户刚才改过，立即按最后一版改动结算
+        // 切走窗口或应用：如果用户刚才改过，立即按最后一版改动结算；未改过则记为免改句
         if (
           !ctx ||
           ctx.app !== baseline.app ||
@@ -508,6 +594,7 @@ export function createEditTracker({
           ctx.window !== baseline.window ||
           ctx.fieldId !== baseline.fieldId
         ) {
+          flushQuality(session, "window_switched");
           if (session.dirty && session.snapshot) {
             await settle({ ...session.snapshot, reason: "window_switched", signal: session.abortController.signal });
           }
@@ -515,10 +602,21 @@ export function createEditTracker({
         }
 
         const currentFull = fullTextOf(ctx);
-        // 聊天软件改完直接回车发送，输入框瞬间清空
-        if (session.dirty && currentFull.trim() === "" && session.snapshot) {
-          await settle({ ...session.snapshot, reason: "field_cleared", signal: session.abortController.signal });
-          return;
+        // 聊天软件改完或直接回车发送，输入框瞬间清空
+        if (currentFull.trim() === "") {
+          if (session.dirty && session.snapshot) {
+            flushQuality(session, "field_cleared");
+            await settle({ ...session.snapshot, reason: "field_cleared", signal: session.abortController.signal });
+            return;
+          }
+          if (session.quality.pendingEdit) {
+            flushQuality(session, "field_cleared");
+            return;
+          }
+          if (lastSeenFull.trim() !== "") {
+            flushQuality(session, "field_cleared");
+            return;
+          }
         }
 
         const elapsed = now() - startedAt;
@@ -526,31 +624,53 @@ export function createEditTracker({
           lastSeenFull = currentFull;
           // 任何按键变化（包括退格或输入法选词中间态）都刷新编辑时间，避免在选词停顿时提前结算
           lastEditAt = now();
-          if (locateEditedSegment(anchorBefore, currentPasted, currentFull, anchorAfter)) {
+          const anchoredNow = extractAnchoredSegment(anchorBefore, currentFull, anchorAfter);
+          if (anchoredNow === pastedNormalized) {
+            // 仅当确认用户撤销回与原贴出文本一字不差时，才清除待报修改（若此前 idle 已上报过 edited，则标记覆盖回 clean）
+            session.quality.pendingEdit = false;
+            session.quality.editedText = null;
+            if (session.quality.hasObservedEdit) session.quality.pendingRevertClean = true;
+          } else {
+            const obsEdited = locateObservedEdit(anchorBefore, pastedNormalized, currentFull, anchorAfter, session.asrText);
+            if (obsEdited) {
+              session.quality.editedText = obsEdited;
+              session.quality.pendingEdit = true;
+              session.quality.pendingRevertClean = false;
+            }
+            // 若 obsEdited 为 null（例如处于拼音中间态或改完后又接着续写长句），保留此前已捕获的有效 editedText，避免误报为 clean
+          }
+          if (canLearn() && locateEditedSegment(anchorBefore, currentPasted, currentFull, anchorAfter)) {
             session.dirty = true;
             session.snapshot = snapshotFor(currentPasted, currentFull, "idle");
           }
         }
 
-        if (session.dirty && session.snapshot) {
+        if ((session.dirty && session.snapshot) || session.quality.pendingEdit || session.quality.pendingRevertClean) {
           if (elapsed >= cfg.maxWindowMs) {
-            await settle({ ...session.snapshot, reason: "max_window", signal: session.abortController.signal });
+            flushQuality(session, "max_window");
+            if (session.dirty && session.snapshot) {
+              await settle({ ...session.snapshot, reason: "max_window", signal: session.abortController.signal });
+            }
             return;
           }
           if (now() - lastEditAt >= cfg.idleSettleMs) {
             // 停顿结算一轮后推进基线并继续在 60s 窗口内监听后续纠错，避免多步修改后半段漏记
-            const settledLoc = await settle({
-              ...session.snapshot,
-              reason: "idle",
-              signal: session.abortController.signal,
-            });
-            if (session.aborted || !session.polling) return;
-            session.dirty = false;
-            session.snapshot = null;
+            if (session.quality.pendingEdit || session.quality.pendingRevertClean) flushQuality(session, "idle");
+            if (session.dirty && session.snapshot) {
+              const settledLoc = await settle({
+                ...session.snapshot,
+                reason: "idle",
+                signal: session.abortController.signal,
+              });
+              if (session.aborted || !session.polling) return;
+              session.dirty = false;
+              session.snapshot = null;
+              if (settledLoc?.editedSegment) currentPasted = settledLoc.editedSegment;
+            }
             lastEditAt = now();
-            if (settledLoc?.editedSegment) currentPasted = settledLoc.editedSegment;
           }
         } else if (elapsed >= cfg.maxWindowMs || now() - lastEditAt >= cfg.noEditTimeoutMs) {
+          flushQuality(session, elapsed >= cfg.maxWindowMs ? "max_window" : "no_edit_timeout");
           return;
         }
       }

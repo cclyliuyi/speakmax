@@ -51,6 +51,7 @@ test("程序、你的东西、运行时产生的，各在各的位置", () => {
     vocabularyFile: "vocabulary.json",
     correctionsFile: "corrections.json",
     writingStyleFile: "writing-style.json",
+    qualityLogFile: "data/quality-log.jsonl",
     historyDb: "data/history.db",
     memoryDb: "data/memory.db",
     recordingsDir: "data/Recordings",

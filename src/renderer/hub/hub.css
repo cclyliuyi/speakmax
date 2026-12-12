@@ -698,6 +698,193 @@
   gap: 0.2rem;
 }
 
+/* 首页：识别准确率与错词分析卡片 */
+.quality-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.quality-head {
+  flex-wrap: wrap;
+}
+
+.quality-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quality-tools .button[data-armed="true"] {
+  color: var(--problem);
+}
+
+.quality-kpis {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@container (min-width: 34rem) {
+  .quality-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.quality-kpi {
+  padding: 0.85rem 1rem;
+  background: var(--fill-thin);
+  border-radius: var(--radius-block);
+  box-shadow: var(--ring);
+}
+
+.quality-kpi .stat-value {
+  font-size: var(--text-title);
+}
+
+.quality-kpi-sub {
+  margin-top: 0.25rem;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.quality-diagnosis {
+  margin: 0;
+  padding: 0.7rem 0.95rem;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--ink);
+  background: color-mix(in oklab, var(--primary) 8%, var(--fill-thin));
+  border-radius: var(--radius-block);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 18%, transparent);
+}
+
+.quality-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding-top: 0.2rem;
+}
+
+@container (min-width: 44rem) {
+  .quality-details {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+
+.quality-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.quality-col-title {
+  margin: 0;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-2);
+}
+
+.quality-categories,
+.quality-mistakes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.quality-cat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: var(--text-body);
+}
+
+.quality-cat-name {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.quality-cat-meta {
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.quality-bar-track {
+  margin-top: 0.3rem;
+  height: 0.35rem;
+  border-radius: var(--radius-full);
+  background: var(--fill-hover);
+  overflow: hidden;
+}
+
+.quality-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+}
+
+.quality-hops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.quality-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--fill-thin);
+  border-radius: var(--radius-full);
+  box-shadow: var(--ring);
+}
+
+.quality-pill[data-hop="polish_drop"],
+.quality-pill[data-hop="polish_alter"] {
+  background: color-mix(in oklab, var(--problem) 12%, var(--fill-thin));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--problem) 25%, transparent);
+}
+
+.quality-mistake-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.42rem 0.7rem;
+  font-size: var(--text-body);
+  background: var(--fill-thin);
+  border-radius: var(--radius-block);
+  box-shadow: var(--ring);
+}
+
+.quality-mistake-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.quality-mistake-count {
+  flex: none;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
 .bento-feature-status {
   display: inline-flex;
   align-items: center;

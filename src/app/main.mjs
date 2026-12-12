@@ -50,6 +50,7 @@ import { findVendor, VENDORS } from "../server/vendors.mjs";
 import { adoptAppKeys } from "../storage/app-keys.mjs";
 import { openCorrections } from "../storage/corrections.mjs";
 import { openHistory } from "../storage/history.mjs";
+import { openQualityLog } from "../storage/quality.mjs";
 import { migrateLegacyData, migrateLegacySettings } from "../storage/legacy.mjs";
 import { ensureHome, installedHomeOf, keyFile, oldAppKeyFile, resolvePaths } from "../storage/paths.mjs";
 import {
@@ -498,6 +499,7 @@ async function main() {
   /** 贴字后学到的“听错 → 改对”映射：只存在本机，第二跳整理按原文命中的映射辅助纠偏 */
   const corrections = openCorrections(PATHS.correctionsFile);
   const writingStyle = openWritingStyle(PATHS.writingStyleFile);
+  const qualityLog = openQualityLog(PATHS.qualityLogFile);
   // 版本检查和更新（app/updates.mjs，内核在 src/update）：设置 › 通用里那一行、菜单栏的提醒
   const appUpdates = createAppUpdates({
     updates: createUpdates({
@@ -1199,6 +1201,17 @@ async function main() {
   function historyChanged() {
     if (hubWindow && !hubWindow.isDestroyed()) hubWindow.webContents.send("history:changed");
   }
+  function qualityChanged() {
+    if (hubWindow && !hubWindow.isDestroyed()) hubWindow.webContents.send("quality:changed");
+  }
+  function currentRouteLabel() {
+    const r = service?.route ?? ROUTE;
+    if (!r) return null;
+    if (r.mode === "local") return `local:${r.transcriber ?? "?"}->${r.polish?.vendor ?? "?"}/${r.polish?.model ?? "?"}`;
+    if (r.mode === "private") return `private:${r.transcriber ?? "?"}`;
+    if (r.mode === "native") return `native:${r.model?.provider ?? "?"}/${r.model?.model ?? "?"}`;
+    return String(r.mode ?? "unknown");
+  }
   // 历史里重跑：按另一条路线跑一次，结果另存一条（app/rerun.mjs）。连着单独启动的服务端时路线归那边，做不了
   const rerun = service
     ? createRerun({
@@ -1387,7 +1400,8 @@ async function main() {
   const editTracker = createEditTracker({
     readContext: () =>
       helperState === "running" ? helper.context({ before: 2000, after: 400, timeoutMs: 600 }) : null,
-    isEnabled: () => !e2e && helperState === "running" && currentAutoLearnSetting(),
+    isEnabled: () => !e2e && helperState === "running",
+    canLearn: () => currentAutoLearnSetting(),
     currentRoute: () => service?.route ?? ROUTE,
     keyOf: (id) => keys.keyOf(id),
     vocabulary,
@@ -1412,6 +1426,10 @@ async function main() {
       } else if (pairsPreview) {
         notify(msg("bar.learnedPairs", { pairs: pairsPreview }));
       }
+    },
+    onObserved: (event) => {
+      qualityLog.record({ ...event, route: currentRouteLabel() });
+      qualityChanged();
     },
     log,
   });
@@ -1509,6 +1527,11 @@ async function main() {
     return { count: rows.length };
   });
   handle("usage:report", () => usageReport(history, { now: new Date() }));
+  handle("quality:report", () => qualityLog.report({ now: new Date() }));
+  handle("quality:clear", () => {
+    qualityLog.clear();
+    qualityChanged();
+  });
   // 首页的口述统计只数说话的功能（录音会话的动作：语音输入、语音翻译），花费另算、都记
   handle("insights:get", () => insights(history.dictations({ kinds: SPOKEN_ACTIONS }), { now: new Date() }));
   handle("app:info", () => ({ version: app.getVersion(), hotkeys: hotkeys.chords }));
@@ -1999,7 +2022,6 @@ async function main() {
   handle("setup:set-auto-learn", (_event, wanted) => {
     saveSetting(PATHS.settingsFile, "autoLearn", wanted ? "on" : "off");
     const value = currentAutoLearnSetting();
-    if (!value) editTracker.cancel("disabled");
     log.info("auto_learn_changed", { autoLearn: value });
     setupChanged();
     const variable = overridingEnv("autoLearn", process.env);
