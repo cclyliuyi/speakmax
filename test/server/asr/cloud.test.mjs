@@ -460,3 +460,38 @@ test("词典：转写器按清单里这个型号的上限挑好词再交给适�
   await unlisted.transcribe(new Float32Array(16_000).fill(0.1), { vocabulary: many });
   assert.equal(unknown.requests[0].body.messages.length, 1);
 });
+
+test("云端长录音经完整 refiner 链路时由云端适配器统一分段并有界并发，按原顺序拼回", async () => {
+  const { createLocalRefiner } = await import("../../../src/server/refine/local.mjs");
+  const { findTask } = await import("../../../src/server/tasks/index.mjs");
+  const RATE = 16_000;
+  const long = new Float32Array(30 * RATE);
+  for (let i = 0; i < 30; i += 5) long.fill(0.15, RATE * i, RATE * (i + 3.5));
+
+  let seq = 0;
+  let busy = 0;
+  let peak = 0;
+  const transcriber = await createCloudTranscriber({
+    choice: { vendor: "zhipu", model: "glm-asr-2512" },
+    apiKey: "mock",
+    log,
+    fetch: async () => {
+      const idx = seq++;
+      peak = Math.max(peak, ++busy);
+      // 故意让早发的段更晚返回，验证拼回仍按原顺序
+      await new Promise((r) => setTimeout(r, idx === 0 ? 55 : 25));
+      busy--;
+      return Response.json({ text: `段${idx + 1}` });
+    },
+  });
+  const ref = createLocalRefiner({
+    transcriber,
+    polisher: { polish: async (text) => ({ text, source: null }) },
+    log,
+    decode: async (pcm) => pcm,
+  });
+  const out = await ref.refine(long, { task: findTask("dictate").bind({}), interactive: true });
+  assert.equal(seq, 6);
+  assert.ok(peak >= 2 && peak <= 4, `期望有界并发（2–4），实测峰值 ${peak}`);
+  assert.equal(out.text, "段1段2段3段4段5段6");
+});

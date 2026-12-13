@@ -570,8 +570,13 @@ export function createLocalRefiner({
             if (text.trim()) parts.push(text.trim());
           }
           transcript = joinTexts(parts);
-        } else if (samples.length > WHOLE_CLIP_MAX_SECONDS * SPEECH_SAMPLE_RATE && !isSilent(samples)) {
-          // 未经说话期增量的较长录音（如历史重跑或一次性长片段）：按自然停顿剔除长静音并分句识别
+        } else if (
+          !transcriber.handlesSegmentation &&
+          samples.length > WHOLE_CLIP_MAX_SECONDS * SPEECH_SAMPLE_RATE &&
+          !isSilent(samples)
+        ) {
+          // 未经说话期增量的较长本机录音（如历史重跑或一次性长片段）：按自然停顿剔除长静音并分句识别；
+          // 云端转写器自带统一分段与有界并发，不走此处串行循环。
           const slices = splitSpeechClauses(samples, SPEECH_SAMPLE_RATE);
           for (const slice of slices) {
             signal?.throwIfAborted();

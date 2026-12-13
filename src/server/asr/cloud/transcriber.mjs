@@ -18,6 +18,23 @@ import { cloudModelOf, findCloudTranscriber } from "./vendors.mjs";
 
 /** 一次最多等多久。实测 23 秒的录音 1.6 秒、55 秒的 1.8 秒，留足余量 */
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** 云端分段请求的有界并发上限：兼顾长录音提速与厂商限流保护 */
+const DEFAULT_MAX_CONCURRENCY = 4;
+
+/** 有界并发映射：至多同时跑 limit 个任务，结果严格按输入顺序返回 */
+async function mapBounded(items, limit, worker) {
+  const results = new Array(items.length);
+  const concurrency = Math.max(1, Math.min(limit, items.length));
+  let cursor = 0;
+  const runWorker = async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, runWorker));
+  return results;
+}
 
 /**
  * @param {object} options
@@ -33,6 +50,7 @@ export async function createCloudTranscriber({
   log,
   onCall = () => {},
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxConcurrency = DEFAULT_MAX_CONCURRENCY,
   fetch,
 }) {
   const vendor = findCloudTranscriber(choice.vendor);
@@ -51,6 +69,9 @@ export async function createCloudTranscriber({
   };
 
   return {
+    /** 标记该转写器内部统一负责长录音分段与有界并发，外层 local.mjs 不再串行预切分 */
+    handlesSegmentation: true,
+
     async warmUp() {
       try {
         await metered("check", null, () => client.ping({ signal: AbortSignal.timeout(timeoutMs) }));
@@ -80,15 +101,13 @@ export async function createCloudTranscriber({
         });
       }
       try {
-        // 各段一起发：云端的各段互不相干，挨个等只会更慢。文字按段的顺序接，不按谁先回
-        const replies = await Promise.all(
-          windows.map(([start, end]) => {
-            const wav = encodeWav(samples.subarray(start, end), SPEECH_SAMPLE_RATE);
-            return metered("dictation", audioId, () =>
-              client.transcribe({ wav, signal: withTimeout(signal), vocabulary: terms }),
-            );
-          }),
-        );
+        // 各段按厂商可承受的有界并发发出，文字严格按原始分段顺序接回
+        const replies = await mapBounded(windows, maxConcurrency, ([start, end]) => {
+          const wav = encodeWav(samples.subarray(start, end), SPEECH_SAMPLE_RATE);
+          return metered("dictation", audioId, () =>
+            client.transcribe({ wav, signal: withTimeout(signal), vocabulary: terms }),
+          );
+        });
         return { text: joinTexts(replies.map((reply) => String(reply.text ?? ""))) };
       } catch (error) {
         throw described(error);
