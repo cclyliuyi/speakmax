@@ -209,7 +209,7 @@ export function buildNoteEntityIndex(db, maxChunks = 1200) {
   let scanned = 0;
 
   for (const row of stmt.iterate(maxChunks)) {
-    const chunkIdx = scanned++;
+    scanned += 1;
     const headerSummary = `${row.title ?? ""}\n${row.heading ?? ""}\n${String(row.content ?? "").slice(0, 260)}`;
     const chunkTerms = new Set(extractTerms(headerSummary));
     const rawEntities = collectChunkEntities(row.title, row.heading, row.content);

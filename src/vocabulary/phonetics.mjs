@@ -1069,7 +1069,7 @@ export function findPhoneticSpanInTranscript(
             protectCommonWords &&
             L === 2 &&
             COMMON_HAN_TWO_CHAR.has(span) &&
-            (!contextLower || !contextLower.includes(cleanTarget.toLowerCase()))
+            !contextLower?.includes(cleanTarget.toLowerCase())
           ) {
             continue;
           }
