@@ -152,4 +152,23 @@ describe("phonetic skeleton and fuzzy homophone recall", () => {
       assert.deepEqual(hints, [], `unexpected false positive on "${sample}": ${JSON.stringify(hints)}`);
     }
   });
+
+  it("suppresses ambiguous multi-candidate hotword conflicts, digitless version matches, and common 2-char Chinese words", () => {
+    // 审计复现用例：React18/React19 不应匹配无数字的“瑞艾克特”；常见词“设计”不应被改写成“涉及/射击”
+    assert.deepEqual(
+      findPhoneticVocabularyHints("我们使用瑞艾克特开发，先把设计稿发过来", ["React18", "React19", "涉及", "射击"]),
+      [],
+    );
+    // 即使词典只有单个同音词“射击”，日常高频词“设计”也不应无上下文证据就硬改
+    assert.deepEqual(findPhoneticVocabularyHints("先把设计稿发过来", ["射击"]), []);
+    // 同一发音对应两个不同候选（如两位同音人名）且无上下文证据时，全部抑制保留原文
+    assert.deepEqual(findPhoneticVocabularyHints("刚才找章伟确认了一下", ["张伟", "张维"]), []);
+    // 若上下文中明确提到其中一位，则消歧仅保留有上下文证据的候选
+    assert.deepEqual(
+      findPhoneticVocabularyHints("刚才找章伟确认了一下", ["张伟", "张维"], {
+        contextText: "下午与张伟同步接口方案",
+      }),
+      [{ span: "章伟", term: "张伟" }],
+    );
+  });
 });

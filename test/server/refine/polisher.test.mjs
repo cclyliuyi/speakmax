@@ -372,3 +372,41 @@ test("polish：词典未超 600 词上限时，也通过 user 消息音素召回
   });
   assert.equal((requests[3].user.match(/→ Anthropic/g) ?? []).length, 1);
 });
+
+test("polish：抑制同音多候选冲突与高频常见中文词误纠正，优先采纳历史确认纠错与上下文消歧", async () => {
+  const requests = [];
+  const client = {
+    async ping() {},
+    async complete(request) {
+      requests.push(request);
+      return { text: "ok", problem: null, usage: USAGE };
+    },
+  };
+  const polisher = createPolisher({
+    endpoint: { id: "deepseek", name: "DeepSeek" },
+    client,
+    log: quiet,
+  });
+
+  await polisher.polish("我们使用瑞艾克特开发，先把设计稿发过来", {
+    task: DICTATION,
+    vocabulary: ["React18", "React19", "涉及", "射击"],
+  });
+  assert.doesNotMatch(requests[0].user, /<易错映射>/);
+
+  await polisher.polish("刚才找章伟确认了一下", {
+    task: DICTATION,
+    vocabulary: ["张伟", "张维"],
+    corrections: [{ from: "章伟", to: "张伟" }],
+  });
+  assert.match(requests[1].user, /章伟 → 张伟/);
+  assert.doesNotMatch(requests[1].user, /张维/);
+
+  await polisher.polish("刚才找章伟确认了一下", {
+    task: DICTATION,
+    vocabulary: ["张伟", "张维"],
+    context: { title: "张伟", before: "" },
+  });
+  assert.match(requests[2].user, /章伟 → 张伟/);
+  assert.doesNotMatch(requests[2].user, /张维/);
+});

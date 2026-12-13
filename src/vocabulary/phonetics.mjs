@@ -993,18 +993,35 @@ export function parseTranscriptStructure(transcript) {
   return { hanRuns, latinWords };
 }
 
+// 2 字中文同音词典召回时的常见高频词保护表：无历史确认纠错且无上下文证据时，
+// 绝不把原文里原本通顺的高频中文词（如“设计”“开发”“测试”）改写为同音词典词（如“涉及/射击”）。
+const COMMON_HAN_TWO_CHAR = new Set([
+  "设计", "开发", "测试", "项目", "产品", "功能", "系统", "文件", "数据", "接口",
+  "版本", "服务", "用户", "客户", "会议", "记录", "通知", "方案", "计划", "进度",
+  "效果", "内容", "结果", "情况", "需求", "流程", "结构", "逻辑", "方式", "方法",
+  "原因", "目的", "目标", "规则", "标准", "平台", "工具", "页面", "界面", "按钮",
+  "状态", "配置", "参数", "环境", "架构", "模块", "组件", "代码", "脚本", "模型",
+  "引擎", "策略", "机制", "指标", "统计", "分析", "报告", "建议", "意见", "反馈",
+  "讨论", "确认", "处理", "优化", "修复", "改进", "提升", "调整", "更新", "发布",
+  "上线", "部署", "监控", "排查", "定位", "解决", "验证", "回归", "覆盖", "保护",
+  "限制", "过滤", "排序", "匹配", "检索", "召回", "索引", "缓存", "队列", "并发",
+  "串行", "异步", "同步", "离线", "本地", "云端", "隐私", "安全", "权限", "账号",
+  "密钥", "问题", "时间", "工作", "团队", "任务", "文档", "消息", "信息", "网络",
+  "地址", "路径", "目录", "窗口", "应用", "程序", "软件", "硬件", "内存", "磁盘",
+]);
+
 /**
  * 在转写原文中查找与给定词条（历史错词或词典词）同音/近音的片段；限定词长 >= 2 以防单字误匹配。
  * 若原文已经原样包含该词，返回 null（无需作为音近错词召回）。
  * @param {string} transcript
  * @param {string} target
- * @param {{ parsed?: ReturnType<typeof parseTranscriptStructure>, allowCrossLingual?: boolean }} [options]
+ * @param {{ parsed?: ReturnType<typeof parseTranscriptStructure>, allowCrossLingual?: boolean, knownKeys?: Set<string> | null, protectCommonWords?: boolean, contextLower?: string }} [options]
  * @returns {string | null} 命中的原文片段
  */
 export function findPhoneticSpanInTranscript(
   transcript,
   target,
-  { parsed = null, allowCrossLingual = false, knownKeys = null } = {},
+  { parsed = null, allowCrossLingual = false, knownKeys = null, protectCommonWords = false, contextLower = "" } = {},
 ) {
   const cleanTarget = normalizeTerm(target);
   const chars = [...cleanTarget];
@@ -1045,6 +1062,14 @@ export function findPhoneticSpanInTranscript(
             !HAN_TWO_CHAR_PARTICLE_STOP.has(chars[0]) &&
             !HAN_TWO_CHAR_PARTICLE_STOP.has(chars[1]) &&
             (HAN_TWO_CHAR_PARTICLE_STOP.has(run.chars[i]) || HAN_TWO_CHAR_PARTICLE_STOP.has(run.chars[i + 1]))
+          ) {
+            continue;
+          }
+          if (
+            protectCommonWords &&
+            L === 2 &&
+            COMMON_HAN_TWO_CHAR.has(span) &&
+            (!contextLower || !contextLower.includes(cleanTarget.toLowerCase()))
           ) {
             continue;
           }
@@ -1105,7 +1130,9 @@ export function findPhoneticSpanInTranscript(
     const targetSkel = crossLingualSkeleton(cleanTarget);
     if (targetSkel.length >= 3) {
       const mixed = findMixedLatinHanSpan(transcript, cleanTarget, targetSkel, structure.latinWords, isKnownSpan);
-      if (mixed && !isKnownSpan(mixed)) return mixed;
+      if (mixed && !isKnownSpan(mixed) && digitsOf(mixed) === targetDigits) return mixed;
+      // 含明确版本号/数字后缀的英文词（如 React18 / React19）绝不匹配无数字的纯中文音译（如“瑞艾克特”）
+      if (targetDigits !== "") return null;
 
       const { bySkel, byFirstLong, drift3 } = ensureCrossLingualIndex(structure);
       const exactSlices = bySkel.get(targetSkel);
@@ -1141,25 +1168,28 @@ export function findPhoneticSpanInTranscript(
 
 /**
  * 从转写原文中扫描与个人词典同音/音近（但字面未精确命中）的候选专有词。
- * 限定词长 >= 2，自动避开原文中已是合法词典词的片段，供二跳音似提示与短句快贴护栏使用。
+ * 限定词长 >= 2，自动避开原文中已是合法词典词或日常高频 2 字词的片段，并按命中片段归组消歧：
+ * 当同一原文片段对应多个候选词且上下文无法唯一确定时，全部抑制保留原文。
  * @param {string} transcript
  * @param {readonly string[]} vocabulary
- * @param {{ limit?: number }} [options]
+ * @param {{ limit?: number, contextText?: string }} [options]
  * @returns {{ span: string, term: string }[]}
  */
-export function findPhoneticVocabularyHints(transcript, vocabulary, { limit = 10 } = {}) {
+export function findPhoneticVocabularyHints(transcript, vocabulary, { limit = 10, contextText = "" } = {}) {
   if (!transcript || !Array.isArray(vocabulary) || vocabulary.length === 0) return [];
-  const parsed = parseTranscriptStructure(String(transcript));
+  const rawTranscript = String(transcript);
+  const parsed = parseTranscriptStructure(rawTranscript);
   if (parsed.hanRuns.length === 0 && parsed.latinWords.length === 0) return [];
 
-  const lower = String(transcript).toLowerCase();
+  const lower = rawTranscript.toLowerCase();
+  const contextLower = String(contextText ?? "").toLowerCase();
   const knownKeys = new Set();
   for (const raw of vocabulary) {
     const key = termKey(normalizeTerm(raw));
     if (key) knownKeys.add(key);
   }
-  const results = [];
   const seenKeys = new Set();
+  const bySpan = new Map();
 
   for (const raw of vocabulary) {
     const term = normalizeTerm(raw);
@@ -1168,12 +1198,34 @@ export function findPhoneticVocabularyHints(transcript, vocabulary, { limit = 10
     if (seenKeys.has(key)) continue;
     if (lower.includes(term.toLowerCase())) continue;
 
-    const span = findPhoneticSpanInTranscript(transcript, term, { parsed, allowCrossLingual: true, knownKeys });
+    const span = findPhoneticSpanInTranscript(rawTranscript, term, {
+      parsed,
+      allowCrossLingual: true,
+      knownKeys,
+      protectCommonWords: true,
+      contextLower,
+    });
     if (span) {
       seenKeys.add(key);
-      results.push({ span, term });
-      if (results.length >= limit) break;
+      const spanKey = termKey(normalizeTerm(span));
+      let group = bySpan.get(spanKey);
+      if (!group) {
+        group = [];
+        bySpan.set(spanKey, group);
+      }
+      group.push({ span, term });
     }
+  }
+
+  const results = [];
+  for (const group of bySpan.values()) {
+    if (group.length === 1) {
+      results.push(group[0]);
+    } else if (contextLower) {
+      const supported = group.filter((item) => contextLower.includes(item.term.toLowerCase()));
+      if (supported.length === 1) results.push(supported[0]);
+    }
+    if (results.length >= limit) break;
   }
   return results;
 }

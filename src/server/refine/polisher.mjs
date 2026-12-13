@@ -115,7 +115,18 @@ export function createPolisher({
             if (fromKey) coveredTargets.add(fromKey);
           }
         }
-        const rescued = findPhoneticVocabularyHints(transcript, scanPool, { limit: 18 })
+        const contextText = context
+          ? [
+              context.title,
+              context.before,
+              context.after,
+              ...(Array.isArray(context.recentDictations) ? context.recentDictations : []),
+              ...(Array.isArray(context.noteEntities) ? context.noteEntities : []),
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : "";
+        const rescued = findPhoneticVocabularyHints(transcript, scanPool, { limit: 18, contextText })
           .filter(({ span, term }) => {
             const sk = termKey(normalizeTerm(span));
             const tk = termKey(normalizeTerm(term));
