@@ -491,16 +491,15 @@ export function createLocalRefiner({
           }
           transcript = joinTexts(parts);
         } else {
-          // 短语音或全静音测试缓冲：裁剪首尾多余空白（若有真实信号），单次直通识别
-          const clip = !isSilent(samples) ? trimSilence(samples, SPEECH_SAMPLE_RATE) : samples;
+          // 短语音或全静音测试缓冲：不再做外层二次裁边（由引擎 planWindows 统一处理长静音），防止轻声起音或句尾单位被误删
           const rankedVocabulary = rankForFirstHop(vocabulary, context, corrections, affinity, parts);
           const t0 = performance.now();
-          ({ text: transcript } = await transcriber.transcribe(clip, {
+          ({ text: transcript } = await transcriber.transcribe(samples, {
             signal,
             audioId,
             vocabulary: rankedVocabulary,
           }));
-          if (!isSilent(clip)) updateRealtime(clip.length, performance.now() - t0);
+          if (!isSilent(samples)) updateRealtime(samples.length, performance.now() - t0);
         }
       } catch (error) {
         // 云端转写已经分好类了（key 不对、暂时够不着……），原样往上交

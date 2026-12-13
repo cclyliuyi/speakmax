@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  findVadClauseCuts,
   isSilent,
   joinTexts,
   planWindows,
@@ -121,25 +120,11 @@ test("全模型静音裁剪：无 maxSeconds 上限的模型也会裁掉首尾�
   assert.ok(windows[0][0] >= 1.8 * RATE && windows[0][0] <= 1.9 * RATE, "前导保留约 150ms 软边");
 });
 
-test("findVadClauseCuts：说话期间检测 >=550ms 的自然句间停顿并在停顿中点切句，保留双侧 >=150ms 软边且不切短间隙", () => {
-  // 2.0s 说话 + 0.25s 词间短停顿（不切）+ 1.5s 说话 + 0.7s 句间停顿（切点 1）+ 2.0s 说话 + 0.7s 句间停顿（切点 2）+ 1.0s 尾句
-  const samples = speech([
-    ["talk", 2.0],
-    ["quiet", 0.25],
-    ["talk", 1.5],
-    ["quiet", 0.7],
-    ["talk", 2.0],
-    ["quiet", 0.7],
-    ["talk", 1.0],
-  ]);
-  const cuts = findVadClauseCuts(samples, RATE, 0);
-  assert.equal(cuts.length, 2);
-  // 第一个切点落在 [3.75s + 0.15s, 4.45s - 0.15s] = [3.90s, 4.30s]
-  assert.ok(cuts[0] >= 3.9 * RATE && cuts[0] <= 4.3 * RATE, `cut1=${cuts[0] / RATE}s`);
-  // 第二个切点落在 [6.45s + 0.15s, 7.15s - 0.15s] = [6.60s, 7.00s]
-  assert.ok(cuts[1] >= 6.6 * RATE && cuts[1] <= 7.0 * RATE, `cut2=${cuts[1] / RATE}s`);
-  // 增量从 cuts[0] 往后扫时只返回新增的切点
-  assert.deepEqual(findVadClauseCuts(samples, RATE, cuts[0]), [cuts[1]]);
+test("纯静音不产生有效切片，避免诱发模型幻听", () => {
+  const quiet = speech([["quiet", 4.0]]);
+  assert.equal(trimSilence(quiet, RATE).length, 0);
+  assert.deepEqual(splitSpeechClauses(quiet, RATE), []);
+  assert.deepEqual(planWindows(quiet, RATE, null), []);
 });
 
 test("scanIncrementalClauses：不切短停顿和短句，仅在 >=900ms 停顿且满 3s 人声或 18s 谷底切句，且不跳过轻声人声", () => {
@@ -225,6 +210,23 @@ test("trimSilence 与 splitSpeechClauses：裁掉首尾空白、按 >=1.2s 长�
   });
   const kept = trimSilence(softEdge, RATE);
   assert.equal(kept.length, softEdge.length, "无静音的连续人声不应裁掉轻声首尾");
+
+  // 轻声起音（类似 4% 增益“请不要”，峰值约 0.009、RMS 约 0.002 < 旧 STRICT_SILENCE_RMS 0.0035）+ 响亮后半句 + 轻声句尾单位
+  const softNegationPrefix = Float32Array.from({ length: Math.round(3.2 * RATE) }, (_, i) => {
+    const t = i / RATE;
+    if (t < 0.6) {
+      // 模拟短促辅音/轻声词：每 20ms 帧内部分发声，峰值 0.009、RMS ~ 0.0022
+      return i % 8 < 2 ? 0.009 * Math.sin((2 * Math.PI * 440 * i) / RATE) : 0;
+    }
+    if (t < 2.6) return 0.35 * Math.sin((2 * Math.PI * 440 * i) / RATE);
+    return i % 8 < 2 ? 0.008 * Math.sin((2 * Math.PI * 440 * i) / RATE) : 0;
+  });
+  const keptSoft = trimSilence(softNegationPrefix, RATE);
+  assert.equal(keptSoft.length, softNegationPrefix.length, "轻声起音（如“请不要”）与轻声句尾单位绝不能被 trimSilence 裁掉");
+
+  // 增量扫描也不应把低 RMS 但有明确峰值的轻声起音当成前导静音跳过
+  const incSoft = scanIncrementalClauses(softNegationPrefix, 0, RATE);
+  assert.equal(incSoft.cursor, 0, "scanIncrementalClauses 不应跳过轻声起音");
 
   const multi = speech([
     ["quiet", 1.0],

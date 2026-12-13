@@ -12,81 +12,13 @@ const QUIET_SECONDS = 0.3;
 const SEARCH_FROM = 0.5;
 /** 整段最响的一下都不到这个数就是静音：16 位录音里约 160，说话再轻也远高于它 */
 const SILENT_PEAK = 0.005;
+/** 不可逆裁边（首尾静音裁剪/跳过前导空白）使用的保守硬底线：低于该峰值且 RMS 低于 0.0012 才视为真正静音，保护轻声否定词与句尾单位 */
+const TRIM_SILENCE_PEAK = 0.003;
+const TRIM_SILENCE_RMS = 0.0012;
 /** 裁剪首尾与句中超长停顿时在人声边缘保留 150 ms 软边缓冲，防止切碎句首气音或句尾轻声字 */
 const SPEECH_PAD_SECONDS = 0.15;
 /** 句中超过 1.2 秒的连续纯静音（思考停顿）直接切开剔除，所有本地模型（无论有无 maxSeconds）均受益 */
 const LONG_PAUSE_SECONDS = 1.2;
-/** 说话期 VAD 增量切句定稿：至少累积 1.0 秒有效人声后，遇到 >= 550 ms 自然句间静音即在静音中点切句定稿 */
-const VAD_MIN_CLAUSE_SPEECH_SECONDS = 1.0;
-const VAD_CLAUSE_PAUSE_SECONDS = 0.55;
-const VAD_LIVE_TAIL_GUARD_SECONDS = 0.25;
-
-/**
- * 在录音进行中从 fromSample 起向后扫描已完成分句的 VAD 静音切点：
- * 每个切点前至少有 1.0s 有效人声，切在 >= 550ms 静音段的中点（双侧均自然保留 >= 275ms > 150ms 软边缓冲），
- * 且距离当前流末尾至少留 250ms 余量以免切在刚开口的气音边缘。
- * @param {Float32Array} samples
- * @param {number} sampleRate
- * @param {number} [fromSample]
- * @returns {number[]} 新增的样本切点下标列表
- */
-export function findVadClauseCuts(samples, sampleRate, fromSample = 0) {
-  if (!samples || samples.length === 0) return [];
-  const frame = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
-  const startFrame = Math.max(0, Math.floor(fromSample / frame));
-  const totalFrames = Math.floor(samples.length / frame);
-  if (totalFrames - startFrame < 10) return [];
-
-  const minSpeechFrames = Math.max(1, Math.round(VAD_MIN_CLAUSE_SPEECH_SECONDS / FRAME_SECONDS));
-  const minPauseFrames = Math.max(2, Math.round(VAD_CLAUSE_PAUSE_SECONDS / FRAME_SECONDS));
-  const padSamples = Math.round(SPEECH_PAD_SECONDS * sampleRate);
-  const tailGuardSamples = Math.round(VAD_LIVE_TAIL_GUARD_SECONDS * sampleRate);
-
-  const cuts = [];
-  let speechFrames = 0;
-  let quietStart = -1;
-
-  const tryCommitPause = (qStart, qEnd) => {
-    const pauseFrames = qEnd - qStart;
-    if (speechFrames < minSpeechFrames || pauseFrames < minPauseFrames) return false;
-    const pauseStartSample = qStart * frame;
-    const pauseEndSample = Math.min(samples.length, qEnd * frame);
-    const mid = Math.round((pauseStartSample + pauseEndSample) / 2);
-    const cut = Math.max(pauseStartSample + padSamples, Math.min(pauseEndSample - padSamples, mid));
-    if (samples.length - cut < tailGuardSamples) return false;
-    cuts.push(cut);
-    speechFrames = 0;
-    return true;
-  };
-
-  for (let f = startFrame; f < totalFrames; f += 1) {
-    const s = f * frame;
-    const e = Math.min(samples.length, s + frame);
-    let active = false;
-    for (let i = s; i < e; i += 1) {
-      if (Math.abs(samples[i]) >= SILENT_PEAK) {
-        active = true;
-        break;
-      }
-    }
-    if (active) {
-      if (quietStart !== -1) {
-        tryCommitPause(quietStart, f);
-        quietStart = -1;
-      }
-      speechFrames += 1;
-    } else if (speechFrames > 0 && quietStart === -1) {
-      quietStart = f;
-    }
-  }
-
-  // 若当前块刚好停在一段足够长的句尾静音里（如用户说完第一句正在停顿思考），满足尾部余量也可提前定稿
-  if (quietStart !== -1) {
-    tryCommitPause(quietStart, totalFrames);
-  }
-
-  return cuts;
-}
 
 /** 这一段是不是静音（空的也算） */
 export function isSilent(samples) {
@@ -101,7 +33,7 @@ export function isSilent(samples) {
  * @returns {[number, number][]}
  */
 export function compactSpeechSpans(samples, sampleRate) {
-  if (!samples || samples.length === 0) return [];
+  if (!samples || samples.length === 0 || isSilent(samples)) return [];
   const frame = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
   const totalFrames = Math.ceil(samples.length / frame);
   const padSamples = Math.round(SPEECH_PAD_SECONDS * sampleRate);
@@ -116,7 +48,7 @@ export function compactSpeechSpans(samples, sampleRate) {
     const end = Math.min(samples.length, start + frame);
     let active = false;
     for (let i = start; i < end; i += 1) {
-      if (Math.abs(samples[i]) >= SILENT_PEAK) {
+      if (Math.abs(samples[i]) >= TRIM_SILENCE_PEAK) {
         active = true;
         break;
       }
@@ -231,7 +163,7 @@ export function joinTexts(parts) {
 
 // ---------- 说话期自适应 RMS VAD 切句与静音裁剪 ----------
 
-/** 裁剪首尾静音时各留 120 ms 软边，保护爆破音起音与鼻音收尾 */
+/** 裁剪首尾静音时各留 120 ms 软边，保护爆破音起音与轻声收尾 */
 const PAD_FRAMES = 6;
 /** 紧贴当前流末尾保留 40 ms 安全区（远大于降采样 1ms 滤波半径；切点本身取停顿中点，天然距末尾 >= 450ms） */
 const TAIL_GUARD_FRAMES = 2;
@@ -244,48 +176,61 @@ const FORCE_CLAUSE_SECONDS = 18;
 /** 独立收尾音频中若夹着 >= 1.2 秒的思考长静音且已说满 2 秒，再拆句送检 */
 const LONG_PAUSE_FRAMES = 60;
 const MIN_SPLIT_SPEECH_FRAMES = 100;
-/** 严格静音底线 RMS：跳过前导空白时只认这条硬底线，绝不借自适应门限把轻声人声当静音吞掉 */
+/** 自适应句间停顿检测的底噪下限 RMS（仅用于找句间切点，不用于不可逆裁边） */
 const STRICT_SILENCE_RMS = 0.0035;
 
-/** 计算每 20 ms 一帧的均方根音量（RMS）及自适应安静门限（抗风扇/空调底噪与单样本尖刺） */
+/** 仅当峰值和 RMS 同时低于保守硬底线时，才视为可安全裁剪的纯静音帧，避免吞掉轻声否定词和句尾字 */
+function isStrictSilentFrame(rmsVal, peakVal) {
+  return peakVal < TRIM_SILENCE_PEAK && rmsVal < TRIM_SILENCE_RMS;
+}
+
+/** 计算每 20 ms 一帧的均方根音量（RMS）、峰值及自适应句间安静门限（抗风扇/空调底噪与单样本尖刺） */
 function analyzeFrames(samples, sampleRate) {
   const frameLen = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
   const count = Math.ceil(samples.length / frameLen);
   const rms = new Float32Array(count);
-  if (count === 0) return { frameLen, count, rms, quietThreshold: SILENT_PEAK };
+  const peak = new Float32Array(count);
+  if (count === 0) return { frameLen, count, rms, peak, quietThreshold: SILENT_PEAK };
 
   for (let f = 0; f < count; f++) {
     const start = f * frameLen;
     const end = Math.min(samples.length, start + frameLen);
     let sumSq = 0;
-    for (let i = start; i < end; i++) sumSq += samples[i] * samples[i];
+    let maxAbs = 0;
+    for (let i = start; i < end; i++) {
+      const v = samples[i];
+      const abs = Math.abs(v);
+      if (abs > maxAbs) maxAbs = abs;
+      sumSq += v * v;
+    }
     rms[f] = Math.sqrt(sumSq / (end - start));
+    peak[f] = maxAbs;
   }
 
   const sorted = Float32Array.from(rms).sort();
   const p05 = sorted[Math.floor((count - 1) * 0.05)];
   const p90 = sorted[Math.floor((count - 1) * 0.9)];
-  // 仅当 p05 处于常见环境底噪区间（< 0.008）时按底噪自适应；若整段都在发声（p05 >= 0.008），退回硬底线，防止裁掉轻声首尾
+  // 仅当 p05 处于常见环境底噪区间（< 0.008）时按底噪自适应；若整段都在发声（p05 >= 0.008），退回硬底线
   const adaptive = p05 < 0.008 ? Math.min(0.012, Math.max(p05 * 1.8, STRICT_SILENCE_RMS)) : STRICT_SILENCE_RMS;
   const quietThreshold =
     p90 > 0.015 ? Math.max(STRICT_SILENCE_RMS, Math.min(adaptive, p90 * 0.15)) : STRICT_SILENCE_RMS;
-  return { frameLen, count, rms, quietThreshold };
+  return { frameLen, count, rms, peak, quietThreshold };
 }
 
-/** 裁剪一段语音首尾多余静音（保留 120 ms 软边）；若整段全是静音则返回空切片 */
+/** 裁剪一段语音首尾确凿的纯静音（保留 160 ms 软边），绝不借自适应门限吞掉轻声人声；若整段全是静音则返回空切片 */
 export function trimSilence(samples, sampleRate) {
   if (!samples || samples.length === 0 || isSilent(samples))
     return samples ? samples.subarray(0, 0) : new Float32Array(0);
-  const { frameLen, count, rms, quietThreshold } = analyzeFrames(samples, sampleRate);
+  const { frameLen, count, rms, peak } = analyzeFrames(samples, sampleRate);
   let first = 0;
-  while (first < count && rms[first] < quietThreshold) first++;
+  while (first < count && isStrictSilentFrame(rms[first], peak[first])) first++;
   if (first >= count) return samples.subarray(0, 0);
   let last = count - 1;
-  while (last > first && rms[last] < quietThreshold) last--;
+  while (last > first && isStrictSilentFrame(rms[last], peak[last])) last--;
 
   const startSample = Math.max(0, (first - PAD_FRAMES) * frameLen);
   const endSample = Math.min(samples.length, (last + 1 + PAD_FRAMES) * frameLen);
-  // 首尾裁剪不足 240 ms 时原样交出，省去无谓切片
+  // 首尾裁剪不足 320 ms 时原样交出，省去无谓切片
   if (startSample + (samples.length - endSample) < PAD_FRAMES * 2 * frameLen) return samples;
   return samples.subarray(startSample, endSample);
 }
@@ -300,7 +245,7 @@ export function trimSilence(samples, sampleRate) {
  */
 export function scanIncrementalClauses(samples, cursor, sampleRate) {
   if (!samples || samples.length === 0) return { clauses: [], cursor };
-  const { frameLen, count, rms, quietThreshold } = analyzeFrames(samples, sampleRate);
+  const { frameLen, count, rms, peak, quietThreshold } = analyzeFrames(samples, sampleRate);
   const safeEndFrame = count - TAIL_GUARD_FRAMES;
   let curFrame = Math.floor(cursor / frameLen);
   if (curFrame >= safeEndFrame) return { clauses: [], cursor };
@@ -314,7 +259,7 @@ export function scanIncrementalClauses(samples, cursor, sampleRate) {
   while (curFrame < safeEndFrame) {
     // 1. 只跳过句首连续超过 0.6 秒的严格纯静音，避免用户先思考时占着游标，同时绝不吞掉轻声人声
     let firstSpeech = curFrame;
-    while (firstSpeech < safeEndFrame && rms[firstSpeech] < STRICT_SILENCE_RMS) firstSpeech++;
+    while (firstSpeech < safeEndFrame && isStrictSilentFrame(rms[firstSpeech], peak[firstSpeech])) firstSpeech++;
     if (firstSpeech - curFrame >= 30) {
       curFrame = Math.max(curFrame, firstSpeech - PAD_FRAMES);
       scanCursor = curFrame * frameLen;
