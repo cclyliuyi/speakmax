@@ -119,6 +119,10 @@
           <p class="sidebar-themes-label" data-i18n="preferences.theme">Theme</p>
           <div class="sidebar-theme-dots" id="sidebar-theme-dots" role="radiogroup" data-i18n-aria-label="preferences.theme"></div>
         </div>
+        <div class="sidebar-autostart" id="sidebar-autostart">
+          <label class="sidebar-autostart-label" for="sidebar-open-at-login" data-i18n="preferences.openAtLogin">Launch at login</label>
+          <input type="checkbox" class="switch sidebar-switch" id="sidebar-open-at-login" />
+        </div>
         <div class="sidebar-foot">
           <button type="button" class="icon-button" id="open-settings" data-i18n-aria-label="hub.settings" data-i18n-title="hub.settings">
             <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg><span class="icon-dot" id="settings-dot" hidden></span>
@@ -590,11 +594,12 @@
               <select class="select" id="output-script"></select>
             </div>
             <p class="setting-note" id="output-script-note" role="status" hidden></p>
-            <!-- 从终端启动时登记不了开机启动，整行不显示 -->
+            <!-- 开机启动常驻显示：从终端源码启动时置灰并附说明，不再静默消失 -->
             <div class="setting" id="open-at-login-row">
               <label class="setting-title" for="open-at-login" data-i18n="preferences.openAtLogin">Launch at login</label>
               <input type="checkbox" class="switch" id="open-at-login" />
             </div>
+            <p class="setting-note" id="open-at-login-note" role="status" hidden></p>
             <!-- 程序坞里显示不显示：只有 Mac 有程序坞，别处整行不显示 -->
             <div class="setting" id="dock-icon-row">
               <label class="setting-title" for="dock-icon" data-i18n="preferences.dockIcon">Show in Dock</label>

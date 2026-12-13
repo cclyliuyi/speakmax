@@ -1933,11 +1933,15 @@ async function main() {
     recheckPermissions();
     reverifyKeyInBackground();
   });
-  handle("setup:set-open-at-login", (_event, enabled) => {
+  function setOpenAtLogin(enabled) {
     if (!app.isPackaged && !INSTALLED_ON_WINDOWS) throw new Error("从终端启动时不能设置开机启动");
-    app.setLoginItemSettings({ ...LOGIN_ITEM, openAtLogin: Boolean(enabled) });
-    log.info("open_at_login", { enabled: Boolean(enabled) });
+    const next = Boolean(enabled);
+    app.setLoginItemSettings({ ...LOGIN_ITEM, openAtLogin: next });
+    log.info("open_at_login", { enabled: next });
     setupChanged();
+  }
+  handle("setup:set-open-at-login", (_event, enabled) => {
+    setOpenAtLogin(enabled);
   });
   // 录键（docs/hotkey-research.md 5.6）：页面点了某个组合（换掉它）或者"添加"，结果经 hotkey:recording 报回那个页面
   handle("hotkey:record", (event, action, index, token) => {
@@ -2444,6 +2448,23 @@ async function main() {
         { label: t("tray.history"), click: () => showHub({ route: "history" }) },
         { type: "separator" },
         { label: t("tray.settings"), accelerator: "CmdOrCtrl+,", click: () => showHub({ pane: "last" }) },
+        ...(app.isPackaged || INSTALLED_ON_WINDOWS
+          ? [
+              {
+                label: t("tray.openAtLogin"),
+                type: "checkbox",
+                checked: loginItemEnabled(),
+                click: (item) => {
+                  try {
+                    setOpenAtLogin(item.checked);
+                  } catch (error) {
+                    log.error("open_at_login_failed", { error: String(error?.stack ?? error) });
+                    refreshTrayMenu();
+                  }
+                },
+              },
+            ]
+          : []),
         { type: "separator" },
         { label: t("tray.version", { version: app.getVersion() }), enabled: false },
         // 有新版本：点了打开设置的通用页，更新按钮在那里

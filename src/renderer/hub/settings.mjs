@@ -159,7 +159,9 @@ export function createSettings({ refresh }) {
     const empty = $("settings-search-empty");
     if (!query) {
       if (empty) empty.hidden = true;
-      for (const node of dialog.querySelectorAll(".setting-group, .setting")) node.hidden = false;
+      for (const node of dialog.querySelectorAll(".setting-group, .setting")) {
+        node.hidden = node.dataset.unsupported === "true";
+      }
       const active = lastPane();
       for (const section of dialog.querySelectorAll(".pane")) section.hidden = section.dataset.pane !== active;
       return;
@@ -285,9 +287,13 @@ export function createSettings({ refresh }) {
       setup.outputScript.choices.map((id) => [id, t(`outputScripts.${id}`)]),
       setup.outputScript.value,
     );
-    $("open-at-login").checked = setup.openAtLogin.enabled;
-    $("open-at-login-row").hidden = !setup.openAtLogin.supported;
+    const loginSupported = Boolean(setup.openAtLogin.supported);
+    $("open-at-login").checked = Boolean(setup.openAtLogin.enabled);
+    $("open-at-login").disabled = !loginSupported;
+    $("open-at-login-row").hidden = false;
+    showNote("open-at-login-note", loginSupported ? null : t("preferences.openAtLoginUnsupported"));
     $("dock-icon").checked = setup.dockIcon.shown;
+    $("dock-icon-row").dataset.unsupported = String(!setup.dockIcon.supported);
     $("dock-icon-row").hidden = !setup.dockIcon.supported;
     // 录音时在悬浮条上预览暂定文字：只有本机识别能做
     $("live-preview").checked = setup.livePreview;

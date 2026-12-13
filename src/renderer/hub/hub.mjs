@@ -1,12 +1,14 @@
 import { toHex } from "../../themes/color.mjs";
 import { THEMES } from "../../themes/index.mjs";
 import { localize, t } from "../shared/i18n.mjs";
+import { describeError } from "../shared/setup-text.mjs";
 import { createEngine } from "./engine/page.mjs";
 import { createHistory } from "./history.mjs";
 import { createHome } from "./home.mjs";
 import { createModeChip } from "./mode-chip.mjs";
 import { createPresetPicker } from "./preset-picker.mjs";
 import { createSettings, fixTarget } from "./settings.mjs";
+import { toast } from "./toast.mjs";
 import { createVocabulary } from "./vocabulary.mjs";
 
 // 主窗口：对应原版的 hub.html。左边侧栏切换首页、引擎、历史记录和词典，设置是盖在上面的对话框。
@@ -110,10 +112,22 @@ function renderSidebarThemes(currentThemeId) {
   );
 }
 
+function renderSidebarAutostart(openAtLogin) {
+  const row = $("sidebar-autostart");
+  const toggle = $("sidebar-open-at-login");
+  if (!row || !toggle || !openAtLogin) return;
+  const supported = Boolean(openAtLogin.supported);
+  toggle.checked = Boolean(openAtLogin.enabled);
+  toggle.disabled = !supported;
+  row.toggleAttribute("data-disabled", !supported);
+  row.title = supported ? "" : t("preferences.openAtLoginUnsupported");
+}
+
 async function refreshSetup() {
   setup = await window.speakmax.getSetup();
   renderBanner(setup);
   renderSidebarThemes(setup.theme?.value);
+  renderSidebarAutostart(setup.openAtLogin);
   home.renderIntelligence(setup);
   settings.render(setup);
   engine.render(setup);
@@ -160,6 +174,18 @@ for (const item of document.querySelectorAll(".nav-item")) {
 $("open-settings").addEventListener("click", () => settings.open());
 // 版本旁边那个 ⓘ：原来的"关于"并进了通用（软件更新、源代码都在那一页）
 $("open-about").addEventListener("click", () => settings.open("general"));
+$("sidebar-open-at-login")?.addEventListener("change", async (event) => {
+  const checked = event.target.checked;
+  event.target.disabled = true;
+  try {
+    await window.speakmax.setOpenAtLogin(checked);
+    toast(t(checked ? "preferences.loginEnabled" : "preferences.loginDisabled"));
+  } catch (error) {
+    toast(t("preferences.loginFailed", { reason: describeError(error) }));
+  } finally {
+    await refreshSetup();
+  }
+});
 /** 补上还差的东西：缺 key 去引擎页的密钥面板，缺权限去设置的权限页 */
 function openFix() {
   const target = setup ? fixTarget(setup) : { pane: "general" };

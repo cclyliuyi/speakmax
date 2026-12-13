@@ -689,6 +689,7 @@ export default {
     "open": "開啟 SpeakMax",
     "history": "歷史記錄",
     "settings": "設定…",
+    "openAtLogin": "開機啟動",
     "version": "版本 {version}",
     "updateAvailable": "新版本 {version} 可用…",
     "quit": "退出 SpeakMax",
@@ -1361,6 +1362,9 @@ export default {
       "testQuerySourceMarkdown": "本地筆記"
     },
     "openAtLogin": "開機啟動",
+    "openAtLoginUnsupported": "僅通過安裝版應用啟動時可開啟開機啟動",
+    "loginEnabled": "已開啟開機啟動",
+    "loginDisabled": "已關閉開機啟動",
     "dockIcon": "在程式塢中顯示",
     "dockIconFailed": "程式塢設定未能更改：{reason}",
     "themeFailed": "主題沒換成：{reason}",
