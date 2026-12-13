@@ -1433,7 +1433,8 @@ async function main() {
       }
     },
     onObserved: (event) => {
-      qualityLog.record({ ...event, route: currentRouteLabel() });
+      const storeSnippets = currentAutoLearnSetting() && !event.isPrivate;
+      qualityLog.record({ ...event, storeSnippets, route: currentRouteLabel() });
       qualityChanged();
     },
     log,

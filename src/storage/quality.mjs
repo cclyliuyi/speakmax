@@ -18,6 +18,9 @@ const COMPACT_LINE_THRESHOLD = 2500;
 const MAX_TEXT_SNIPPET = 1000;
 
 const PUNCT_OR_SPACE = /[\s\p{P}\p{S}]+/gu;
+// 小数点、负号/正号、时间冒号、百分号与货币符号在数字上下文中决定数值语义，绝不能按纯标点剥离
+const SEMANTIC_NUMERIC_SYMBOL = /(?<=\d)\.(?=\d)|(?<![\w\d.-])[+-](?=\d)|(?<=\d):(?=\d)|(?<=\d)%|[¥$€£](?=\d)/g;
+const NUMERIC_SYMBOL_CHAR = /^[.+-:%¥$€£]+$/;
 const HAN_CHAR = /^\p{Script=Han}$/u;
 const HAS_HAN = /\p{Script=Han}/u;
 const HAS_ALPHA = /[A-Za-z]/;
@@ -28,7 +31,17 @@ const CJK_BOUNDARY_CHARS = new Set(
 );
 
 const normalizeLineEndings = (text) => String(text ?? "").replace(/\r\n?/g, "\n");
-const stripIgnored = (text) => String(text ?? "").replace(PUNCT_OR_SPACE, "");
+function stripIgnored(text) {
+  const placeholders = [];
+  const guarded = String(text ?? "").replace(SEMANTIC_NUMERIC_SYMBOL, (match) => {
+    const token = `\uE000${placeholders.length}\uE001`;
+    placeholders.push(match);
+    return token;
+  });
+  return guarded
+    .replace(PUNCT_OR_SPACE, "")
+    .replace(/\uE000(\d+)\uE001/g, (_, idx) => placeholders[Number(idx)]);
+}
 const normForSearch = (text) => stripIgnored(String(text ?? "").normalize("NFKC")).toLowerCase();
 
 function editDistance(a, b) {
@@ -129,9 +142,9 @@ function countOccurrences(haystack, needle) {
 }
 
 /** 将局部改动向左/右扩展到完整英文/数字词或紧凑中文词（仅当改动本身含英文/数字时才沿 TECH_CHAR 扩展，避免吞掉紧邻英文词） */
-function expandSpan(span, aChars, bChars) {
+function expandSpan(span, aChars, bChars, { forceTech = false } = {}) {
   let { aStart, aEnd, bStart, bEnd } = span;
-  const selfHasTech = /[A-Za-z0-9]/.test(span.from) || /[A-Za-z0-9]/.test(span.to);
+  const selfHasTech = forceTech || /[A-Za-z0-9]/.test(span.from) || /[A-Za-z0-9]/.test(span.to);
 
   if (selfHasTech) {
     while (aStart > 0 && TECH_CHAR.test(aChars[aStart - 1])) aStart -= 1;
@@ -238,16 +251,17 @@ export function extractAnchoredSegment(beforeText, currentText, afterText = "") 
 }
 
 /**
- * 从当前输入框文字里定位用户针对本次贴入段落的修改结果（供准确率与错词诊断使用）。
- * 与词典学习不同，这里会保留纯补词（整理漏词）、纯删词与纯标点微调，但仍排除正常的末尾续写新句（含先改句末标点再续写）与拼音组合中间态。
- * @returns {string | null} 编辑后的对应段落文本；无有效编辑或属于续写新句时返回 null
+ * 对当前输入框里锚定段落的修改状态分类：
+ * - `{ status: "edited", text }`: 有效修改；
+ * - `{ status: "major_rewrite" }`: 改动幅度超过 72% 且非漏词补回（不应被外层误算作免改 clean）；
+ * - `{ status: "ignored" }`: 未修改、正常末尾续写或输入法拼音中间态。
  */
-export function locateObservedEdit(beforeText, pastedText, currentText, afterText = "", asrText = null) {
+export function classifyObservedEdit(beforeText, pastedText, currentText, afterText = "", asrText = null) {
   const pasted = normalizeLineEndings(pastedText).trim();
-  if (pasted.length < 2 || pasted.length > MAX_PASTED_LENGTH) return null;
+  if (pasted.length < 2 || pasted.length > MAX_PASTED_LENGTH) return { status: "ignored" };
 
   const editedSegment = extractAnchoredSegment(beforeText, currentText, afterText);
-  if (!editedSegment || editedSegment === pasted) return null;
+  if (!editedSegment || editedSegment === pasted) return { status: "ignored" };
 
   // 去标点/空白后检查是否属于末尾续写（兼容“把句末句号改成逗号再接着往下打字”的常见操作）
   const pastedContent = stripIgnored(pasted);
@@ -257,7 +271,7 @@ export function locateObservedEdit(beforeText, pastedText, currentText, afterTex
       ? editedSegment.slice(pasted.length).trim()
       : editedContent.slice(pastedContent.length);
     if (!wasDroppedFromAsr(addedTail, pasted, asrText)) {
-      return null;
+      return { status: "ignored" };
     }
   }
 
@@ -266,12 +280,22 @@ export function locateObservedEdit(beforeText, pastedText, currentText, afterTex
   if (ratio > MAX_REWRITE_RATIO) {
     const added =
       pastedContent && editedContent.startsWith(pastedContent) ? editedContent.slice(pastedContent.length) : "";
-    if (!added || !wasDroppedFromAsr(added, pasted, asrText)) return null;
+    if (!added || !wasDroppedFromAsr(added, pasted, asrText)) return { status: "major_rewrite" };
   }
 
   const spans = diffSpans(pasted, editedSegment);
-  if (spans.some((s) => hasImeApostrophePinyin(s.to))) return null;
-  return editedSegment;
+  if (spans.some((s) => hasImeApostrophePinyin(s.to))) return { status: "ignored" };
+  return { status: "edited", text: editedSegment };
+}
+
+/**
+ * 从当前输入框文字里定位用户针对本次贴入段落的修改结果（供准确率与错词诊断使用）。
+ * 与词典学习不同，这里会保留纯补词（整理漏词）、纯删词与纯标点微调，但仍排除正常的末尾续写新句（含先改句末标点再续写）与拼音组合中间态。
+ * @returns {string | null} 编辑后的对应段落文本；无有效编辑、大幅重写或属于续写新句时返回 null
+ */
+export function locateObservedEdit(beforeText, pastedText, currentText, afterText = "", asrText = null) {
+  const classified = classifyObservedEdit(beforeText, pastedText, currentText, afterText, asrText);
+  return classified.status === "edited" ? classified.text : null;
 }
 
 function isChineseHomophoneEdit(fromText, toText) {
@@ -324,7 +348,9 @@ function attributeHop({ kind, from, to, pastedText, asrText }) {
   const normTo = normForSearch(to);
 
   if (kind === "restore") {
-    return wasDroppedFromAsr(to, pastedText, asrText) ? "polish_drop" : "asr";
+    // 仅当新增内容确实存在于一跳 asrText 中时，才能确定归因为二跳整理漏词；
+    // 否则无法仅凭文本区分“ASR 漏词”还是“用户事后主动补充新词”，归入 unknown 避免虚增一跳错词。
+    return wasDroppedFromAsr(to, pastedText, asrText) ? "polish_drop" : "unknown";
   }
   if (kind === "delete") {
     return normFrom && !normAsr.includes(normFrom) ? "polish_extra" : "asr";
@@ -370,12 +396,24 @@ export function analyzeEdit({ pastedText, editedText, asrText = null }) {
   for (const span of rawSpans) {
     const rawFromContent = stripIgnored(span.from);
     const rawToContent = stripIgnored(span.to);
-    if (!rawFromContent && !rawToContent) continue;
+    const isNumericSymbolEdit =
+      !rawFromContent &&
+      !rawToContent &&
+      ((NUMERIC_SYMBOL_CHAR.test(span.from.trim()) &&
+        ((span.aStart > 0 && /\d/.test(aChars[span.aStart - 1])) ||
+          (span.aEnd < aChars.length && /\d/.test(aChars[span.aEnd])))) ||
+        (NUMERIC_SYMBOL_CHAR.test(span.to.trim()) &&
+          ((span.bStart > 0 && /\d/.test(bChars[span.bStart - 1])) ||
+            (span.bEnd < bChars.length && /\d/.test(bChars[span.bEnd])))));
+    if (!rawFromContent && !rawToContent && !isNumericSymbolEdit) continue;
 
     let kind;
     let from;
     let to;
-    if (rawFromContent && rawToContent) {
+    if (isNumericSymbolEdit) {
+      kind = "replace";
+      ({ from, to } = expandSpan(span, aChars, bChars, { forceTech: true }));
+    } else if (rawFromContent && rawToContent) {
       kind = "replace";
       ({ from, to } = expandSpan(span, aChars, bChars));
     } else if (rawToContent) {
@@ -528,6 +566,9 @@ function summarizeBucket(records) {
   const exactRate = tracked > 0 ? Math.round((clean / tracked) * 1000) / 1000 : null;
   const charAccuracy =
     tracked > 0 && totalChars > 0 ? Math.max(0, Math.round((1 - totalEditDist / totalChars) * 1000) / 1000) : null;
+  const editRate =
+    tracked > 0 && totalChars > 0 ? Math.min(1, Math.round((totalEditDist / totalChars) * 1000) / 1000) : null;
+  const coverageRate = tracked + missed > 0 ? Math.round((tracked / (tracked + missed)) * 1000) / 1000 : null;
 
   const totalCategoryEvents = [...categoryCounts.values()].reduce((sum, count) => sum + count, 0);
 
@@ -575,6 +616,8 @@ function summarizeBucket(records) {
     punctuationOnlyCount,
     exactRate,
     charAccuracy,
+    editRate,
+    coverageRate,
     totalChanges,
     polishIssues,
     byHop,
@@ -683,13 +726,18 @@ export function openQualityLog(file) {
           editedText: input.editedText ?? "",
           asrText: input.asrText ?? null,
         });
+        const keepSnippets = input.storeSnippets !== false;
         entry = {
           ...base,
           ...analysis,
-          pastedText: String(input.pastedText ?? "").slice(0, MAX_TEXT_SNIPPET),
-          editedText: String(input.editedText ?? "").slice(0, MAX_TEXT_SNIPPET),
-          ...(typeof input.asrText === "string" && input.asrText.length > 0
-            ? { asrText: input.asrText.slice(0, MAX_TEXT_SNIPPET) }
+          ...(keepSnippets
+            ? {
+                pastedText: String(input.pastedText ?? "").slice(0, MAX_TEXT_SNIPPET),
+                editedText: String(input.editedText ?? "").slice(0, MAX_TEXT_SNIPPET),
+                ...(typeof input.asrText === "string" && input.asrText.length > 0
+                  ? { asrText: input.asrText.slice(0, MAX_TEXT_SNIPPET) }
+                  : {}),
+              }
             : {}),
         };
       } else {

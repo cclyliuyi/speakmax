@@ -1,7 +1,7 @@
 import { createChatClient } from "../server/chat/client.mjs";
 import { normalizeContext } from "../server/context.mjs";
 import { createMeter } from "../server/refine/meter.mjs";
-import { extractAnchoredSegment, locateObservedEdit } from "../storage/quality.mjs";
+import { classifyObservedEdit, extractAnchoredSegment } from "../storage/quality.mjs";
 import {
   alignCorrectionPairs,
   extractExistingVocabMatches,
@@ -255,6 +255,7 @@ export function createEditTracker({
     } else if (q.pendingEdit && q.editedText) {
       q.hasObservedEdit = true;
       q.pendingEdit = false;
+      q.majorRewrite = false;
       q.cleanReported = false;
       reportObserved({
         audioId: q.audioId,
@@ -263,7 +264,17 @@ export function createEditTracker({
         asrText: q.asrText,
         pastedText: q.initialPasted,
         editedText: q.editedText,
+        isPrivate: q.isPrivate,
         reason,
+      });
+    } else if (q.majorRewrite && !q.hasObservedEdit && !q.cleanReported) {
+      q.cleanReported = true;
+      reportObserved({
+        audioId: q.audioId,
+        status: "missed",
+        app: q.app,
+        isPrivate: q.isPrivate,
+        reason: "major_rewrite",
       });
     } else if (!q.hasObservedEdit && !q.cleanReported) {
       q.cleanReported = true;
@@ -273,6 +284,7 @@ export function createEditTracker({
         app: q.app,
         asrText: q.asrText,
         pastedText: q.initialPasted,
+        isPrivate: q.isPrivate,
         reason,
       });
     }
@@ -317,9 +329,9 @@ export function createEditTracker({
       }, ms);
     });
 
-  async function extractWithRoute({ pastedText, editedSegment, topProtected, signal }) {
+  async function extractWithRoute({ pastedText, editedSegment, topProtected, signal, isPrivate = false }) {
     const route = currentRoute?.();
-    if (route?.mode !== "native") {
+    if (isPrivate || route?.mode !== "native") {
       return {
         terms: filterCandidates(extractTermsLocal(pastedText, editedSegment), topProtected),
         source: "local",
@@ -393,6 +405,7 @@ export function createEditTracker({
     windowContext = null,
     asrText = null,
     learnStyle = false,
+    isPrivate = false,
     signal,
     reason,
   }) {
@@ -421,6 +434,7 @@ export function createEditTracker({
       editedSegment: loc.editedSegment,
       topProtected,
       signal,
+      isPrivate,
     });
     log.info("edit_tracker_settled", {
       audio_id: audioId,
@@ -545,12 +559,14 @@ export function createEditTracker({
         audioId: session.audioId,
         initialPasted: pastedNormalized,
         asrText: session.asrText,
+        isPrivate: session.isPrivate === true,
         anchorBefore,
         anchorAfter,
         app: baseline.app ?? null,
         editedText: null,
         pendingEdit: false,
         pendingRevertClean: false,
+        majorRewrite: false,
         hasObservedEdit: false,
         cleanReported: false,
       };
@@ -564,14 +580,17 @@ export function createEditTracker({
         windowContext: { app: baseline.app, title: baseline.title },
         asrText: session.asrText,
         learnStyle: session.learnStyle && Boolean(baseline.fieldId),
+        isPrivate: session.isPrivate === true,
         reason,
       });
 
       if (alreadyEdited) {
-        const obsInit = locateObservedEdit(anchorBefore, pastedNormalized, baseFull, anchorAfter, session.asrText);
-        if (obsInit) {
-          session.quality.editedText = obsInit;
+        const obsInit = classifyObservedEdit(anchorBefore, pastedNormalized, baseFull, anchorAfter, session.asrText);
+        if (obsInit.status === "edited") {
+          session.quality.editedText = obsInit.text;
           session.quality.pendingEdit = true;
+        } else if (obsInit.status === "major_rewrite") {
+          session.quality.majorRewrite = true;
         }
         if (locateEditedSegment(anchorBefore, currentPasted, baseFull, anchorAfter)) {
           session.dirty = true;
@@ -629,15 +648,19 @@ export function createEditTracker({
             // 仅当确认用户撤销回与原贴出文本一字不差时，才清除待报修改（若此前 idle 已上报过 edited，则标记覆盖回 clean）
             session.quality.pendingEdit = false;
             session.quality.editedText = null;
+            session.quality.majorRewrite = false;
             if (session.quality.hasObservedEdit) session.quality.pendingRevertClean = true;
           } else {
-            const obsEdited = locateObservedEdit(anchorBefore, pastedNormalized, currentFull, anchorAfter, session.asrText);
-            if (obsEdited) {
-              session.quality.editedText = obsEdited;
+            const obs = classifyObservedEdit(anchorBefore, pastedNormalized, currentFull, anchorAfter, session.asrText);
+            if (obs.status === "edited") {
+              session.quality.editedText = obs.text;
               session.quality.pendingEdit = true;
+              session.quality.majorRewrite = false;
               session.quality.pendingRevertClean = false;
+            } else if (obs.status === "major_rewrite" && !session.quality.pendingEdit && !session.quality.hasObservedEdit) {
+              session.quality.majorRewrite = true;
             }
-            // 若 obsEdited 为 null（例如处于拼音中间态或改完后又接着续写长句），保留此前已捕获的有效 editedText，避免误报为 clean
+            // 若 obs 为 ignored（例如处于拼音中间态或改完后又接着续写长句），保留此前已捕获的有效 editedText，避免误报为 clean
           }
           if (canLearn() && locateEditedSegment(anchorBefore, currentPasted, currentFull, anchorAfter)) {
             session.dirty = true;
@@ -685,7 +708,7 @@ export function createEditTracker({
 
   return {
     /** 开始跟踪刚刚贴进输入框的文字；如果前一次已经修改过还没结算，先刷入后台结算。 */
-    track({ audioId = null, text, asrText = null, targetField = null, learnStyle = false }) {
+    track({ audioId = null, text, asrText = null, targetField = null, learnStyle = false, isPrivate = false }) {
       flush("superseded");
       if (!isEnabled()) return;
       const clean = String(text ?? "").trim();
@@ -696,6 +719,7 @@ export function createEditTracker({
         asrText,
         targetField,
         learnStyle,
+        isPrivate: isPrivate === true,
         aborted: false,
         polling: true,
         dirty: false,

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { analyzeEdit, locateObservedEdit, openQualityLog } from "../../src/storage/quality.mjs";
+import { analyzeEdit, classifyObservedEdit, locateObservedEdit, openQualityLog } from "../../src/storage/quality.mjs";
 
 const dirs = [];
 function tempFile(name = "quality-log.jsonl") {
@@ -115,13 +115,13 @@ describe("quality tracking and error categorization", () => {
     assert.equal(tightDrop.changes[0].hop, "polish_drop");
     assert.equal(tightDrop.changes[0].to, "里的");
 
-    // 重复词补充（asrText 与 pastedText 频次相同）不得误判为 polish_drop
+    // 重复词补充（asrText 与 pastedText 频次相同）不得误判为 polish_drop，也无法仅靠文本归因给一跳 ASR
     const dupInsert = analyzeEdit({
       asrText: "今天开会讨论方案",
       pastedText: "今天开会讨论方案",
       editedText: "今天开会今天讨论方案",
     });
-    assert.equal(dupInsert.changes[0].hop, "asr");
+    assert.equal(dupInsert.changes[0].hop, "unknown");
 
     // 3. 二跳润色改错（asr 原本是对的，二跳改坏了）
     const alter = analyzeEdit({
@@ -321,5 +321,54 @@ describe("quality tracking and error categorization", () => {
     });
     const bigDropReport = bigDropLog.report({ now: new Date("2026-12-12T12:00:00.000Z") });
     assert.ok(bigDropReport.periods.total.charAccuracy > 0.25);
+  });
+
+  it("preserves semantic numeric symbols, avoids blaming ASR for unverified insertions, classifies major rewrites, and respects snippet privacy", () => {
+    // 小数点与负号属于数值语义变更，不能算纯标点或 100% 准确率
+    const neg = analyzeEdit({ pastedText: "温度是5度", editedText: "温度是-5度", asrText: "温度是5度" });
+    assert.equal(neg.punctuationOnly, false);
+    assert.equal(neg.editDist, 1);
+    assert.equal(neg.changes[0].category, "number_unit");
+    assert.equal(neg.changes[0].to, "-5");
+
+    const dec = analyzeEdit({ pastedText: "付15元", editedText: "付1.5元", asrText: "付15元" });
+    assert.equal(dec.punctuationOnly, false);
+    assert.equal(dec.editDist, 1);
+    assert.equal(dec.changes[0].category, "number_unit");
+    assert.equal(dec.changes[0].from, "15");
+    assert.equal(dec.changes[0].to, "1.5");
+
+    // 用户主动补充新词与漏识别无法仅凭文本区分，记为 unknown 而非自动归因给 asr
+    const userAdd = analyzeEdit({ pastedText: "请检查文档", editedText: "请仔细检查文档", asrText: "请检查文档" });
+    assert.equal(userAdd.changes[0].kind, "restore");
+    assert.equal(userAdd.changes[0].hop, "unknown");
+
+    // 大幅重写应显式归类为 major_rewrite，防止外层将其误记为免改 clean
+    assert.deepEqual(classifyObservedEdit("", "今天开会", "明天取消"), { status: "major_rewrite" });
+
+    // storeSnippets=false 时仅保留聚合指标，不落盘原文/手改文本片段，并输出样本覆盖率
+    const file = tempFile("privacy.jsonl");
+    const log = openQualityLog(file);
+    const saved = log.record({
+      audioId: "priv-1",
+      status: "edited",
+      pastedText: "付15元",
+      editedText: "付1.5元",
+      asrText: "付15元",
+      storeSnippets: false,
+      ts: "2026-12-12T11:00:00.000Z",
+    });
+    assert.equal("pastedText" in saved, false);
+    assert.equal("editedText" in saved, false);
+    assert.equal("asrText" in saved, false);
+    log.record({
+      audioId: "priv-2",
+      status: "missed",
+      reason: "major_rewrite",
+      ts: "2026-12-12T11:05:00.000Z",
+    });
+    const report = log.report({ now: new Date("2026-12-12T12:00:00.000Z") });
+    assert.equal(report.periods.total.coverageRate, 0.5);
+    assert.ok(report.periods.total.editRate > 0);
   });
 });

@@ -1021,13 +1021,13 @@ export default {
     "viewAll": "檢視全部",
     "copied": "已複製",
     "quality": {
-      "title": "識別準確率與錯詞分析",
-      "periodsLabel": "準確率統計時段",
+      "title": "聽寫觀測質量與修改分析",
+      "periodsLabel": "觀測統計時段",
       "week": "近 7 天",
       "copyLog": "複製日誌路徑",
       "clear": "清空",
       "clearConfirm": "確認清空",
-      "charAccuracy": "字詞準確率",
+      "charAccuracy": "觀測未改字率",
       "exactRate": "整句免改率",
       "polishIssues": "整理漏詞 / 改錯",
       "countUnit": "處",
@@ -1062,7 +1062,7 @@ export default {
         "polish_alter": "二跳整理改錯",
         "polish_extra": "二跳整理多加",
         "both": "一跳 + 二跳疊加",
-        "unknown": "其他 / 單跳"
+        "unknown": "待確認 / 主動補充"
       }
     },
     "checks": {
@@ -1126,6 +1126,7 @@ export default {
   "rerun": {
     "polishText": "僅整理現有文字",
     "noText": "這條記錄沒有可單獨整理的聽寫文字",
+    "privateOnly": "離線隱私模式產生的記錄預設僅允許使用本地離線方式重跑，不會上傳至雲端",
     "emptyOrChanged": "整理結果為空或改動了原文中的時間、版本號，原稿已保留",
     "running": "重跑中",
     "done": "已重跑",
