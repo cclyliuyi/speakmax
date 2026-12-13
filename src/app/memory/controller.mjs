@@ -63,6 +63,7 @@ export function autoSyncSlotKey(date, hours = DEFAULT_AUTO_SYNC_HOURS) {
 export function createMemoryController({
   dbFile,
   isEnabled,
+  isPrivateMode = () => false,
   folders,
   readHistory,
   pushCapsule,
@@ -82,7 +83,11 @@ export function createMemoryController({
 }) {
   const store = openMemoryStore(dbFile);
   const defaultEmbedder = createEmbedder({ log });
-  const currentEmbedder = () => (typeof getEmbedder === "function" ? getEmbedder() : defaultEmbedder);
+  const embedderFor = ({ localOnly = false } = {}) => {
+    if (localOnly || isPrivateMode()) return defaultEmbedder;
+    return typeof getEmbedder === "function" ? getEmbedder() : defaultEmbedder;
+  };
+  const currentEmbedder = () => embedderFor();
 
   let active = null;
   let compareAbort = null;
@@ -176,7 +181,11 @@ export function createMemoryController({
       emitProgress(true);
       try {
         if (includeHistory) {
-          const histRes = await store.syncHistory(readHistory(), { embedder, signal: abort.signal });
+          const rawHistory = readHistory();
+          const eligibleHistory = embedder.isLocal
+            ? rawHistory
+            : rawHistory.filter((entry) => entry?.mode !== "private");
+          const histRes = await store.syncHistory(eligibleHistory, { embedder, signal: abort.signal });
           if (histRes?.aborted || abort.signal.aborted) {
             if (!queuedSync) {
               syncStatus = { ...syncStatus, running: false, phase: "idle", error: null };
@@ -321,11 +330,12 @@ export function createMemoryController({
     /**
      * 一次听写上屏之后异步跑：先写入本次索引，再检索是否命中跨时间共振。
      */
-    async onDelivered({ audioId, kind, text, durationSeconds }) {
+    async onDelivered({ audioId, kind, text, durationSeconds, mode = null }) {
       if (closed || kind !== "dictate" || !text || text.trim() === "") return;
       if (!isEnabled()) return;
       try {
-        const embedder = currentEmbedder();
+        const localOnly = mode === "private" || isPrivateMode();
+        const embedder = embedderFor({ localOnly });
         await store.indexDictation({
           id: audioId,
           text,
@@ -337,7 +347,7 @@ export function createMemoryController({
           duration: durationSeconds ?? 0,
           excludeId: audioId,
           thresholdLevel: getThresholdLevel(),
-          embedder: currentEmbedder(),
+          embedder,
         });
         if (hits.length === 0 || closed || !isEnabled()) return;
         close("replaced");
@@ -347,6 +357,7 @@ export function createMemoryController({
           hits,
           index: 0,
           comparisons: new Map(),
+          isPrivate: localOnly,
         };
         pushCapsule({
           id: active.id,
@@ -361,15 +372,16 @@ export function createMemoryController({
     /**
      * 方案 A：识别到“去笔记里找”口令后直接按语义查 Top 5 笔记并弹出卡片，不贴文字到当前输入框。
      */
-    async onVoiceCommand({ audioId, text }) {
+    async onVoiceCommand({ audioId, text, mode = null }) {
       if (closed || !isEnabled()) return { handled: false };
       const intent = parseVoiceSearchCommand(text);
       if (!intent) return { handled: false };
 
       try {
+        const localOnly = mode === "private" || isPrivateMode();
         const res = await store.testSearch({
           text: intent.query,
-          embedder: currentEmbedder(),
+          embedder: embedderFor({ localOnly }),
           limit: 5,
           thresholdLevel: getThresholdLevel(),
         });
@@ -386,6 +398,7 @@ export function createMemoryController({
           hits: res.hits,
           index: 0,
           comparisons: new Map(),
+          isPrivate: localOnly,
         };
         pushCapsule(null);
         card.show(viewOf(active));
@@ -467,10 +480,11 @@ export function createMemoryController({
         current.comparisons.set(hit.id, { status: "loading", mode: "local", text: "" });
         card.update(viewOf(current));
 
+        const allowCloudCompare = !current.isPrivate && !isPrivateMode() && typeof complete === "function";
         const result = await compareResonance({
           currentText: current.currentText,
           hit,
-          complete: typeof complete === "function" ? complete : null,
+          complete: allowCloudCompare ? complete : null,
           signal: compareAbort.signal,
         });
         if (active !== current || compareAbort.signal.aborted) return;

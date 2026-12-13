@@ -28,6 +28,7 @@ const entry = (overrides = {}) => ({
   duration: 4.2,
   audioFile: "a1.webm",
   rerunOf: null,
+  mode: null,
   createdAt: "2026-10-13T08:00:00.000Z",
   ...overrides,
 });
@@ -337,7 +338,7 @@ test("0.15 的库（版本 2）打开时升上来，老记录都是语音输入�
   v2.close();
   // 造一个版本 2 的库：先降回去（文件头写的那条命令），再存一条老版本的记录
   const db = new DatabaseSync(path);
-  db.exec("ALTER TABLE history DROP COLUMN rerun_of;");
+  db.exec("ALTER TABLE history DROP COLUMN mode; ALTER TABLE history DROP COLUMN rerun_of;");
   db.exec(
     "ALTER TABLE history DROP COLUMN kind; ALTER TABLE history DROP COLUMN source_text; ALTER TABLE history DROP COLUMN output_language; PRAGMA user_version = 2;",
   );
@@ -357,7 +358,7 @@ test("0.15 的库（版本 2）打开时升上来，老记录都是语音输入�
   assert.deepEqual(history.list(), [{ ...entry(), usage: null }]);
   history.close();
   const upgraded = new DatabaseSync(path);
-  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 6);
   upgraded.close();
 });
 
@@ -366,7 +367,8 @@ test("版本 3 的库打开时一路升上来：账原样搬过来，用途多�
   openHistory(path).close();
   // 造一个版本 3 的库：账表照版本 3 的样子重建（用途只认三种），存一笔账
   const db = new DatabaseSync(path);
-  db.exec(`ALTER TABLE history DROP COLUMN rerun_of;
+  db.exec(`ALTER TABLE history DROP COLUMN mode;
+    ALTER TABLE history DROP COLUMN rerun_of;
     DROP TABLE model_calls;
     CREATE TABLE model_calls (
       id INTEGER PRIMARY KEY, audio_id TEXT,
@@ -386,7 +388,7 @@ test("版本 3 的库打开时一路升上来：账原样搬过来，用途多�
   assert.equal(history.usage().calls, 2);
   history.close();
   const upgraded = new DatabaseSync(path);
-  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 6);
   // 索引跟着重建了
   assert.deepEqual(
     upgraded
@@ -395,7 +397,8 @@ test("版本 3 的库打开时一路升上来：账原样搬过来，用途多�
       .map(({ name }) => name),
     ["model_calls_audio_id", "model_calls_created_at"],
   );
-  // 文件头写的退回办法（先从 5 退回 4）
+  // 文件头写的退回办法（先从 6 退回 5，再从 5 退回 4）
+  upgraded.exec("ALTER TABLE history DROP COLUMN mode; PRAGMA user_version = 5;");
   upgraded.exec("ALTER TABLE history DROP COLUMN rerun_of; PRAGMA user_version = 4;");
   upgraded.exec("DELETE FROM model_calls WHERE purpose = 'lookup'; PRAGMA user_version = 3;");
   assert.equal(upgraded.prepare("SELECT count(*) AS n FROM model_calls").get().n, 1);
@@ -613,8 +616,22 @@ test("重跑出来的记录不算又说了一次：首页统计、用量里的�
 
   // 文件头写的退回办法
   const db = new DatabaseSync(path);
+  db.exec("ALTER TABLE history DROP COLUMN mode; PRAGMA user_version = 5;");
   db.exec("ALTER TABLE history DROP COLUMN rerun_of; PRAGMA user_version = 4;");
   assert.equal(db.prepare("SELECT count(*) AS n FROM history").get().n, 2);
+  db.close();
+});
+
+test("模式标记：保存与读取识别模式，支持版本 6 回滚到版本 5", () => {
+  const path = join(dir, "history-mode.db");
+  const history = openHistory(path);
+  history.add(entry({ id: "p1", mode: "private" }));
+  assert.equal(history.get("p1").mode, "private");
+  history.close();
+  const db = new DatabaseSync(path);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 6);
+  db.exec("ALTER TABLE history DROP COLUMN mode; PRAGMA user_version = 5;");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM history").get().n, 1);
   db.close();
 });
 

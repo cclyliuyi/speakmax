@@ -962,6 +962,7 @@ export default {
   rerun: {
     polishText: "仅整理现有文字",
     noText: "这条记录没有可单独整理的听写文字",
+    privateOnly: "离线隐私模式产生的记录默认仅允许使用本地离线方式重跑，不会上传至云端",
     emptyOrChanged: "整理结果为空或改动了原文中的时间、版本号，原稿已保留",
     running: "重跑中",
     done: "已重跑",

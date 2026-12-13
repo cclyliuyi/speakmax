@@ -198,6 +198,7 @@ export class VoiceSocket {
           text: value.refined_text,
           source: value.source_text ?? null,
           ...(typeof value.asr_text === "string" ? { asrText: value.asr_text } : {}),
+          ...(typeof value.route_mode === "string" ? { mode: value.route_mode } : {}),
           ...(value.delivery === "asr_fallback" ? { fallback: true } : {}),
         });
         break;

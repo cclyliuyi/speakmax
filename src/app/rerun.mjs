@@ -131,7 +131,9 @@ export function createRerun({
         const hop = hopsOf(route).find(({ role }) => role === field.role);
         return { value, hop, needs: needsOf(route, known).filter(needOfHop(hop)) };
       };
+      const isPrivateSource = row.mode === "private";
       const problemOfMode = (mode) => {
+        if (isPrivateSource && mode !== "private") return msg("rerun.privateOnly");
         try {
           return taskProblem(routeOf(current, mode), task);
         } catch (error) {
@@ -139,8 +141,8 @@ export function createRerun({
         }
       };
       return {
-        mode: current.mode.value,
-        canPolishText: canPolishText(row),
+        mode: isPrivateSource ? "private" : current.mode.value,
+        canPolishText: !isPrivateSource && canPolishText(row),
         modes: Object.fromEntries(
           Object.entries(CHOICES).map(([mode, fields]) => [
             mode,
@@ -176,6 +178,9 @@ export function createRerun({
       let apiKeys;
       try {
         ({ row, file } = recordingOf({ history, recordingsDir }, id));
+        if (row.mode === "private" && mode !== "private") {
+          return { ok: false, problem: msg("rerun.privateOnly") };
+        }
         if (polishText && (mode !== "local" || !canPolishText(row))) {
           return { ok: false, problem: msg("rerun.noText") };
         }
@@ -204,6 +209,7 @@ export function createRerun({
         audioFile: row.audioFile,
         // 重跑的再重跑，记的还是说出来的那一条
         rerunOf: row.rerunOf ?? row.id,
+        ...(row.mode === "private" || route.mode === "private" ? { mode: "private" } : {}),
       };
       const startedAt = performance.now();
       const facts = () => ({

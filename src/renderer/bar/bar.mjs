@@ -143,15 +143,20 @@ function start() {
       onPartial: (text) => showPreview(current, text),
     }),
   );
-  // 与启动麦克风并行读取光标周围文字与前台窗口标题：不拖慢开口，拿到了再补送给服务端
+  // 与启动麦克风并行读取目标窗口与光标上下文：关闭上下文或离线模式时仍只取本地窗口标识防止贴错应用，不发文字上下文
   current.ready
     .then(async () => {
-      if (!current.config?.contextAware || typeof window.speakmax.readContext !== "function") return;
-      const context = await window.speakmax.readContext();
-      current.targetWindow = context?.window;
-      current.targetField = context?.fieldId;
-      await current.begun;
-      if (session === current && !current.cancelled && context) voice.sendContext(context);
+      if (current.config?.contextAware && typeof window.speakmax.readContext === "function") {
+        const context = await window.speakmax.readContext();
+        current.targetWindow = context?.window;
+        current.targetField = context?.fieldId;
+        await current.begun;
+        if (session === current && !current.cancelled && context) voice.sendContext(context);
+      } else if (typeof window.speakmax.readTargetWindow === "function") {
+        const target = await window.speakmax.readTargetWindow();
+        current.targetWindow = target?.window;
+        current.targetField = target?.fieldId;
+      }
     })
     .catch((error) => console.warn("读取光标上下文失败", error));
   (async () => {
@@ -255,6 +260,7 @@ async function stop() {
       targetWindow: current.targetWindow,
       targetField: current.targetField,
       asrText: result.asrText,
+      ...(result.mode ? { mode: result.mode } : {}),
       ...current.feature.delivered(current.state, result),
       durationSeconds: recorded.durationSeconds,
       audio: await audioBytesPromise,

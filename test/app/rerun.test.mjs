@@ -145,6 +145,31 @@ test("选项：翻译的记录在离线方式里做不了，说清原因；记�
   );
 });
 
+test("离线模式产生的记录默认仅允许本地离线重跑，阻止误发到云端", async () => {
+  const { rerun, calls, added } = setup({ rows: [row({ mode: "private" })] });
+  const opts = rerun.options("a1");
+  assert.equal(opts.mode, "private");
+  assert.equal(opts.canPolishText, false);
+  assert.ok(opts.modes.native.problem);
+  assert.ok(opts.modes.local.problem);
+  assert.equal(opts.modes.private.problem, null);
+
+  for (const req of [
+    { id: "a1", mode: "native" },
+    { id: "a1", mode: "local" },
+    { id: "a1", mode: "local", polishText: true },
+  ]) {
+    const blocked = await rerun.run(req);
+    assert.equal(blocked.ok, false);
+    assert.equal(calls.length, 0);
+  }
+
+  const allowed = await rerun.run({ id: "a1", mode: "private" });
+  assert.equal(allowed.ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(added[0].mode, "private");
+});
+
 test("两跳重跑可仅润色历史文字，无需 ASR 模型且保留原记录", async () => {
   const { rerun, calls, added } = setup({ installed: [], keys: ["deepseek"] });
   assert.equal(rerun.options("a1").canPolishText, true);

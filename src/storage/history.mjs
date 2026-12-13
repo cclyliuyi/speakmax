@@ -22,6 +22,9 @@ import { LocalizedError, msg } from "../i18n/index.mjs";
  * 从 5（历史里重跑）退回 4：
  *   sqlite3 ~/.speakmax/data/history.db "ALTER TABLE history DROP COLUMN rerun_of; PRAGMA user_version = 4;"
  * 重跑出来的那几条还在，只是认不出是重跑，统计里会当成又说了一次。
+ * 从 6（记录识别模式以隔离离线隐私数据）退回 5：
+ *   sqlite3 ~/.speakmax/data/history.db "ALTER TABLE history DROP COLUMN mode; PRAGMA user_version = 5;"
+ * 记录都在，只是不再保留来源模式标记。
  * 家目录搬过的照 speakmax status 里写的位置换路径。
  */
 const MIGRATIONS = [
@@ -88,6 +91,8 @@ const MIGRATIONS = [
   // 历史里拿一条录音换个模型重跑，结果另存一条，记下是从哪条来的。统计（次数、字数、时长、听写的等待时间）
   // 不数重跑的：话只说了一次；钱照算，那一笔确实花了
   `ALTER TABLE history ADD COLUMN rerun_of TEXT;   -- 重跑的：原记录的 id；正常说的为空`,
+  // 记下每条记录产生时的识别模式（private / local / native），确保离线隐私记录在历史同步与重跑中默认仅限本地处理
+  `ALTER TABLE history ADD COLUMN mode TEXT;       -- 识别模式：private、local、native；老记录为空`,
 ];
 
 /** 重跑那几次的账：用量里听写的次数、等待时间不数它们 */
@@ -170,9 +175,9 @@ export function openHistory(dbPath, { readOnly = false } = {}) {
 
   const insert = db.prepare(
     `INSERT INTO history (id, kind, status, refined_text, source_text, output_language, error, duration,
-                         audio_local_path, rerun_of, created_at)
+                         audio_local_path, rerun_of, mode, created_at)
      VALUES (:id, :kind, :status, :refinedText, :sourceText, :outputLanguage, :error, :duration, :audioFile,
-             :rerunOf, :createdAt)`,
+             :rerunOf, :mode, :createdAt)`,
   );
   const insertCall = db.prepare(
     `INSERT INTO model_calls (audio_id, purpose, provider, model, input_tokens, audio_tokens, cached_tokens,
@@ -196,7 +201,7 @@ export function openHistory(dbPath, { readOnly = false } = {}) {
      )
      SELECT recent.id, recent.kind, recent.status, recent.refined_text AS refinedText, recent.source_text AS sourceText,
             recent.output_language AS outputLanguage, recent.error, recent.duration,
-            recent.audio_local_path AS audioFile, recent.rerun_of AS rerunOf, recent.created_at AS createdAt,
+            recent.audio_local_path AS audioFile, recent.rerun_of AS rerunOf, recent.mode, recent.created_at AS createdAt,
             group_concat(DISTINCT call.model) AS models,
             count(call.id) AS calls,
             sum(call.input_tokens) AS inputTokens,
@@ -284,8 +289,8 @@ export function openHistory(dbPath, { readOnly = false } = {}) {
      *   kind：哪个功能（动作目录的 id），不写是语音输入；sourceText、outputLanguage：翻译的原文和目标语言，不是翻译的不写；
      *   audioFile：录音在录音目录（paths.recordingsDir）里的文件名，没存录音是 null；rerunOf：重跑的，原记录的 id
      */
-    add({ kind = "dictate", sourceText = null, outputLanguage = null, rerunOf = null, ...entry }) {
-      insert.run({ ...entry, kind, sourceText, outputLanguage, rerunOf });
+    add({ kind = "dictate", sourceText = null, outputLanguage = null, rerunOf = null, mode = null, ...entry }) {
+      insert.run({ ...entry, kind, sourceText, outputLanguage, rerunOf, mode });
     },
     /**
      * 最近的记录，新的在前。每一条带上它的用量 usage：{ calls, inputTokens, outputTokens, costUsd, latencyMs, models }，

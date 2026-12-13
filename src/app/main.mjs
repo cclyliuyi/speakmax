@@ -1292,6 +1292,9 @@ async function main() {
     };
   }
   function getMemoryEmbedder() {
+    if ((service?.route ?? ROUTE).mode === "private") {
+      return createEmbedder({ log });
+    }
     const cfg = resolvedEmbedConfig();
     if (cfg.mode === "api" && cfg.url && cfg.model && cfg.apiKey) {
       return createEmbedder({ cloud: { baseUrl: cfg.url, apiKey: cfg.apiKey, model: cfg.model }, log });
@@ -1302,6 +1305,7 @@ async function main() {
   async function compareViaModel({ system, user, signal }) {
     const settings = resolveSettings({ file: PATHS.settingsFile, env: process.env });
     const route = service?.route ?? ROUTE;
+    if (route.mode === "private") return null;
     const candidates = [];
     if (route.mode === "local" && route.polish) {
       candidates.push({
@@ -1366,12 +1370,13 @@ async function main() {
   memory = createMemoryController({
     dbFile: PATHS.memoryDb,
     isEnabled: () => !e2e && currentMemoryResurfacingSetting(),
+    isPrivateMode: () => (service?.route ?? ROUTE).mode === "private",
     folders: currentMemoryFolders,
     readHistory: () =>
       history
         .list({ kinds: ["dictate"], limit: 5000 })
         .filter((row) => row.status === "completed" && row.refinedText)
-        .map((row) => ({ id: row.id, text: row.refinedText, createdAt: row.createdAt })),
+        .map((row) => ({ id: row.id, text: row.refinedText, createdAt: row.createdAt, mode: row.mode ?? null })),
     pushCapsule: (payload) => tellBar("memory:resonance", payload),
     card: memoryCard,
     paste: (text) => helper.paste(text),
@@ -1450,15 +1455,27 @@ async function main() {
       return null;
     }
   });
+  // 离线模式或关闭光标上下文时，仍单独获取本地目标窗口与控件标识用于防贴错窗口，绝不读取文字上下文
+  handle("bar:target-window", async () => {
+    if (helperState !== "running") return null;
+    try {
+      const ctx = await helper.context({ before: 0, after: 0, timeoutMs: 400 });
+      return ctx ? { window: ctx.window ?? null, fieldId: ctx.fieldId ?? null } : null;
+    } catch (error) {
+      log.warn("bar_target_window_failed", { error: String(error?.message ?? error) });
+      return null;
+    }
+  });
   handle("dictation:deliver", async (_event, payload) => {
+    const effectiveMode = typeof payload.mode === "string" ? payload.mode : (service?.route ?? ROUTE).mode;
     if (payload.kind === "dictate" && !e2e && currentMemoryResurfacingSetting()) {
-      const cmd = await memory.onVoiceCommand({ audioId: payload.audioId, text: payload.text });
+      const cmd = await memory.onVoiceCommand({ audioId: payload.audioId, text: payload.text, mode: effectiveMode });
       if (cmd.handled) {
         log.info("voice_search_command", { audio_id: payload.audioId, hits: cmd.hits });
         return { notice: cmd.notice ?? null };
       }
     }
-    const result = await delivery.completed(payload);
+    const result = await delivery.completed({ ...payload, mode: effectiveMode });
     // 只记长度：成品是用户说的话，不进日志
     log.info("delivered", { audio_id: payload.audioId, text_length: payload.text.length, notice: result.notice });
     historyChanged();
@@ -1473,6 +1490,7 @@ async function main() {
         asrText,
         targetField,
         learnStyle: Boolean(asrText) && !payload.fallback,
+        isPrivate: effectiveMode === "private",
       });
       memory
         .onDelivered({
@@ -1480,6 +1498,7 @@ async function main() {
           kind: payload.kind,
           text: payload.text,
           durationSeconds: payload.durationSeconds,
+          mode: effectiveMode,
         })
         .catch((error) => log.warn("memory_delivered_failed", { error: String(error?.message ?? error) }));
     }

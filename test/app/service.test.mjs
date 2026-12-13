@@ -93,6 +93,56 @@ test("refineOnce：按另给的路线跑一次，不碰正在走的路线；音�
   });
 });
 
+test("录音中途切换模式：本次录音锁定开口时的路线与数据权限，离线录音不会在停录时交给云端，下次录音生效", async (t) => {
+  const seen = [];
+  const previewReady = Promise.withResolvers();
+  const service = await startService({
+    log: quietLog,
+    route: { mode: "private", transcriber: "qwen3-asr-0.6b-q8" },
+    models: { isInstalled: () => true },
+    startLocal: async () => ({ backend: "cpu", transcribe: async () => ({ text: "local" }), dispose() {} }),
+    createRefiner: ({ route }) => ({
+      warmUp: async () => {},
+      preview: async (audio) => {
+        seen.push(["preview", route.mode, audio.length]);
+        previewReady.resolve();
+        return { text: "离线预览" };
+      },
+      refine: async (audio) => {
+        seen.push(["refine", route.mode, audio.length]);
+        return { text: `from-${route.mode}`, source: null };
+      },
+    }),
+  });
+  t.after(() => service.close());
+
+  await service.useKey(null);
+  const socket = new VoiceSocket(service.url);
+  t.after(() => socket.close());
+  await socket.begin(crypto.randomUUID());
+  socket.sendChunk(new Blob([OGG_CHUNK]));
+  await previewReady.promise;
+
+  // 录音进行中切到云端直出模式并装上 key
+  service.setRoute(OPENAI);
+  await service.useKey("dummy-key");
+
+  const first = await socket.finish({ durationSeconds: 1 });
+  assert.equal(first.text, "from-private");
+  assert.equal(first.mode, "private");
+  assert.deepEqual(seen, [
+    ["preview", "private", OGG_CHUNK.length],
+    ["refine", "private", OGG_CHUNK.length],
+  ]);
+
+  // 下一次录音起采用新路线
+  await socket.begin(crypto.randomUUID());
+  socket.sendChunk(new Blob([OGG_CHUNK]));
+  const second = await socket.finish({ durationSeconds: 1 });
+  assert.equal(second.text, "from-native");
+  assert.equal(second.mode, "native");
+});
+
 test("没有 key 时服务照样在听，听写会失败并说明要去填 key", async (t) => {
   const service = await startService({ log: quietLog, route: GEMINI, createRefiner: () => fakeRefiner("不该用到") });
   t.after(() => service.close());

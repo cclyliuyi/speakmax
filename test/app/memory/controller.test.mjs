@@ -22,6 +22,77 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("离线模式与离线记录绝不向外部向量化 API 发送文本", async () => {
+  const externalInputs = [];
+  const cloudEmbedder = {
+    model: "cloud-embed",
+    isLocal: false,
+    async embed(text) {
+      externalInputs.push(text);
+      return { model: "cloud-embed", vec: new Float32Array([1, 0]), isLocal: false };
+    },
+    async embedBatch(texts) {
+      externalInputs.push(...texts);
+      return texts.map(() => ({ model: "cloud-embed", vec: new Float32Array([1, 0]), isLocal: false }));
+    },
+  };
+
+  let privateNow = true;
+  controller = createMemoryController({
+    dbFile: join(dir, "data", "memory-private.db"),
+    isEnabled: () => true,
+    isPrivateMode: () => privateNow,
+    folders: () => [],
+    readHistory: () => [
+      {
+        id: "p-hist",
+        text: "这是一条离线隐私模式产生的长听写内容，字数超过二十五个字但绝对不能发送到外部向量接口",
+        createdAt: "2026-12-12T10:00:00.000Z",
+        mode: "private",
+      },
+      {
+        id: "n-hist",
+        text: "这是一条普通在线模式产生的长听写内容，字数超过二十五个字且允许正常建立云端向量索引",
+        createdAt: "2026-12-12T10:05:00.000Z",
+        mode: "local",
+      },
+    ],
+    pushCapsule: () => {},
+    card: { isOpen: false, show() {}, update() {}, hide() {} },
+    paste: async () => ({ ok: true }),
+    copy: () => {},
+    getEmbedder: () => cloudEmbedder,
+  });
+
+  // 离线模式下实时上屏和全量同步：零外部请求
+  await controller.onDelivered({
+    audioId: "p-live",
+    kind: "dictate",
+    text: "离线模式下说的一段超过六十个字的隐私内容，绝对不允许通过云端向量化接口发送到外部服务器去。",
+    durationSeconds: 5,
+    mode: "private",
+  });
+  await controller.syncAll();
+  assert.deepEqual(externalInputs, []);
+
+  // 切回在线模式后同步历史：仅同步非离线记录，离线来源记录依然绝不外发
+  privateNow = false;
+  await controller.syncAll();
+  assert.equal(externalInputs.length, 1);
+  assert.match(externalInputs[0], /普通在线模式/);
+
+  // 在线模式下如果收到带 mode: "private" 的补录上屏，也绝不外发
+  externalInputs.length = 0;
+  await controller.onDelivered({
+    audioId: "p-late",
+    kind: "dictate",
+    text: "这是一条开始于离线模式的滞后听写结果，同样绝对不能发往外部向量接口。",
+    durationSeconds: 4,
+    mode: "private",
+  });
+  assert.deepEqual(externalInputs, []);
+});
+
 test("完整闭环：上屏撞库推送细胶囊 → 点击展开记忆卡片 → 一键对比差异 → 补充到输入框 → 不相关关闭", async () => {
   const capsules = [];
   const cardViews = [];

@@ -188,6 +188,7 @@ function handleConnection(
           throw new ProtocolError("unknown_mode", `不认识的模式：${message.mode}`);
         }
         session = new RecordingSession(message.audioId, { maxTotalBytes: maxAudioBytes, definition });
+        refiner.beginSession?.(message.audioId);
         // 新的一次录音：上一次的预览已经过时，别让它在跑完之后冒出来
         previewPending = null;
         // 不要参数的任务开口就定下来；要参数的（翻译要目标语言）等紧跟着的 set_mode_config
@@ -230,6 +231,7 @@ function handleConnection(
           previewPending = null;
         }
         refining.get(message.audioId)?.abort();
+        refiner.endSession?.(message.audioId);
         awaitingDelivery.delete(message.audioId);
         break;
       case ClientType.DELIVERED:
@@ -253,6 +255,7 @@ function handleConnection(
       .then(() => {
         warmNoteEntities?.();
         return refiner.prepare?.({
+          audioId: current.audioId,
           task,
           vocabulary: vocabularyFor(current.audioId),
           stableVocabulary: stableVocabularyFor(current.audioId),
@@ -453,6 +456,7 @@ function handleConnection(
         refined_text: result.text,
         source_text: result.source,
         ...(typeof result.asrText === "string" ? { asr_text: result.asrText } : {}),
+        ...(typeof result.routeMode === "string" ? { route_mode: result.routeMode } : {}),
         status: true,
         run_index: 1,
         web_metadata: null,
@@ -483,6 +487,7 @@ function handleConnection(
       });
     } finally {
       if (refining.get(finished.audioId) === abort) refining.delete(finished.audioId);
+      refiner.endSession?.(finished.audioId);
     }
   };
 

@@ -63,14 +63,19 @@ export async function startService({
   let route = initialRoute;
   /** 路线里另一家（第一跳交给的云端）缺 key 时是那一家（forgetKey 的 missing）：听写时点名它，不点名主的那家 */
   let missing = null;
-  const noKey = () =>
+  const noKeyFor = (targetRoute = route, targetMissing = missing) =>
     new LocalizedError(
-      missing
-        ? msg("key.noKeyServiceFor", { provider: missing.name, id: missing.id })
-        : msg("key.noKeyService", { provider: keyVendorOf(route).name }),
+      targetMissing
+        ? msg("key.noKeyServiceFor", { provider: targetMissing.name, id: targetMissing.id })
+        : msg("key.noKeyService", { provider: keyVendorOf(targetRoute)?.name ?? targetRoute.mode }),
     );
+  const noKey = () => noKeyFor(route, missing);
   /** 通过了验证、正在用的那一个；没有 key 时是 null */
   let refiner = null;
+  /** 每次录音在开口时锁定的路线与 refiner 快照（audioId → { route, refiner, missing, localJob }），录音途中切模式绝不把离线音频转交给云端 */
+  const pinnedSessions = new Map();
+  /** 被切换路线淘汰但仍有进行中录音借用的本机转写器，待对应会话结束后再释放 */
+  const retiredLocalJobs = new Set();
   /** 换过几次路线（setRoute）：验 key 的途中换过，那一把是按旧路线验的，不装 */
   let switches = 0;
   /** 录音时要不要在悬浮条上显示暂定文字（设置里的 livePreview）。改设置不用重启，下一次录音就按新的来 */
@@ -140,7 +145,7 @@ export async function startService({
     idleTimer = setTimeout(() => {
       const { model } = loading;
       log.info("local_model_idle_released", { model, idle_ms: releaseMs });
-      releaseLocal({ state: "idle", model });
+      releaseLocal({ state: "idle", model }, { force: true });
     }, releaseMs);
     // 只剩这个计时器时不拦着进程退出
     idleTimer.unref();
@@ -175,11 +180,37 @@ export async function startService({
       });
   }
 
+  function isLocalJobPinned(job) {
+    if (!job) return false;
+    for (const pinned of pinnedSessions.values()) {
+      if (pinned.localJob === job) return true;
+    }
+    return false;
+  }
+
+  function flushRetiredLocalJobs() {
+    for (const job of retiredLocalJobs) {
+      if (!isLocalJobPinned(job)) {
+        job.transcriber?.dispose();
+        retiredLocalJobs.delete(job);
+      }
+    }
+  }
+
   /** 卸掉装着（或正在装）的模型，状态换成 next；什么都没装、也不在等开口时不动 */
-  function releaseLocal(next = { state: "off" }) {
+  function releaseLocal(next = { state: "off" }, { force = false } = {}) {
     clearTimeout(idleTimer);
     if (!loading && local.state !== "idle") return;
-    loading?.transcriber?.dispose();
+    if (loading) {
+      if (!force && isLocalJobPinned(loading)) {
+        retiredLocalJobs.add(loading);
+      } else {
+        for (const pinned of pinnedSessions.values()) {
+          if (pinned.localJob === loading) pinned.localJob = null;
+        }
+        loading.transcriber?.dispose();
+      }
+    }
     loading = null;
     setLocal(next);
   }
@@ -202,13 +233,18 @@ export async function startService({
       return loading?.model ?? route.transcriber;
     },
     async transcribe(samples, options) {
+      const pinnedJob = options?.audioId ? pinnedSessions.get(options.audioId)?.localJob : null;
+      const activeJob = pinnedJob ?? loading;
       // 按需装载的开口时就开始装了（prepare），这里等它装完；没装上的 loadLocal 已经记了日志、换成 failed，下面照常报。
       // 说完时还没装着的（开口时还没下载完、开口时那次没装上）这时再装一次
-      if (releaseMs !== null) {
+      if (!pinnedJob && releaseMs !== null) {
         loadOnDemand();
         if (loading && !loading.transcriber) await Promise.allSettled([loading.ready]);
+      } else if (pinnedJob && !pinnedJob.transcriber) {
+        await Promise.allSettled([pinnedJob.ready]);
       }
-      if (loading?.transcriber) return loading.transcriber.transcribe(samples, options);
+      const targetJob = pinnedJob ?? loading ?? activeJob;
+      if (targetJob?.transcriber) return targetJob.transcriber.transcribe(samples, options);
       const view = localView();
       if (view.state === "missing" && view.total) {
         const percent = Math.floor((view.received / view.total) * 100);
@@ -227,6 +263,16 @@ export async function startService({
 
   followRoute();
 
+  function pinnedFor(audioId) {
+    return audioId ? (pinnedSessions.get(audioId) ?? null) : null;
+  }
+
+  function releaseSession(audioId) {
+    if (!audioId || !pinnedSessions.has(audioId)) return;
+    pinnedSessions.delete(audioId);
+    flushRetiredLocalJobs();
+  }
+
   /**
    * 录音时的暂定文字：只解录音、跑本机转写，不润色、不记账、不写历史。
    * 按需装载的模型还没装好时不等：这一次没字看，下一块再说（开口时 prepare 已经让它开始装了）
@@ -235,13 +281,16 @@ export async function startService({
    * @returns {Promise<{ text: string } | null>} null 表示这一次没有文字可看
    */
   async function preview(audio, options) {
-    if (!refiner || typeof refiner.preview !== "function") return null;
-    if (releaseMs !== null && !loading?.transcriber) return null;
+    const bound = pinnedFor(options?.audioId);
+    const activeRefiner = bound ? bound.refiner : refiner;
+    const activeJob = bound?.localJob ?? loading;
+    if (!activeRefiner || typeof activeRefiner.preview !== "function") return null;
+    if (releaseMs !== null && !activeJob?.transcriber) return null;
     // 预览也算用着模型：空闲释放不能跑到一半把转写器卸掉
     busy++;
     clearTimeout(idleTimer);
     try {
-      return await refiner.preview(audio, options);
+      return await activeRefiner.preview(audio, options);
     } finally {
       busy--;
       restartIdleTimer();
@@ -249,12 +298,15 @@ export async function startService({
   }
 
   async function ingest(audio, options) {
-    if (!refiner || typeof refiner.ingest !== "function") return;
-    if (releaseMs !== null && !loading?.transcriber) return;
+    const bound = pinnedFor(options?.audioId);
+    const activeRefiner = bound ? bound.refiner : refiner;
+    const activeJob = bound?.localJob ?? loading;
+    if (!activeRefiner || typeof activeRefiner.ingest !== "function") return;
+    if (releaseMs !== null && !activeJob?.transcriber) return;
     busy++;
     clearTimeout(idleTimer);
     try {
-      await refiner.ingest(audio, options);
+      await activeRefiner.ingest(audio, options);
     } finally {
       busy--;
       restartIdleTimer();
@@ -274,14 +326,31 @@ export async function startService({
     // 页面的每条消息都算动静：录音时每三秒一块音频，比最短的一分钟空闲短得多；取消了就不再有消息，到点自然释放
     onActivity: () => restartIdleTimer(),
     refiner: {
+      beginSession(audioId) {
+        if (!audioId) return;
+        loadOnDemand();
+        pinnedSessions.set(audioId, {
+          route,
+          refiner,
+          missing,
+          localJob: usesLocalModel(route) ? loading : null,
+        });
+      },
+      endSession(audioId) {
+        releaseSession(audioId);
+      },
       async refine(audio, options) {
-        if (!refiner) throw noKey();
+        const bound = pinnedFor(options?.audioId);
+        const activeRoute = bound ? bound.route : route;
+        const activeRefiner = bound ? bound.refiner : refiner;
+        const activeMissing = bound ? bound.missing : missing;
+        if (!activeRefiner) throw noKeyFor(activeRoute, activeMissing);
         // 整理里有本机转写，整理完才开始算空闲
         busy++;
         clearTimeout(idleTimer);
         try {
           const captureAsrText =
-            options.interactive && options.task.id === "dictate" && route.mode === "local" && autoLearn();
+            options.interactive && options.task.id === "dictate" && activeRoute.mode === "local" && autoLearn();
           let writingStyle;
           if (captureAsrText) {
             try {
@@ -290,12 +359,13 @@ export async function startService({
               log.warn("writing_style_unreadable", { audio_id: options.audioId, error: error?.code ?? error?.name });
             }
           }
-          return await refiner.refine(audio, {
+          const result = await activeRefiner.refine(audio, {
             ...options,
             ...(captureAsrText ? { captureAsrText } : {}),
             ...(writingStyle ? { context: { ...options.context, writingStyle } } : {}),
             ...(fastShortPaste ? { fastShortPaste: true } : {}),
           });
+          return { ...result, routeMode: activeRoute.mode };
         } finally {
           busy--;
           restartIdleTimer();
@@ -307,10 +377,15 @@ export async function startService({
        */
       async prepare(options) {
         loadOnDemand();
-        await refiner?.prepare?.(options);
+        const bound = pinnedFor(options?.audioId);
+        if (bound && usesLocalModel(bound.route) && !bound.localJob) bound.localJob = loading;
+        const activeRefiner = bound ? bound.refiner : refiner;
+        await activeRefiner?.prepare?.(options);
       },
       abandon(audioId) {
-        refiner?.abandon?.(audioId);
+        const bound = pinnedFor(audioId);
+        (bound ? bound.refiner : refiner)?.abandon?.(audioId);
+        releaseSession(audioId);
       },
       // 服务端只看这个是不是函数：预览关着、或者这条路线做不了时，连排都不排
       get preview() {
@@ -553,6 +628,8 @@ export async function startService({
     },
 
     async close() {
+      pinnedSessions.clear();
+      flushRetiredLocalJobs();
       releaseLocal();
       await server.close();
     },

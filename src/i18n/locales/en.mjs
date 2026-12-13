@@ -1005,6 +1005,7 @@ export default {
   rerun: {
     polishText: "Polish only the existing text",
     noText: "This entry has no dictation text to polish on its own",
+    privateOnly: "Offline private recordings can only be rerun locally and are not uploaded to cloud models",
     emptyOrChanged: "The result was empty or changed a time or version number. The original text was kept.",
     running: "Rerunning",
     done: "Rerun complete",

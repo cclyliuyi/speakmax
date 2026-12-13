@@ -55,6 +55,7 @@ export function createDelivery({ recordingsDir, history, paste, writeClipboard, 
       ...feature,
       duration: payload.durationSeconds,
       audioFile,
+      ...(typeof payload.mode === "string" ? { mode: payload.mode } : {}),
       createdAt: now().toISOString(),
       ...fields,
     });

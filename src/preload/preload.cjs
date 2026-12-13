@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld("speakmax", {
   // 每次开口时现读的设置（语音翻译译成哪几种、要不要读光标上下文）
   sessionConfig: () => ipcRenderer.invoke("bar:session-config"),
   readContext: () => ipcRenderer.invoke("bar:context"),
+  readTargetWindow: () => ipcRenderer.invoke("bar:target-window"),
   deliver: (payload) => ipcRenderer.invoke("dictation:deliver", payload),
   reportFailure: (payload) => ipcRenderer.invoke("dictation:failed", payload),
 
