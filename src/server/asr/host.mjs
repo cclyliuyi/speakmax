@@ -154,13 +154,15 @@ export async function spawnTranscriber({
      * 一次只转写一段，同时来的排队：同一个模型同时跑两份推理，引擎里共用的那一份（session、recognizer）不保证对。
      * 录音时的预览、说完的整理、历史里重跑、检测都走这里
      */
-    transcribe(samples, { vocabulary = [], signal } = {}) {
+    transcribe(samples, { vocabulary = [], signal, queueSignal } = {}) {
       // 子进程里按模型的上限挑词（engines/index.mjs 的 windowed），这里按同样的规矩数一下，记进日志
       if (vocabulary.length > 0) {
         const sent = fitTerms(vocabulary, model.vocabulary).length;
         log.info("vocabulary_fitted", { hop: "transcribe", model: model.id, sent, of: vocabulary.length });
       }
       const turn = queue.then(async () => {
+        // 未真正派发到子进程前的排队任务可被预览取消立即跳过；已发出推理的定稿任务仅在真正 cancel/abandon 时中止
+        queueSignal?.throwIfAborted();
         signal?.throwIfAborted();
         const result = await send(samples, vocabulary);
         signal?.throwIfAborted();

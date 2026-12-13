@@ -682,3 +682,57 @@ test("后台静默增量定稿（ingest）、前序分句热词反馈、abandon 
   });
   assert.equal(afterAbandon.text, "成品：明天发版");
 });
+
+test("停录时接管已在途的增量定稿推理（零重复计算），对明显有声但返回空串的分句在收尾时合并重试一次", async () => {
+  const RATE = 16_000;
+  const pcm = new Float32Array(Math.round(RATE * 4.5)).fill(0.1, 0, Math.round(RATE * 3.4));
+  const { spawnTranscriber } = await import("../../../src/server/asr/host.mjs");
+  const { EventEmitter } = await import("node:events");
+
+  async function runCase(condition) {
+    const sent = Promise.withResolvers();
+    const sizes = [];
+    function start() {
+      const child = new EventEmitter();
+      child.connected = true;
+      child.send = (msg) => {
+        if (msg.type === "load") child.emit("message", { type: "loaded", backend: "mock" });
+        if (msg.type !== "transcribe") return;
+        sizes.push(msg.samples.length);
+        sent.resolve();
+        const text = condition === "empty" && sizes.length === 1 ? "" : "第一句";
+        setTimeout(() => child.emit("message", { type: "result", id: msg.id, text }), 40);
+      };
+      child.kill = () => {
+        child.connected = false;
+      };
+      return child;
+    }
+    const transcriber = await spawnTranscriber({ model: { id: "mock" }, dir: ".", start, log: recordingLog() });
+    try {
+      const ref = createLocalRefiner({ transcriber, polisher: null, log: recordingLog(), decode: async (x) => x });
+      const abort = new AbortController();
+      const ingest = ref.ingest(pcm, { audioId: `case-${condition}`, signal: abort.signal }).catch((e) => {
+        if (e.name !== "AbortError") throw e;
+      });
+      if (condition === "inflight") await sent.promise;
+      else await ingest;
+      abort.abort();
+      const result = await ref.refine(pcm, { audioId: `case-${condition}`, task: DICTATION });
+      await ingest;
+      return { sizes, text: result.text };
+    } finally {
+      transcriber.dispose();
+    }
+  }
+
+  // 在途定稿被停录接管：只推理 1 次，不重复送入同一段音频
+  const inflight = await runCase("inflight");
+  assert.equal(inflight.sizes.length, 1);
+  assert.equal(inflight.text, "第一句");
+
+  // 明显有声但增量返回空串：收尾合并重试一次并恢复出“第一句”
+  const empty = await runCase("empty");
+  assert.equal(empty.sizes.length, 2);
+  assert.equal(empty.text, "第一句");
+});

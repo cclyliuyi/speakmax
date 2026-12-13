@@ -48,6 +48,35 @@ const NOTE_ENTITY_TIMEOUT_MS = 15;
 const FAST_SHORT_MAX_SECONDS = 3.5;
 const FAST_SHORT_REPLY = /^(?:好的(?:[，,、 ]?收到)?|收到|明白了?|知道了|没问题|可以|谢谢|辛苦了)[。！!]?$/;
 
+/** 判断一个切片是否明显包含有效人声（非纯静音/底噪），用于决定增量返回空串时是否保留一次收尾合并重试机会 */
+function hasClearSpeech(samples, sampleRate) {
+  if (!samples || samples.length < Math.round(sampleRate * 0.4) || isSilent(samples)) return false;
+  let sumSq = 0;
+  for (let i = 0; i < samples.length; i += 1) sumSq += samples[i] * samples[i];
+  const rms = Math.sqrt(sumSq / samples.length);
+  return rms >= 0.008;
+}
+
+/** 等待一个 Promise，但支持在 signal 中止时立即退出等待 */
+function waitWithSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 function withHardTimeout(promise, ms, fallback) {
   return new Promise((resolve) => {
     let done = false;
@@ -118,6 +147,7 @@ export function createLocalRefiner({
       }
       state = {
         cursor: 0,
+        scanCursor: 0,
         parts: [],
         preMs: 0,
         clauses: 0,
@@ -131,6 +161,10 @@ export function createLocalRefiner({
         streamReleased: false,
         decodeDone: null,
         decodeMs: 0,
+        commitAbort: new AbortController(),
+        inFlightClause: null,
+        deferredEmpty: null,
+        emptyRetries: [],
       };
       clauseSessions.set(audioId, state);
     }
@@ -256,34 +290,70 @@ export function createLocalRefiner({
     state.lastSamples = samples;
 
     // 若收到的录音比已定稿游标还短（异常重开同 id），重置定稿状态
-    if (samples.length < state.cursor) {
+    if (samples.length < Math.max(state.cursor, state.scanCursor)) {
       state.cursor = 0;
+      state.scanCursor = 0;
       state.parts = [];
       state.preMs = 0;
       state.clauses = 0;
       state.probeText = "";
+      state.deferredEmpty = null;
+      state.emptyRetries = [];
     }
 
-    const { clauses, cursor } = scanIncrementalClauses(samples, state.cursor, SPEECH_SAMPLE_RATE);
-    if (cursor > state.cursor) state.cursor = cursor;
+    const scanStart = Math.max(state.cursor, state.scanCursor);
+    const { clauses, cursor } = scanIncrementalClauses(samples, scanStart, SPEECH_SAMPLE_RATE);
+    if (cursor > scanStart) {
+      state.scanCursor = cursor;
+      if (!state.deferredEmpty) state.cursor = cursor;
+    }
 
     for (const item of clauses) {
       signal?.throwIfAborted();
+      if (state.commitAbort.signal.aborted) break;
       const rankedVocabulary = rankForFirstHop(vocabulary, context, corrections, affinity, state.parts);
       const t0 = performance.now();
-      const { text } = await transcriber.transcribe(item.slice, {
-        signal,
-        audioId,
-        vocabulary: rankedVocabulary,
-      });
+      const clauseJob = (async () => {
+        const { text } = await transcriber.transcribe(item.slice, {
+          signal: state.commitAbort.signal,
+          queueSignal: signal,
+          audioId,
+          vocabulary: rankedVocabulary,
+        });
+        if (state.commitAbort.signal.aborted) return;
+        const elapsed = performance.now() - t0;
+        updateRealtime(item.slice.length, elapsed);
+        state.preMs += elapsed;
+        state.clauses += 1;
+        state.probeText = "";
+        const cleaned = String(text ?? "").trim();
+        if (cleaned) {
+          if (state.deferredEmpty) {
+            if (state.emptyRetries.length < 2) {
+              state.emptyRetries.push({ index: state.parts.length, slice: state.deferredEmpty.slice });
+            }
+            state.deferredEmpty = null;
+          }
+          state.parts.push(cleaned);
+          state.cursor = item.endCursor;
+          state.scanCursor = Math.max(state.scanCursor, item.endCursor);
+        } else if (hasClearSpeech(item.slice, SPEECH_SAMPLE_RATE)) {
+          // 明显存在人声但增量识别返回空串：不推进定稿游标，留给停录收尾合并重试一次；推进 scanCursor 避免说话期死循环重扫
+          state.scanCursor = Math.max(state.scanCursor, item.endCursor);
+          state.deferredEmpty = { slice: item.slice, endCursor: item.endCursor };
+        } else {
+          state.cursor = item.endCursor;
+          state.scanCursor = Math.max(state.scanCursor, item.endCursor);
+        }
+      })();
+      const settled = clauseJob.catch(() => {});
+      state.inFlightClause = settled;
+      try {
+        await clauseJob;
+      } finally {
+        if (state.inFlightClause === settled) state.inFlightClause = null;
+      }
       signal?.throwIfAborted();
-      const elapsed = performance.now() - t0;
-      updateRealtime(item.slice.length, elapsed);
-      state.preMs += elapsed;
-      state.clauses += 1;
-      state.cursor = item.endCursor;
-      state.probeText = "";
-      if (text.trim()) state.parts.push(text.trim());
     }
 
     return { state, samples };
@@ -329,7 +399,9 @@ export function createLocalRefiner({
     /** 录音取消或断连时主动回收增量状态 */
     abandon(audioId) {
       if (audioId) {
-        releaseStream(clauseSessions.get(audioId));
+        const state = clauseSessions.get(audioId);
+        state?.commitAbort?.abort(new Error("abandoned"));
+        releaseStream(state);
         clauseSessions.delete(audioId);
       }
     },
@@ -451,6 +523,11 @@ export function createLocalRefiner({
         throw failed(error?.problem ?? msg("local.undecodable", { reason: problemOf(error) }), error);
       }
       const decodedAt = performance.now();
+      // 若停录瞬间已有增量定稿分句正在子进程推理，接管等待其完成提交，避免丢弃算力并重复推理同一段音频
+      if (cached?.inFlightClause) {
+        await waitWithSignal(cached.inFlightClause, signal);
+        signal?.throwIfAborted();
+      }
       // 仅对第一跳（受限热词窗口）按光标上下文、前序已定稿文本、领域亲和画像及历史纠错目标词动态排序；
       // 第二跳整理大模型严格沿用只追加 stableVocabulary 顺序以保证提示词前缀稳定、命中 prompt cache。
       const parts = cached ? [...cached.parts] : [];
@@ -459,6 +536,24 @@ export function createLocalRefiner({
       );
       let transcript;
       try {
+        if (cached?.emptyRetries?.length > 0) {
+          let inserted = 0;
+          for (const retry of cached.emptyRetries) {
+            signal?.throwIfAborted();
+            const rankedVocabulary = rankForFirstHop(vocabulary, context, corrections, affinity, parts);
+            const t0 = performance.now();
+            const { text } = await transcriber.transcribe(retry.slice, {
+              signal,
+              audioId,
+              vocabulary: rankedVocabulary,
+            });
+            updateRealtime(retry.slice.length, performance.now() - t0);
+            if (text.trim()) {
+              parts.splice(retry.index + inserted, 0, text.trim());
+              inserted += 1;
+            }
+          }
+        }
         if (hasIncremental) {
           const remaining = samples.subarray(Math.min(cached.cursor, samples.length));
           const tailSlices = splitSpeechClauses(remaining, SPEECH_SAMPLE_RATE);
