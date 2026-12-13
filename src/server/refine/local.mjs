@@ -44,7 +44,7 @@ const FAST_TAIL_MIN_SECONDS = 2.0;
 const INITIAL_PROBE_MAX_SECONDS = 6.0;
 /** 未经增量定稿的录音不超过此秒数时整段一次识别，保留完整上下文 */
 const WHOLE_CLIP_MAX_SECONDS = 15;
-const NOTE_ENTITY_TIMEOUT_MS = 15;
+const NOTE_ENTITY_TIMEOUT_MS = 25;
 const FAST_SHORT_MAX_SECONDS = 3.5;
 const FAST_SHORT_REPLY = /^(?:好的(?:[，,、 ]?收到)?|收到|明白了?|知道了|没问题|可以|谢谢|辛苦了)[。！!]?$/;
 

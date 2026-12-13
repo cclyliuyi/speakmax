@@ -395,3 +395,33 @@ test("recallEntities：从已索引笔记标题/标题行/加粗专名中按同�
   assert.equal(tripped.timedOut, true);
   assert.deepEqual(tripped.entities, []);
 });
+
+test("recallEntities：预热倒排实体索引后，数百条笔记分片也能在 15ms 内稳定命中不超时", async () => {
+  const vault = join(dir, "large-entity-vault");
+  mkdirSync(vault, { recursive: true });
+  for (let i = 0; i < 60; i += 1) {
+    writeFileSync(
+      join(vault, `note-${i}.md`),
+      `# 项目周报 ${i}\n\n## 模块联调记录\n\n本周完成了 **服务编排器${i}** 与 \`GatewayProxy${i}\` 的压测回归。\n\n## 后续安排\n\n继续排查内存水位与延迟波动。`,
+    );
+  }
+  writeFileSync(
+    join(vault, "华镁钛-星载终端.md"),
+    "# 华镁钛星载终端\n\n## 馈电网络测试\n\n核对 **相控阵波束** 与 `Kymeta` 天线指向精度。",
+  );
+  await store.syncFolders([vault], { embedder });
+  store.warmWorker();
+  // 等后台 warm_entities 完成建索引
+  await store.recallEntities({ text: "预热完成", timeoutMs: 300 });
+
+  const fast = await store.recallEntities({
+    text: "把画梅太那个星载终端的馈电网络测试数据整理一下",
+    limit: 5,
+    timeoutMs: 15,
+  });
+  assert.equal(fast.timedOut, false, `预热索引后应在 15ms 内返回，实测 ${fast.latencyMs}ms`);
+  assert.ok(
+    fast.entities.some((e) => e.includes("华镁钛")),
+    `expected 华镁钛 in ${JSON.stringify(fast.entities)}`,
+  );
+});

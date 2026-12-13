@@ -574,10 +574,11 @@ export function openMemoryStore(dbFile) {
       return hits;
     },
 
-    /** 开口说话时预先唤醒只读检索 Worker，避免一跳结束时受线程冷启动影响 */
+    /** 开口说话时预先唤醒只读检索 Worker 并异步预建笔记专有实体索引，避免停录后 15–25ms 预算内冷扫超时 */
     warmWorker() {
       if (closed || dbFile === ":memory:") return;
-      ensureWorker();
+      const worker = ensureWorker();
+      worker.postMessage({ id: 0, kind: "warm_entities", dbFile });
       scheduleWorkerIdle();
     },
 

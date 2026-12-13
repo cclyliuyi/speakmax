@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { parentPort } from "node:worker_threads";
 import { findPhoneticSpanInTranscript, parseTranscriptStructure } from "../vocabulary/phonetics.mjs";
@@ -188,15 +189,10 @@ function collectChunkEntities(title, heading, content) {
 }
 
 /**
- * 事中毫秒级专有实体召回：扫描本地笔记标题、小节标题与加粗/代码专名，结合语境重合与拼音同音匹配返回 Top-5 实体。
+ * 为本地笔记专有实体构建倒排索引：一次扫描最多 maxChunks 个分片，提取去重实体列表与词元→实体倒排表。
+ * 在 Worker 内存中按 (dbFile, mtime, size) 缓存，避免每次停录都重开 SQLite 并重跑上千次正则与分词。
  */
-export function scanNoteEntities({ db, cleaned, limit = 5, maxChunks = 1200 }) {
-  const text = String(cleaned ?? "").trim();
-  if (!text) return { entities: [], scanned: 0 };
-
-  const qTerms = new Set(extractTerms(text));
-  const lowerText = text.toLowerCase();
-  const parsedTranscript = parseTranscriptStructure(text);
+export function buildNoteEntityIndex(db, maxChunks = 1200) {
   const stmt = db.prepare(
     `SELECT title, heading, content
      FROM memory_chunks
@@ -205,64 +201,178 @@ export function scanNoteEntities({ db, cleaned, limit = 5, maxChunks = 1200 }) {
      LIMIT ?`,
   );
 
-  const scores = new Map();
-  const surfaceOf = new Map();
-  const phoneticChecked = new Map();
+  const entities = [];
+  const entityIdByKey = new Map();
+  // term -> Map<entityIdx, maxChunkWeight>（按该实体所在块汇总词元重合度）
+  const chunkRows = [];
+  const termToChunks = new Map();
   let scanned = 0;
 
   for (const row of stmt.iterate(maxChunks)) {
-    scanned += 1;
+    const chunkIdx = scanned++;
     const headerSummary = `${row.title ?? ""}\n${row.heading ?? ""}\n${String(row.content ?? "").slice(0, 260)}`;
-    let shared = 0;
-    if (qTerms.size > 0) {
-      for (const dt of extractTerms(headerSummary)) {
-        if (qTerms.has(dt)) shared += 1;
-      }
-    }
-
-    const entities = collectChunkEntities(row.title, row.heading, row.content);
-    for (const entity of entities) {
-      const key = termKey(entity);
+    const chunkTerms = new Set(extractTerms(headerSummary));
+    const rawEntities = collectChunkEntities(row.title, row.heading, row.content);
+    const entityIds = [];
+    for (const surface of rawEntities) {
+      const key = termKey(surface);
       if (!key) continue;
-      if (!surfaceOf.has(key)) surfaceOf.set(key, entity);
-
-      let phoneticHit = phoneticChecked.get(key);
-      if (phoneticHit === undefined) {
-        phoneticHit = Boolean(
-          findPhoneticSpanInTranscript(text, entity, { parsed: parsedTranscript, allowCrossLingual: true }),
-        );
-        phoneticChecked.set(key, phoneticHit);
+      let id = entityIdByKey.get(key);
+      if (id === undefined) {
+        id = entities.length;
+        entityIdByKey.set(key, id);
+        entities.push({ key, surface, lower: surface.toLowerCase() });
       }
-
-      if (!phoneticHit && shared < 1) continue;
-      const alreadyExact = lowerText.includes(entity.toLowerCase());
-      let gain = 0;
-      if (phoneticHit) gain += 120;
-      if (shared >= 1) gain += Math.min(75, shared * 22) * (alreadyExact ? 0.25 : 1);
-      if (gain <= 0) continue;
-
-      const prev = scores.get(key) ?? 0;
-      if (gain > prev) scores.set(key, gain);
+      entityIds.push(id);
+    }
+    if (entityIds.length === 0) continue;
+    chunkRows.push(entityIds);
+    const storedChunkIdx = chunkRows.length - 1;
+    for (const term of chunkTerms) {
+      let list = termToChunks.get(term);
+      if (!list) {
+        list = [];
+        termToChunks.set(term, list);
+      }
+      list.push(storedChunkIdx);
     }
   }
 
-  const entities = [...scores.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
-    .slice(0, Math.max(1, Math.min(5, limit)))
-    .map(([key]) => surfaceOf.get(key));
+  return { entities, chunkRows, termToChunks, scanned };
+}
 
-  return { entities, scanned };
+/** 使用预建索引在亚毫秒~数毫秒内完成语境重合 + 同音实体召回 */
+export function queryNoteEntityIndex(index, cleaned, limit = 5) {
+  const text = String(cleaned ?? "").trim();
+  if (!text || !index || index.entities.length === 0) return { entities: [], scanned: index?.scanned ?? 0 };
+
+  const qTerms = new Set(extractTerms(text));
+  const lowerText = text.toLowerCase();
+  const parsedTranscript = parseTranscriptStructure(text);
+
+  // 1. 通过倒排表快速算出每个块的语境词重合次数，仅遍历命中的块
+  const chunkShared = new Map();
+  for (const term of qTerms) {
+    const list = index.termToChunks.get(term);
+    if (!list) continue;
+    for (const cIdx of list) {
+      chunkShared.set(cIdx, (chunkShared.get(cIdx) ?? 0) + 1);
+    }
+  }
+
+  const maxSharedByEntity = new Map();
+  for (const [cIdx, shared] of chunkShared) {
+    for (const eIdx of index.chunkRows[cIdx]) {
+      const prev = maxSharedByEntity.get(eIdx) ?? 0;
+      if (shared > prev) maxSharedByEntity.set(eIdx, shared);
+    }
+  }
+
+  // 2. 对去重后的唯一实体表做同音匹配（实体唯一化后显著少于逐块重复扫描）
+  const scores = new Map();
+  for (let eIdx = 0; eIdx < index.entities.length; eIdx += 1) {
+    const entity = index.entities[eIdx];
+    const shared = maxSharedByEntity.get(eIdx) ?? 0;
+    const phoneticHit = Boolean(
+      findPhoneticSpanInTranscript(text, entity.surface, { parsed: parsedTranscript, allowCrossLingual: true }),
+    );
+    if (!phoneticHit && shared < 1) continue;
+    const alreadyExact = lowerText.includes(entity.lower);
+    let gain = 0;
+    if (phoneticHit) gain += 120;
+    if (shared >= 1) gain += Math.min(75, shared * 22) * (alreadyExact ? 0.25 : 1);
+    if (gain > 0) scores.set(eIdx, gain);
+  }
+
+  const picked = [...scores.entries()]
+    .sort((a, b) => b[1] - a[1] || index.entities[a[0]].key.length - index.entities[b[0]].key.length)
+    .slice(0, Math.max(1, Math.min(5, limit)))
+    .map(([eIdx]) => index.entities[eIdx].surface);
+
+  return { entities: picked, scanned: index.scanned };
+}
+
+/**
+ * 事中毫秒级专有实体召回：扫描本地笔记标题、小节标题与加粗/代码专名，结合语境重合与拼音同音匹配返回 Top-5 实体。
+ */
+export function scanNoteEntities({ db, cleaned, limit = 5, maxChunks = 1200 }) {
+  const index = buildNoteEntityIndex(db, maxChunks);
+  return queryNoteEntityIndex(index, cleaned, limit);
+}
+
+/** 读取数据库文件及 WAL 的修改时间与大小作为缓存指纹，库有写入时自动失效重建 */
+function dbFileVersion(dbFile) {
+  try {
+    const main = statSync(dbFile);
+    let wal = "";
+    try {
+      const w = statSync(`${dbFile}-wal`);
+      wal = `|${w.mtimeMs}:${w.size}`;
+    } catch {
+      // 无 WAL 文件
+    }
+    return `${main.mtimeMs}:${main.size}${wal}`;
+  } catch {
+    return null;
+  }
+}
+
+let cachedEntityIndex = null;
+
+function ensureCachedEntityIndex(dbFile, maxChunks = 1200) {
+  const version = dbFileVersion(dbFile);
+  if (
+    cachedEntityIndex &&
+    cachedEntityIndex.dbFile === dbFile &&
+    cachedEntityIndex.version === version &&
+    version !== null
+  ) {
+    return cachedEntityIndex.index;
+  }
+  let db = null;
+  try {
+    db = new DatabaseSync(dbFile, { readOnly: true });
+    db.exec("PRAGMA busy_timeout = 2000");
+    const index = buildNoteEntityIndex(db, maxChunks);
+    cachedEntityIndex = { dbFile, version: dbFileVersion(dbFile) ?? version, index };
+    return index;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // 忽略关闭异常
+    }
+  }
 }
 
 if (parentPort) {
   parentPort.on("message", (msg) => {
     const { id, kind = "chunks", dbFile, ...params } = msg ?? {};
+    if (kind === "warm_entities") {
+      try {
+        ensureCachedEntityIndex(dbFile, params.maxChunks);
+        if (id) parentPort.postMessage({ id, ok: true, result: { warmed: true } });
+      } catch (error) {
+        if (id) parentPort.postMessage({ id, ok: false, error: String(error?.message ?? error) });
+      }
+      return;
+    }
+    if (kind === "entities") {
+      try {
+        const index = ensureCachedEntityIndex(dbFile, params.maxChunks);
+        const result = queryNoteEntityIndex(index, params.cleaned, params.limit);
+        parentPort.postMessage({ id, ok: true, result });
+      } catch (error) {
+        parentPort.postMessage({ id, ok: false, error: String(error?.message ?? error) });
+      }
+      return;
+    }
     let db = null;
     try {
       // 每次检索完即关闭只读连接，避免在 Windows 上长期占用文件句柄
       db = new DatabaseSync(dbFile, { readOnly: true });
       db.exec("PRAGMA busy_timeout = 2000");
-      const result = kind === "entities" ? scanNoteEntities({ db, ...params }) : scanAndScoreChunks({ db, ...params });
+      const result = scanAndScoreChunks({ db, ...params });
       parentPort.postMessage({ id, ok: true, result });
     } catch (error) {
       parentPort.postMessage({ id, ok: false, error: String(error?.message ?? error) });

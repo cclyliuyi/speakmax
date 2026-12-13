@@ -312,14 +312,16 @@ export function createMemoryController({
     },
 
     /**
-     * 事中检索本地笔记 Top-5 专有实体供第二跳大模型消歧（15ms 硬超时熔断，绝不拖慢上屏）。
+     * 事中检索本地笔记 Top-5 专有实体供第二跳大模型消歧（25ms 硬超时熔断，绝不拖慢上屏，同时记录命中与超时）。
      */
-    async recallEntitiesForDictation(text, { timeoutMs = 15 } = {}) {
+    async recallEntitiesForDictation(text, { timeoutMs = 25 } = {}) {
       if (closed || !isEnabled() || !text || text.trim() === "") return [];
       try {
         const res = await store.recallEntities({ text, limit: 5, timeoutMs });
         if (res.timedOut) {
           log.info?.("memory_entity_recall_timeout", { latency_ms: res.latencyMs });
+        } else if (res.entities.length > 0) {
+          log.info?.("memory_entity_recall_hit", { count: res.entities.length, latency_ms: res.latencyMs });
         }
         return res.entities;
       } catch {
