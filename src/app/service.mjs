@@ -594,7 +594,13 @@ export async function startService({
       }
       try {
         const refiner = await build(tried, keys[keyVendorOf(tried)?.id], keys, temporary ?? transcriber);
-        return await refiner.refine(audio, { task, mimeType, audioId, vocabulary });
+        return await refiner.refine(audio, {
+          task,
+          mimeType,
+          audioId,
+          vocabulary,
+          ...(tried.mode === "local" ? { checkPolicy: "throw" } : {}),
+        });
       } finally {
         temporary?.dispose();
         if (borrowed) {

@@ -124,3 +124,50 @@ test("checkPolishedDictation：拦截无改口意图的大幅截断，放行正�
   // 短句不误判
   assert.equal(checkPolishedDictation("好的", "嗯那个好的呀"), null);
 });
+
+test("checkPolishedDictation：防止普通口语绕过保护，覆盖无前缀版本号、数字/符号/金额、否定极性与长句尾部截断", () => {
+  // “是不是”包含“不是”，不是改口，不能放行被篡改的时间与版本号
+  assert.equal(
+    checkPolishedDictation("是不是明天 10:30 发布 v1.1.2", "是不是明天 09:30 发布 v1.1.1"),
+    "literal_changed",
+  );
+  // 无 v 前缀的版本号同样受保护
+  assert.equal(checkPolishedDictation("请安装版本 1.1.2", "请安装版本 1.1.1"), "literal_changed");
+  assert.equal(checkPolishedDictation("请安装版本 1.1.1", "请安装版本 1.1.1"), null);
+  // 普通指令里的“改成”不是口头改口，不能放行大幅截断
+  assert.equal(
+    checkPolishedDictation(
+      "请把背景颜色改成深色",
+      "请把背景颜色改成深色，同时保留通知开关和保存按钮，并在发布前提交测试结果",
+    ),
+    "truncated_output",
+  );
+  // 金额、小数、百分比、负数与重复数字次数受保护
+  assert.equal(checkPolishedDictation("一共付 1.5 元", "一共付 15 元"), "literal_changed");
+  assert.equal(checkPolishedDictation("温度是 5 度", "温度是 -5 度"), "literal_changed");
+  assert.equal(checkPolishedDictation("占比 12.5%", "占比 15.5%"), "literal_changed");
+  assert.equal(
+    checkPolishedDictation("09:30 开会讨论方案", "09:30 和 09:30 两场会议都要准时参加"),
+    "literal_changed",
+  );
+  // 明确改口时，被撤回的旧值允许删掉，但改口后的最终值仍受保护
+  assert.equal(checkPolishedDictation("明天 19:30 发布", "明天 18:30 发布，不对，改成 19:30"), null);
+  assert.equal(checkPolishedDictation("明天 20:30 发布", "明天 18:30 发布，不对，改成 19:30"), "literal_changed");
+  // 否定词极性反转拦截，同义否定词放行
+  assert.equal(
+    checkPolishedDictation("请删除今天上午的所有会议记录", "请不要删除今天上午的所有会议记录"),
+    "polarity_changed",
+  );
+  assert.equal(
+    checkPolishedDictation("别删除今天上午的所有会议记录", "请不要删除今天上午的所有会议记录"),
+    null,
+  );
+  // 长语音末尾完整缺失拦截（即使整体留存率超过 48%）
+  assert.equal(
+    checkPolishedDictation(
+      "今天上午我们先同步一下后端接口的改动情况，数据库索引已经建好了，测试环境也部署完毕",
+      "今天上午我们先同步一下后端接口的改动情况，数据库索引已经建好了，测试环境也部署完毕，另外明天下午三点记得把回滚预案和压测报告发给客户确认",
+    ),
+    "truncated_output",
+  );
+});

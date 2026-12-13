@@ -117,6 +117,13 @@ test("客户端断开时取消请求：交给协议客户端的 signal 跟着断
   assert.equal(requests[0].signal.aborted, true);
 });
 
+test("模型返回空文本时抛出本地化 ModelError，而不是未导入 msg 的 ReferenceError", async () => {
+  const { client } = fakeClient({ text: "   ", problem: null, usage: USAGE });
+  const error = await polisherWith(client).polish("请帮我记录一下", { task: DICTATION }).catch((e) => e);
+  assert.ok(error instanceof ModelError);
+  assert.equal(zh.text(error.problem), "DeepSeek 没有正常结束：empty");
+});
+
 test("回了话但用不了（被截断）：先记账再报分好类的错", async () => {
   const calls = [];
   const problem = msg("model.unfinished", { provider: "DeepSeek", reason: "length" });

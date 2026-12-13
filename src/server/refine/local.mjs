@@ -1,4 +1,4 @@
-import { msg, problemOf } from "../../i18n/index.mjs";
+import { LocalizedError, msg, problemOf } from "../../i18n/index.mjs";
 import { findModel } from "../../models/catalog.mjs";
 import { matchCorrectionsForTranscript } from "../../storage/corrections.mjs";
 import { findPhoneticVocabularyHints } from "../../vocabulary/phonetics.mjs";
@@ -435,6 +435,7 @@ export function createLocalRefiner({
         fastShortPaste = false,
         recallNoteEntities = null,
         interactive = false,
+        checkPolicy = interactive ? "fallback" : "none",
         captureAsrText = false,
       },
     ) {
@@ -571,6 +572,7 @@ export function createLocalRefiner({
         stableVocabulary && stableVocabulary.length > 0 ? orderTermsForPrompt(vocabulary, stableVocabulary) : null;
       const hasStableOverflow = Boolean(fittedStable && fittedStable.length < stableVocabulary.length);
       const preserveDraft = interactive && task.id === "dictate" && transcript.trim() !== "";
+      const validatePolish = (checkPolicy === "fallback" || checkPolicy === "throw") && task.id === "dictate" && transcript.trim() !== "";
       const budget = preserveDraft ? AbortSignal.timeout(polishBudgetFor(transcript)) : null;
       const polishSignal = budget && signal ? AbortSignal.any([signal, budget]) : (budget ?? signal);
       let refined;
@@ -586,7 +588,13 @@ export function createLocalRefiner({
           ...(corrections.length > 0 ? { corrections } : {}),
         });
         polishSignal?.throwIfAborted();
-        if (preserveDraft) fallbackReason = task.polish.check?.(refined.text, transcript);
+        if (validatePolish) {
+          const violation = task.polish.check?.(refined.text, transcript);
+          if (violation) {
+            if (checkPolicy === "throw") throw new LocalizedError(msg("rerun.emptyOrChanged"));
+            fallbackReason = violation;
+          }
+        }
       } catch (error) {
         signal?.throwIfAborted();
         if (!preserveDraft) throw error;

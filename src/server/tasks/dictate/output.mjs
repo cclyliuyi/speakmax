@@ -20,12 +20,24 @@ const SUBSTANTIVE_UNITS = /\p{Script=Han}|[0-9]|[A-Za-z]+/gu;
 const MIN_TRUNCATION_CHECK_UNITS = 16;
 /** 无明确推翻/改口意图时，若润色后有效内容骤降至原文 48% 以下，判定为模型截断并回退原稿 */
 const MIN_RETENTION_RATIO = 0.48;
-/** 专门用于防截断放行的明确改口/推翻信号：排除日常高频的“是不是”“应该是”，免得把截断兜底架空 */
-const TRUNCATION_REPAIR =
-  /不对|说错了?|讲错了?|写错了?|撤回|重来|重新说|改成|换成|前面(?:那个|说的)?(?:不算|先不做|不用|删掉|去掉)|算了[，,、 ]*(?:不要|别|不做了|换|改)|(?<!是)不是[，,、 ]|\b(?:actually|correction|scratch that|never ?mind|i mean|instead|rather)\b/iu;
-const SPOKEN_REPAIR =
-  /不对|不是|改成|应该是|换成|说错|写成|撤回|算了|\b(actually|correction|rather|instead|sorry|i mean|make it)\b/iu;
-const PROTECTED_LITERAL = /(?<![\w.])(?:v\d+(?:\.\d+){1,3}|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)(?!\w|\.\d)/giu;
+/** 长语音尾部缺失检查门槛（实质单元数） */
+const MIN_TAIL_CHECK_UNITS = 36;
+/**
+ * 明确口头改口/推翻信号：
+ * - 排除日常高频的“是不是”“应该是”以及普通指令里的“把 X 改成 Y”，防止把防截断和数字保护架空；
+ * - 复合短语（如“不对，改成”）放在前面，以便按最后一次改口位置切分出“最终保留意图”继续校验。
+ */
+const GENUINE_REPAIR =
+  /(?:不对|不是|算了|前面|刚才|刚刚|还是|不如|应该)[，,、 ]*(?:改成|换成|改为)|不对|说错了?|讲错了?|写错了?|撤回|重来|重新说|前面(?:那个|说的)?(?:不算|先不做|不用|删掉|去掉)|算了[，,、 ]*(?:不要|别|不做了|换|改)|(?<!是)不是[，,、 ]|\b(?:actually|correction|scratch that|never ?mind|i mean|wait no)\b/giu;
+const PROTECTED_LITERAL =
+  /(?<![\w.])(?:v\d+(?:\.\d+){1,3}|\d+\.\d+\.\d+(?:\.\d+)?|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?|\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}\s*月\s*\d{1,2}\s*[日号]|(?<![\w\d.-])-\d+(?:\.\d+)?|\d+(?:\.\d+)?%|(?:[¥$€£]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:元|块钱?|美元|欧元|港币|日元))|\d+\.\d+)(?!\w|\.\d)/giu;
+const BENIGN_NEGATION_IDIOMS =
+  /是不是|要不要|能不能|可不可以|行不行|对不对|好不好|不用谢|不要紧|没关系|没问题|不客气|不好意思|不管|不论|不仅|不但|不只|不过|不然|否则|不得不|不能不/gu;
+const EXPLICIT_PROHIBITION =
+  /(?:请不要|千万不要|千万别|绝对不要|绝对不能|一定不要|一定不能|不要|别把|别删|别关|别发|禁止|切勿|严禁|不可|不能)/u;
+const ANY_NEGATION = /[不别没无非勿禁免]|停止|取消|拒绝|禁止|严禁|\b(?:not|no|never|don't|do not|cannot|can't|avoid|stop)\b/iu;
+const NEGATIVE_NUMBER = /(?<![\w\d.-])-\d+(?:\.\d+)?/g;
+const SPOKEN_MINUS = /负|零下|\b(?:minus|negative)\b/iu;
 
 function substantiveUnitCount(value) {
   const stripped = String(value ?? "")
@@ -36,6 +48,52 @@ function substantiveUnitCount(value) {
     total += /^[A-Za-z]+$/.test(token) ? 2 : 1;
   }
   return total;
+}
+
+function lastRepairEnd(transcript) {
+  let end = -1;
+  for (const match of String(transcript ?? "").matchAll(GENUINE_REPAIR)) {
+    end = match.index + match[0].length;
+  }
+  return end;
+}
+
+function extractProtectedLiterals(value) {
+  const normalized = String(value ?? "").normalize("NFKC").toLowerCase();
+  return (normalized.match(PROTECTED_LITERAL) ?? []).map((raw) =>
+    raw
+      .replace(/\s+/g, "")
+      .replace(/^0(?=\d:)/, "")
+      .replace(/号$/, "日"),
+  );
+}
+
+function countMap(items) {
+  const counts = new Map();
+  for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
+  return counts;
+}
+
+function extractContentTokens(value) {
+  return (
+    String(value ?? "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(FILLER_WORDS, "")
+      .match(/\p{Script=Han}|[a-z0-9]+/gu) ?? []
+  );
+}
+
+function hasDroppedTail(text, transcript) {
+  const spokenTokens = extractContentTokens(transcript);
+  if (spokenTokens.length < MIN_TAIL_CHECK_UNITS) return false;
+  const tail = spokenTokens.slice(-12);
+  const writtenNorm = String(text ?? "").normalize("NFKC").toLowerCase();
+  let matched = 0;
+  for (const token of tail) {
+    if (writtenNorm.includes(token)) matched += 1;
+  }
+  return matched / tail.length < 0.25;
 }
 
 /**
@@ -54,22 +112,49 @@ export function textFromModelOutput(output, transcript = "", { period } = {}) {
   return simplified.replace(period === "drop" ? /(?:。|(?<!\.)\.)$/u : /。$/u, "");
 }
 
-/** 校验整理成品：拦下无故判空、大幅截断，以及篡改明确版本号/时间；口述中有改口时允许模型按最终意图删改。 */
+/** 校验整理成品：拦下无故判空、大幅/尾部截断、否定极性反转，以及篡改时间/版本号/数字金额；明确改口时仅放行被撤回部分。 */
 export function checkPolishedDictation(text, transcript) {
   if (!text.trim()) return ONLY_FILLERS.test(transcript) ? null : "empty_output";
-  if (!TRUNCATION_REPAIR.test(transcript)) {
+
+  const repairEnd = lastRepairEnd(transcript);
+  const hasRepair = repairEnd !== -1;
+
+  if (!hasRepair) {
     const spokenUnits = substantiveUnitCount(transcript);
     if (spokenUnits >= MIN_TRUNCATION_CHECK_UNITS && substantiveUnitCount(text) < spokenUnits * MIN_RETENTION_RATIO) {
       return "truncated_output";
     }
+    if (hasDroppedTail(text, transcript)) {
+      return "truncated_output";
+    }
+    const cleanedTranscript = String(transcript ?? "").replace(BENIGN_NEGATION_IDIOMS, "");
+    if (EXPLICIT_PROHIBITION.test(cleanedTranscript) && !ANY_NEGATION.test(text)) {
+      return "polarity_changed";
+    }
+  } else {
+    // 即使有改口，改口之后的最终意图段若足够长也不能被大幅截断
+    const finalIntent = String(transcript ?? "").slice(repairEnd);
+    const intentUnits = substantiveUnitCount(finalIntent);
+    if (intentUnits >= MIN_TRUNCATION_CHECK_UNITS && substantiveUnitCount(text) < intentUnits * MIN_RETENTION_RATIO) {
+      return "truncated_output";
+    }
   }
-  if (SPOKEN_REPAIR.test(transcript)) return null;
-  const literals = (value) =>
-    (value.normalize("NFKC").toLowerCase().match(PROTECTED_LITERAL) ?? []).map((literal) =>
-      literal.replace(/^0(?=\d:)/, ""),
-    );
-  const spoken = literals(transcript);
-  if (spoken.length === 0) return null;
-  const written = new Set(literals(text));
-  return spoken.some((literal) => !written.has(literal)) ? "literal_changed" : null;
+
+  // 有改口时只校验改口之后的最终片段里的关键字面量，无改口时校验整段；并按出现次数核对
+  const literalScope = hasRepair ? String(transcript ?? "").slice(repairEnd) : String(transcript ?? "");
+  const spoken = extractProtectedLiterals(literalScope);
+  const written = extractProtectedLiterals(text);
+  if (spoken.length > 0) {
+    const spokenCounts = countMap(spoken);
+    const writtenCounts = countMap(written);
+    for (const [literal, count] of spokenCounts) {
+      if ((writtenCounts.get(literal) ?? 0) < count) return "literal_changed";
+    }
+  }
+  if (!hasRepair && !SPOKEN_MINUS.test(transcript)) {
+    const spokenNegs = new Set(String(transcript ?? "").normalize("NFKC").match(NEGATIVE_NUMBER) ?? []);
+    const writtenNegs = String(text ?? "").normalize("NFKC").match(NEGATIVE_NUMBER) ?? [];
+    if (writtenNegs.some((neg) => !spokenNegs.has(neg))) return "literal_changed";
+  }
+  return null;
 }
