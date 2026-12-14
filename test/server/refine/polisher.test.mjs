@@ -58,6 +58,17 @@ test("提示词包含跨句改口覆盖与凌乱口述同类归并规则，且�
   assert.match(POLISH_PROMPT, /例十/);
 });
 
+test("提示词兼顾原词忠实与纠偏豁免：禁止无故近义改写/脑补残词，但不硬编码具体品牌名且保留易错映射优先级", () => {
+  assert.match(POLISH_PROMPT, /近义词替换/);
+  assert.match(POLISH_PROMPT, /残缺.*不要自行脑补/);
+  assert.match(POLISH_PROMPT, /<易错映射>/);
+  assert.doesNotMatch(POLISH_PROMPT, /Typeless|TypeScript/);
+  const withVocab = polishPromptWith(["AlphaTerm", "BetaTerm"]);
+  const vocabBlock = withVocab.slice(POLISH_PROMPT.length);
+  assert.match(vocabBlock, /按词典里该词的写法保留/);
+  assert.match(vocabBlock, /<易错映射>/);
+});
+
 test("原文交给模型，成品照样经过收尾（繁转简、去句末句号）", async () => {
   const { client, requests } = fakeClient({ text: "這個 bug 我看了一下。", problem: null, usage: USAGE });
   const polisher = polisherWith(client);
