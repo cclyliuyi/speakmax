@@ -384,7 +384,7 @@ body[data-view="done"] .tick {
 }
 
 body[data-view="done"] .tick path {
-  animation: draw 380ms var(--ease-out) forwards;
+  animation: draw 200ms var(--ease-out) forwards;
 }
 
 /* ---------- 跨时间语义共振：原位细胶囊 ---------- */

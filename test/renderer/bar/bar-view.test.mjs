@@ -36,6 +36,7 @@ test("回到空闲：刚拿到成品就打个勾；取消了的直接消失；�
 });
 
 test("收尾的样子自己会消失，说话时的样子一直留着", () => {
+  assert.equal(LINGER_MS[View.DONE], 450);
   assert.equal(LINGER_MS[View.DONE] < LINGER_MS[View.NOTICE], true);
   assert.equal(LINGER_MS[View.NOTICE], LINGER_MS[View.ERROR]);
   for (const view of [View.STARTING, View.RECORDING, View.FINISHING, View.HIDDEN]) {

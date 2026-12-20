@@ -118,13 +118,13 @@ test("DONE 打勾期间收到 showMemory 不会取消收尾定时器，打勾结
   assert.equal(doc.body.dataset.view, View.DONE);
   assert.equal(visible, true);
 
-  // 在 900ms 打勾尚未收尾前到达共振结果
+  // 在 450ms 打勾尚未收尾前到达共振结果
   await new Promise((r) => setTimeout(r, 120));
   ui.showMemory({ id: "a1", summary: "notes/arch.md 也有类似讨论 · 展开" });
   assert.equal(doc.body.dataset.view, View.DONE);
 
-  // 等 900ms 打勾定时结束，应自动切换成 memory 胶囊且不再卡在打勾画面
-  await new Promise((r) => setTimeout(r, 950));
+  // 等 450ms 打勾定时结束，应自动切换成 memory 胶囊且不再卡在打勾画面
+  await new Promise((r) => setTimeout(r, 500));
   assert.equal(doc.body.dataset.view, "memory");
   assert.equal(doc.memoryHost.hidden, false);
   assert.ok(captured.at(-1)?.some((r) => r.id === "memory:open"));

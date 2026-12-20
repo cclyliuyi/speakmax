@@ -15,7 +15,7 @@ export const View = Object.freeze({
 
 /** 收尾的样子在屏幕上留多久再消失。说话时的样子不在这里：它们一直留到阶段变了为止 */
 export const LINGER_MS = Object.freeze({
-  [View.DONE]: 900,
+  [View.DONE]: 450,
   [View.NOTICE]: 4_000,
   [View.ERROR]: 4_000,
 });
