@@ -7,7 +7,7 @@
     内置跨时间语义共振、语音口令查笔记、贴字自学习词典与 5 套极客主题。
   </p>
   <p>
-    <a href="https://github.com/cclyliuyi/speakmax"><img src="https://img.shields.io/badge/source-v1.1.1-6366f1?style=flat-square" alt="源码版本 v1.1.1" /></a>
+    <a href="https://github.com/cclyliuyi/speakmax"><img src="https://img.shields.io/badge/source-v1.2.0-6366f1?style=flat-square" alt="源码版本 v1.2.0" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-1e293b?style=flat-square" alt="Windows | macOS" />
   </p>
