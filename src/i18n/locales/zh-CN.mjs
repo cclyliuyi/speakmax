@@ -1005,9 +1005,12 @@ export default {
       none: "此模型不接收词典",
     },
     search: "搜索",
+    filters: { label: "按来源筛选", all: "全部", auto: "自动添加", manual: "手动添加" },
+    autoBadge: "自动",
     count: "{count} 个词",
     // 空的时候：一句说明词典是干什么的（和官网的说法一样）、一个"新词"按钮；导入在标题行
     empty: { title: "还没有词汇", text: "人名与术语，按词典写法输出" },
+    emptyFiltered: { auto: "还没有自动添加的词汇", manual: "还没有手动添加的词汇" },
     noResults: "没有匹配的词",
     loadError: "读不出词典：{reason}",
     editHint: "回车保存 · Esc 放弃",

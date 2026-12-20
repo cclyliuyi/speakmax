@@ -225,7 +225,7 @@ test("local 的两跳只认各自的东西：第一跳不收云端模型，第�
   saveSetting(file, "mode", "local");
   const { modes } = setup();
   assert.match(zh.text((await modes.setTranscriber("gemini")).problem), /qwen3-asr-0\.6b-q8/);
-  assert.match(zh.text((await modes.setPolish("openai/gpt-audio-mini")).problem), /deepseek/);
+  assert.match(zh.text((await modes.setPolish("gemini/gemini-3.6-flash")).problem), /deepseek/);
 });
 
 test("切模式时可以连带那种模式自己的设置：一起换上、一起存（没有 DeepSeek 的 key、直接用自定义服务）", async () => {

@@ -282,3 +282,113 @@ test("recordAffinity：按应用与窗口标题自动累计专有词领域亲和
   vocabulary.remove(["冠状动脉"]);
   assert.equal(openVocabulary(file).affinity().冠状动脉, undefined);
 });
+
+test("autoTerms：手动 add/import 保持纯 { terms } 兼容；learn 新词记入 auto，提权手动词不改变其手动身份，update/remove 同步", () => {
+  const vocabulary = openVocabulary(file);
+  vocabulary.add("ManualOne");
+  vocabulary.importTerms(["ManualTwo"]);
+  assert.deepEqual(vocabulary.autoTerms(), []);
+  assert.deepEqual(stored(), { terms: ["ManualTwo", "ManualOne"] });
+
+  // 自动学习新词记入 auto
+  assert.deepEqual(vocabulary.learn("AutoOne"), { term: "AutoOne", action: "added" });
+  assert.deepEqual(vocabulary.autoTerms(), ["AutoOne"]);
+  assert.deepEqual(openVocabulary(file).autoTerms(), ["AutoOne"]);
+
+  // 对手动词调用 learn 提权：保留其手动身份，stableTerms 前缀不动
+  const stableBefore = vocabulary.stableTerms();
+  assert.deepEqual(vocabulary.learn("ManualOne"), { term: "ManualOne", action: "promoted" });
+  assert.deepEqual(vocabulary.autoTerms(), ["AutoOne"]);
+  assert.deepEqual(vocabulary.stableTerms(), stableBefore);
+
+  // 对 auto 词执行手动 update：仍同步更新 auto 键与写法（不丢弃或转正手动）
+  vocabulary.update("AutoOne", "AutoRenamed");
+  assert.deepEqual(vocabulary.autoTerms(), ["AutoRenamed"]);
+
+  // 重新导入同名手动词或删除时清除 auto 标记
+  vocabulary.remove(["AutoRenamed"]);
+  assert.deepEqual(vocabulary.autoTerms(), []);
+  assert.equal(stored().auto, undefined);
+});
+
+test("stageCandidate：普通中文同音词按 audioId 去重累计 2 次转正入 auto，超过 30 天过期自动清理", () => {
+  const vocabulary = openVocabulary(file);
+  const day0 = Date.parse("2026-12-01T00:00:00.000Z");
+  const day1 = Date.parse("2026-12-02T00:00:00.000Z");
+  const day40 = Date.parse("2027-01-10T00:00:00.000Z");
+
+  // 首次命中仅进入观察池，不进 terms()
+  assert.deepEqual(vocabulary.stageCandidate("次世代", { audioId: "a1", from: "次时代", now: day0 }), {
+    term: "次世代",
+    action: "staged",
+    count: 1,
+  });
+  assert.deepEqual(vocabulary.terms(), []);
+  assert.equal(vocabulary.candidates().length, 1);
+
+  // 同一 audioId 重复调用不累加
+  assert.deepEqual(vocabulary.stageCandidate("次世代", { audioId: "a1", from: "次时代", now: day0 }), {
+    term: "次世代",
+    action: "staged",
+    count: 1,
+  });
+  assert.deepEqual(vocabulary.terms(), []);
+
+  // 第 2 次不同会话命中自动转正，并移出观察池进入 autoTerms 与 stableTerms
+  assert.deepEqual(vocabulary.stageCandidate("次世代", { audioId: "a2", from: "次时代", now: day1 }), {
+    term: "次世代",
+    action: "added",
+    count: 2,
+    from: "次时代",
+  });
+  assert.deepEqual(vocabulary.terms(), ["次世代"]);
+  assert.deepEqual(vocabulary.autoTerms(), ["次世代"]);
+  assert.deepEqual(vocabulary.stableTerms(), ["次世代"]);
+  assert.deepEqual(vocabulary.candidates(), []);
+
+  // 另一个词超过 30 天未再命中，会被过期淘汰并重新计数为 1
+  assert.deepEqual(vocabulary.stageCandidate("吸波体", { audioId: "b1", from: "细胞", now: day0 }), {
+    term: "吸波体",
+    action: "staged",
+    count: 1,
+  });
+  assert.deepEqual(openVocabulary(file).stageCandidate("吸波体", { audioId: "b2", from: "细胞", now: day40 }), {
+    term: "吸波体",
+    action: "staged",
+    count: 1,
+  });
+  assert.deepEqual(openVocabulary(file).terms(), ["次世代"]);
+
+  // 已在词典中且排在后面的手动词：调用 stageCandidate 时无需二次观察，直接提权并保持手动身份
+  vocabulary.add("电流元");
+  vocabulary.add("前导词");
+  assert.deepEqual(vocabulary.terms()[0], "前导词");
+  assert.deepEqual(vocabulary.stageCandidate("电流元", { audioId: "p1", from: "电路元", now: day40 }), {
+    term: "电流元",
+    action: "promoted",
+    count: 2,
+  });
+  assert.equal(vocabulary.terms()[0], "电流元");
+  assert.equal(vocabulary.autoTerms().includes("电流元"), false);
+
+  // candidates() 读取时即过滤已超过 30 天的过期项（无需等下一次 stageCandidate）
+  vocabulary.stageCandidate("偶极子", { audioId: "exp-1", from: "偶吉子", now: day0 });
+  assert.equal(
+    openVocabulary(file)
+      .candidates(day40)
+      .some((c) => c.term === "偶极子"),
+    false,
+  );
+
+  // 自定义 threshold > 5 时，跨重新读取仍保留足够 audioIds 做去重（不被硬编码 .slice(-5) 截断）
+  for (let i = 1; i <= 6; i += 1) {
+    assert.deepEqual(
+      openVocabulary(file).stageCandidate("谐振器", { audioId: `a${i}`, from: "鞋阵器", now: day40, threshold: 7 }),
+      { term: "谐振器", action: "staged", count: i },
+    );
+  }
+  assert.deepEqual(
+    openVocabulary(file).stageCandidate("谐振器", { audioId: "a1", from: "鞋阵器", now: day40, threshold: 7 }),
+    { term: "谐振器", action: "staged", count: 6 },
+  );
+});

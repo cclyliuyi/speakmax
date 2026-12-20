@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  areAcousticallySimilar,
   crossLingualSkeleton,
   englishPhoneticCode,
+  findDroppedAcousticSpanInAsr,
   findPhoneticVocabularyHints,
   fuzzyPinyin,
+  isCommonEverydayCjkTerm,
+  isMandarinPinyinSyllable,
   toPinyinSyllables,
 } from "../../src/vocabulary/phonetics.mjs";
 
@@ -68,9 +72,7 @@ describe("phonetic skeleton and fuzzy homophone recall", () => {
     assert.deepEqual(findPhoneticVocabularyHints("接入西里康弗洛接口", ["SiliconFlow"]), [
       { span: "西里康弗洛", term: "SiliconFlow" },
     ]);
-    assert.deepEqual(findPhoneticVocabularyHints("看下 loger 输出", ["Logger"]), [
-      { span: "loger", term: "Logger" },
-    ]);
+    assert.deepEqual(findPhoneticVocabularyHints("看下 loger 输出", ["Logger"]), [{ span: "loger", term: "Logger" }]);
     assert.deepEqual(findPhoneticVocabularyHints("用 got hub 提个 PR", ["GitHub"]), [
       { span: "got hub", term: "GitHub" },
     ]);
@@ -170,5 +172,120 @@ describe("phonetic skeleton and fuzzy homophone recall", () => {
       }),
       [{ span: "章伟", term: "张伟" }],
     );
+  });
+
+  it("verifies acoustic similarity across CJK homophones/near-sounds, English spellings, and transliterations", () => {
+    const positives = [
+      ["第二条", "第二跳"],
+      ["对张", "对账"],
+      ["次时代", "次世代"],
+      ["语意", "语义"],
+      ["潍坊科技", "纬方科技"],
+      ["锂的保原子", "里德堡原子"],
+      ["自适应弱词", "自适应热词"],
+      ["弱词", "热词"],
+      ["电路元", "电流元"],
+      ["快化", "快环"],
+      ["新店", "星链"],
+      ["完美", "完备"],
+      ["闪烁", "散射"],
+      ["提炼解耦", "级联解耦"],
+      ["细胞", "吸波体"],
+      ["get hub", "GitHub"],
+      ["Githb", "GitHub"],
+      ["typelease", "typeless"],
+      ["EchoDie", "EchoDyne"],
+      ["BigMax", "SpeakMax"],
+      ["COM64", "QAM64"],
+      ["K metal", "Kymeta"],
+      ["Leo", "Neon"],
+      ["Agent.md", "Agents.md"],
+      ["奈构", "LIGO"],
+      ["瑞艾克特", "React"],
+      ["卡本", "Carbon"],
+      ["安索皮克", "Anthropic"],
+    ];
+    for (const [from, to] of positives) {
+      assert.equal(areAcousticallySimilar(from, to), true, `expected similar: "${from}" ↔ "${to}"`);
+    }
+
+    const negatives = [
+      ["有一个东西", "有一个情况"],
+      ["是电流分布", "在天线结构上显示"],
+      ["写得", "润得"],
+      ["检查了", "继续"],
+      ["批量", "让别的AI"],
+      ["吧", "到云端"],
+      ["让 ChatGPT 去看看", "处理"],
+      ["Terrance Tao", "王虹"],
+      ["Whisper", "Transcribe"],
+      ["Banana", "Blender"],
+      ["Figma", "Fable"],
+      // 对抗性审查回归用例：严禁仅靠同声母或 4 字词单字异音误放行
+      ["设计", "收集"],
+      ["代码", "大米"],
+      ["开发", "客户"],
+      ["北京", "本机"],
+      ["东西", "大学"],
+      ["检查", "教程"],
+      ["修改", "效果"],
+      ["测试", "参数"],
+      ["发布", "分辨"],
+      ["王虹", "汪浩"],
+      ["张伟", "周武"],
+      ["星链", "心理"],
+      ["人工智能", "人工智障"],
+      ["深度学习", "深度学渣"],
+      ["开头", "code"],
+      ["星链", "星链系"],
+      ["写得", "写得好"],
+      ["测试", "测试版"],
+      ["做饭", "则范"],
+      ["工作", "公则"],
+      ["苹果", "评估"],
+    ];
+    for (const [from, to] of negatives) {
+      assert.equal(areAcousticallySimilar(from, to), false, `expected dissimilar: "${from}" ↔ "${to}"`);
+    }
+    assert.equal(areAcousticallySimilar("闪烁", "散射"), true);
+    assert.equal(isMandarinPinyinSyllable("shuo"), true);
+    assert.equal(isMandarinPinyinSyllable("vite"), false);
+  });
+
+  it("finds dropped acoustic spans in first-hop asrText when second-hop polish dropped a misheard term", () => {
+    assert.equal(
+      findDroppedAcousticSpanInAsr("里面也要谈到洛特定理的发明时间", "里面也要谈到发明时间", "诺特定理"),
+      "洛特定理",
+    );
+    // 一跳已经识别对了（纯二跳漏词 polish_drop），不归因到一跳听错
+    assert.equal(findDroppedAcousticSpanInAsr("帮我检查一下 Gemini 配置", "帮我检查一下配置", "Gemini"), null);
+    // 一跳与二跳对应位置都没多出残片（用户事后补词）
+    assert.equal(findDroppedAcousticSpanInAsr("有问题的话先搁置", "有问题的话先搁置", "严重"), null);
+  });
+
+  it("identifies common everyday Chinese words and chapter counters while preserving domain terms", () => {
+    for (const common of [
+      "处理",
+      "继续",
+      "生成",
+      "审查",
+      "情况",
+      "页面",
+      "部署",
+      "研究",
+      "升级",
+      "删除",
+      "完美",
+      "老是",
+      "一个",
+      "第九章",
+      "每章",
+      "那几章",
+    ]) {
+      assert.equal(isCommonEverydayCjkTerm(common), true, `expected common word: ${common}`);
+    }
+    for (const domain of ["吸波体", "电流元", "第二跳", "级联解耦", "里德堡原子", "张伟"]) {
+      assert.equal(isCommonEverydayCjkTerm(domain), false, `expected domain term: ${domain}`);
+    }
   });
 });

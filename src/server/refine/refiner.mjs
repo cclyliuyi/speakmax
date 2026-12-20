@@ -111,7 +111,8 @@ export function createRefiner({
         corrections = [],
       },
     ) {
-      const fittedTerms = orderTermsForPrompt(vocabulary, stableVocabulary, PROMPT_VOCABULARY);
+      const vocabSupport = client.vocabularySupport ?? PROMPT_VOCABULARY;
+      const fittedTerms = orderTermsForPrompt(vocabulary, stableVocabulary, vocabSupport);
       const systemPrompt = task.native.system(fittedTerms);
       const reminder = task.native.reminderWithContext
         ? task.native.reminderWithContext(context, corrections)
@@ -131,6 +132,7 @@ export function createRefiner({
               ...input,
               systemPrompt,
               reminder,
+              vocabulary: fittedTerms,
               signal: withTimeout(signal),
             }),
           );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { limitDetail, limitText, matchTerms } from "../../../src/renderer/hub/vocabulary.mjs";
+import { filterTermsBySource, limitDetail, limitText, matchTerms } from "../../../src/renderer/hub/vocabulary.mjs";
 import { t } from "../../../src/renderer/shared/i18n.mjs";
 
 test("词典页的搜索：大小写、全角半角不论，包含就算；空的搜索全给", () => {
@@ -27,4 +27,12 @@ test("全部的上限悬停时看：个数、总字数、单个词的长度各�
   );
   assert.equal(limitDetail({ kind: "hotwords", maxTerms: 2000, maxChars: null }), "");
   assert.equal(limitDetail(null), "");
+});
+
+test("词典页按来源筛选：支持全部、自动添加、手动添加（大小写与全半角不论）", () => {
+  const terms = ["LIGO", "Claude Code", "里德堡原子", "GitHub"];
+  const autoTerms = ["ligo", "里德堡原子"];
+  assert.deepEqual(filterTermsBySource(terms, autoTerms, "all"), terms);
+  assert.deepEqual(filterTermsBySource(terms, autoTerms, "auto"), ["LIGO", "里德堡原子"]);
+  assert.deepEqual(filterTermsBySource(terms, autoTerms, "manual"), ["Claude Code", "GitHub"]);
 });

@@ -2,6 +2,7 @@ import { MAX_TERMS, termKey } from "../../vocabulary/terms.mjs";
 import { $, brand, h, platformName, svg } from "../shared/dom.mjs";
 import { t } from "../shared/i18n.mjs";
 import { describeError } from "../shared/setup-text.mjs";
+import { slidingIndicators } from "./indicators.mjs";
 import { toast } from "./toast.mjs";
 
 // 侧栏"词典"一页。结构照原版的词典页（targets/typeless/_work/ui-reference/typeless-dictionary.png）：
@@ -19,6 +20,13 @@ export const matchTerms = (terms, query) => {
   const wanted = termKey(query.trim());
   return wanted === "" ? terms : terms.filter((term) => termKey(term).includes(wanted));
 };
+
+/** 按词条来源筛选：all（全部）、auto（自动添加）、manual（手动添加），大小写与全半角不论 */
+export function filterTermsBySource(terms, autoTerms = [], source = "all") {
+  if (source === "all" || !Array.isArray(terms)) return Array.isArray(terms) ? [...terms] : [];
+  const autoKeys = new Set((autoTerms ?? []).map((term) => termKey(term)));
+  return terms.filter((term) => (source === "auto" ? autoKeys.has(termKey(term)) : !autoKeys.has(termKey(term))));
+}
 
 /** 有这个上限（主进程把"不限"写成 null） */
 const limited = (value) => value !== null && value !== undefined;
@@ -72,8 +80,10 @@ const whereOf = (platform) =>
   platform === "local" ? t("plaza.via.local") : platformName({ id: platform, name: platform });
 
 export function createVocabulary() {
-  /** 主进程给的：{ terms, problem, file, limits, support, current } */
+  /** 主进程给的：{ terms, autoTerms, problem, file, limits, support, current } */
   let data = null;
+  /** 来源筛选：all / auto / manual */
+  let filter = "all";
   /** 勾上的词（原样的写法） */
   const selected = new Set();
   /** 正在格子里改的那个词；没在改是 null */
@@ -87,10 +97,40 @@ export function createVocabulary() {
   /** 改词时来了新内容：先不动词格，改完再画 */
   let deferred = false;
 
+  const page = document.querySelector('.page[data-route="vocabulary"]');
+  const indicators = slidingIndicators(page);
+  const filterHost = $("vocabulary-filter");
   const dialog = $("vocabulary-dialog");
   const confirmButton = $("vocabulary-dialog-confirm");
   const composer = $("vocabulary-composer");
   const composerInput = $("vocabulary-composer-input");
+
+  function setFilter(next) {
+    filter = next;
+    for (const segment of filterHost.querySelectorAll(".segment")) {
+      segment.setAttribute("aria-checked", String(segment.dataset.filter === next));
+    }
+    indicators.place();
+  }
+
+  filterHost.append(
+    ...["all", "auto", "manual"].map((id) =>
+      h("button", {
+        type: "button",
+        class: "segment",
+        role: "radio",
+        "aria-checked": String(id === filter),
+        "data-filter": id,
+        text: t(`vocabulary.filters.${id}`),
+        onclick: () => {
+          if (filter === id) return;
+          selected.clear();
+          setFilter(id);
+          if (data) renderTerms();
+        },
+      }),
+    ),
+  );
 
   async function reload() {
     let next;
@@ -183,10 +223,13 @@ export function createVocabulary() {
   function renderTerms() {
     deferred = false;
     const query = $("vocabulary-search").value;
-    const shown = matchTerms(data.terms, query);
+    const autoTerms = data.autoTerms ?? [];
+    const autoKeys = new Set(autoTerms.map((term) => termKey(term)));
+    const scoped = filterTermsBySource(data.terms, autoTerms, filter);
+    const shown = matchTerms(scoped, query);
     // 文件读不出时没有可数的；一个词都没有时下面有空的说明，不写"0 个词"
     $("vocabulary-count").textContent =
-      data.problem || data.terms.length === 0 ? "" : t("vocabulary.count", { count: data.terms.length });
+      data.problem || data.terms.length === 0 ? "" : t("vocabulary.count", { count: shown.length });
     const empty = data.problem === null && shown.length === 0;
     const hasTerms = data.terms.length > 0;
     // 一个词都没有时：标题行的"新词"和搜索那一行先收起来，屏上只有空状态里那一个"新词"（一屏只放一个主按钮），
@@ -196,17 +239,26 @@ export function createVocabulary() {
     $("vocabulary-search").closest(".toolbar").hidden = first;
     $("vocabulary-empty").hidden = !empty;
     $("vocabulary-empty").dataset.kind = hasTerms ? "search" : "first";
-    $("vocabulary-empty-title").textContent = hasTerms ? t("vocabulary.noResults") : t("vocabulary.empty.title");
+    $("vocabulary-empty-title").textContent = !hasTerms
+      ? t("vocabulary.empty.title")
+      : query.trim() === "" && filter !== "all"
+        ? t(`vocabulary.emptyFiltered.${filter}`)
+        : t("vocabulary.noResults");
     $("vocabulary-empty-text").hidden = hasTerms;
     $("vocabulary-empty-add").hidden = hasTerms;
     const grid = $("vocabulary-grid");
     // 重画前焦点在哪个词的哪个按钮上，画完放回去（键盘操作不会掉到页面最前面）
     const focused = grid.contains(document.activeElement) ? document.activeElement.dataset.focus : undefined;
     grid.toggleAttribute("data-selecting", selected.size > 0);
-    grid.replaceChildren(...shown.map((term) => (term === editing ? editCard(term) : termCard(term))));
+    grid.replaceChildren(
+      ...shown.map((term) =>
+        term === editing ? editCard(term) : termCard(term, { isAuto: autoKeys.has(termKey(term)) }),
+      ),
+    );
     if (focused) grid.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
     fresh = null;
     renderSelection(shown);
+    if (!first && !page.hidden) indicators.place();
   }
 
   /** 一个词都没有时搜索那一行和标题行的"新词"都收起了，只剩空状态里的"新词" */
@@ -225,7 +277,7 @@ export function createVocabulary() {
   }
 
   /** 编辑、删除、多选的勾：平时藏着，鼠标移上去、焦点在格子里才出来；已经在多选时只剩勾 */
-  function termCard(term) {
+  function termCard(term, { isAuto = false } = {}) {
     const checked = selected.has(term);
     const tool = (name, icon, onclick) =>
       h(
@@ -249,6 +301,7 @@ export function createVocabulary() {
         // 已经在多选时，点哪里都是勾选
         onclick: () => selected.size > 0 && toggle(term),
       }),
+      isAuto && filter === "all" ? h("span", { class: "vocab-term-badge", text: t("vocabulary.autoBadge") }) : null,
       h(
         "span",
         { class: "vocab-term-tools" },
@@ -286,7 +339,8 @@ export function createVocabulary() {
     if (deferred || !card.isConnected) {
       renderTerms();
     } else {
-      card.replaceWith(termCard(term));
+      const isAuto = (data?.autoTerms ?? []).some((each) => termKey(each) === termKey(term));
+      card.replaceWith(termCard(term, { isAuto }));
       fresh = null;
     }
     if (focus)
@@ -323,7 +377,12 @@ export function createVocabulary() {
         const updated = await window.speakmax.updateTerm(term, value);
         if (selected.delete(term)) selected.add(updated);
         // 先在本地改好、记成已画：接着的重读和这一样，就不会整片重画（那会吞掉他正在点的下一下）
-        data = { ...data, terms: data.terms.map((each) => (each === term ? updated : each)) };
+        const nextAutoTerms = (data.autoTerms ?? []).map((each) => (termKey(each) === termKey(term) ? updated : each));
+        data = {
+          ...data,
+          terms: data.terms.map((each) => (each === term ? updated : each)),
+          autoTerms: nextAutoTerms,
+        };
         drawn = JSON.stringify(data);
         fresh = updated;
         endEdit(card, updated, { focus: fromKeyboard });
@@ -402,6 +461,10 @@ export function createVocabulary() {
       composerInput.value = "";
       fresh = added;
       $("vocabulary-search").value = "";
+      if (filter === "auto") {
+        selected.clear();
+        setFilter("all");
+      }
       toast(t("vocabulary.toast.added", { term: added }));
       await reload();
       composerInput.focus();
@@ -530,7 +593,14 @@ export function createVocabulary() {
       problem: count > preview.room ? t("vocabulary.tooMany", { max: MAX_TERMS, room: preview.room, count }) : null,
       confirm: t("vocabulary.dialogs.import.confirm", { count }),
       disabled: count === 0,
-      run: async () => t("vocabulary.toast.imported", { count: await window.speakmax.importTerms(preview.terms) }),
+      run: async () => {
+        const added = await window.speakmax.importTerms(preview.terms);
+        if (added > 0 && filter === "auto") {
+          selected.clear();
+          setFilter("all");
+        }
+        return t("vocabulary.toast.imported", { count: added });
+      },
     });
   }
 
@@ -549,6 +619,10 @@ export function createVocabulary() {
 
   return {
     /** 切到这一页时重读：命令行、手改文件、换了识别方式都可能让它变了 */
-    shown: reload,
+    async shown() {
+      await reload();
+      indicators.reset();
+      indicators.place();
+    },
   };
 }

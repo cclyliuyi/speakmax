@@ -50,9 +50,9 @@ import { findVendor, VENDORS } from "../server/vendors.mjs";
 import { adoptAppKeys } from "../storage/app-keys.mjs";
 import { openCorrections } from "../storage/corrections.mjs";
 import { openHistory } from "../storage/history.mjs";
-import { openQualityLog } from "../storage/quality.mjs";
 import { migrateLegacyData, migrateLegacySettings } from "../storage/legacy.mjs";
 import { ensureHome, installedHomeOf, keyFile, oldAppKeyFile, resolvePaths } from "../storage/paths.mjs";
+import { openQualityLog } from "../storage/quality.mjs";
 import {
   ACCELERATIONS,
   LOCAL_MODEL_MEMORY,
@@ -1207,7 +1207,8 @@ async function main() {
   function currentRouteLabel() {
     const r = service?.route ?? ROUTE;
     if (!r) return null;
-    if (r.mode === "local") return `local:${r.transcriber ?? "?"}->${r.polish?.vendor ?? "?"}/${r.polish?.model ?? "?"}`;
+    if (r.mode === "local")
+      return `local:${r.transcriber ?? "?"}->${r.polish?.vendor ?? "?"}/${r.polish?.model ?? "?"}`;
     if (r.mode === "private") return `private:${r.transcriber ?? "?"}`;
     if (r.mode === "native") return `native:${r.model?.provider ?? "?"}/${r.model?.model ?? "?"}`;
     return String(r.mode ?? "unknown");
@@ -1609,9 +1610,11 @@ async function main() {
   handle("vocabulary:get", () => {
     // 文件坏了不抛：页面照实说是哪个文件、为什么，听写照常（不带词典，服务端记一条警告）
     let terms = [];
+    let autoTerms = [];
     let problem = null;
     try {
       terms = vocabulary.terms();
+      autoTerms = vocabulary.autoTerms();
     } catch (error) {
       if (!(error instanceof LocalizedError)) throw error;
       problem = error.problem;
@@ -1619,6 +1622,7 @@ async function main() {
     const route = service?.route ?? ROUTE;
     return {
       terms,
+      autoTerms,
       problem,
       file: PATHS.vocabularyFile,
       limits: { maxTerms: MAX_TERMS, maxTermLength: MAX_TERM_LENGTH },

@@ -1179,10 +1179,21 @@ export default {
       "none": "此模型不接收詞典"
     },
     "search": "搜尋",
+    "filters": {
+      "label": "按來源篩選",
+      "all": "全部",
+      "auto": "自動新增",
+      "manual": "手動新增"
+    },
+    "autoBadge": "自動",
     "count": "{count} 個詞",
     "empty": {
       "title": "還沒有詞彙",
       "text": "人名與術語，按詞典寫法輸出"
+    },
+    "emptyFiltered": {
+      "auto": "還沒有自動新增的詞彙",
+      "manual": "還沒有手動新增的詞彙"
     },
     "noResults": "沒有匹配的詞",
     "loadError": "讀不出詞典：{reason}",

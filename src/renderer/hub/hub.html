@@ -468,12 +468,15 @@
             <div class="vocab-support" id="vocabulary-support-list"></div>
           </div>
           <p class="problem load-error" id="vocabulary-error" role="alert" hidden></p>
-          <!-- 搜索、个数；右边是全部模型的浮层 -->
+          <!-- 搜索、来源筛选、个数；右边是全部模型的浮层 -->
           <div class="toolbar">
             <search class="search">
               <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
               <input class="input" id="vocabulary-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="vocabulary.search" data-i18n-aria-label="vocabulary.search" />
             </search>
+            <div class="segmented" id="vocabulary-filter" role="radiogroup" data-indicator="vocabulary-filter" data-i18n-aria-label="vocabulary.filters.label">
+              <span class="indicator" aria-hidden="true"></span>
+            </div>
             <p class="toolbar-count" id="vocabulary-count"></p>
             <button type="button" class="picker-trigger" id="vocabulary-support-trigger" popovertarget="vocabulary-support" aria-haspopup="dialog" aria-expanded="false">
               <span data-i18n="vocabulary.supportTrigger">Supported models</span>

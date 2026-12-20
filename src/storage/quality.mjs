@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { hasImeApostrophePinyin } from "../vocabulary/learn.mjs";
+import { hasImeApostrophePinyin, stripUiNoiseSuffix } from "../vocabulary/learn.mjs";
 import { fuzzyPinyin, toPinyinSyllables } from "../vocabulary/phonetics.mjs";
 import { replaceFile } from "./vocabulary.mjs";
 
@@ -38,9 +38,7 @@ function stripIgnored(text) {
     placeholders.push(match);
     return token;
   });
-  return guarded
-    .replace(PUNCT_OR_SPACE, "")
-    .replace(/\uE000(\d+)\uE001/g, (_, idx) => placeholders[Number(idx)]);
+  return guarded.replace(PUNCT_OR_SPACE, "").replace(/\uE000(\d+)\uE001/g, (_, idx) => placeholders[Number(idx)]);
 }
 const normForSearch = (text) => stripIgnored(String(text ?? "").normalize("NFKC")).toLowerCase();
 
@@ -247,7 +245,7 @@ export function extractAnchoredSegment(beforeText, currentText, afterText = "") 
     if (tailPos !== -1) regionEnd = tailPos;
   }
 
-  return current.slice(regionStart, regionEnd).trim();
+  return stripUiNoiseSuffix(current.slice(regionStart, regionEnd)).trim();
 }
 
 /**
@@ -317,10 +315,7 @@ function isChineseHomophoneEdit(fromText, toText) {
     } else if (ff[0] && ff[0] === ft[0]) {
       // 同声母近音（如 lu/liu、hua/huan）
       close += 1;
-    } else if (
-      (ff.startsWith("l") && ft.startsWith("n")) ||
-      (ff.startsWith("n") && ft.startsWith("l"))
-    ) {
+    } else if ((ff.startsWith("l") && ft.startsWith("n")) || (ff.startsWith("n") && ft.startsWith("l"))) {
       close += 1;
     }
   }

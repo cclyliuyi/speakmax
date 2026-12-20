@@ -5,7 +5,7 @@ import { ModelError } from "../../../src/server/providers/errors.mjs";
 import { createModelRefiner, createRefiner, generateClean } from "../../../src/server/refine/refiner.mjs";
 import { nativePromptWith, SYSTEM_PROMPT, TASK_REMINDER } from "../../../src/server/tasks/dictate/prompt.mjs";
 import { findTask } from "../../../src/server/tasks/index.mjs";
-import { PROMPT_VOCABULARY } from "../../../src/vocabulary/support.mjs";
+import { PROMPT_VOCABULARY, vocabularySupport } from "../../../src/vocabulary/support.mjs";
 
 /** 流水线不认任务的名字，测的时候拿语音输入这件事跑 */
 const DICTATION = findTask("dictate").bind({});
@@ -448,4 +448,16 @@ test("直出链路带上易错映射时只进 reminder，systemPrompt 保持不�
   assert.match(request.reminder, /章伟 → 张伟/);
   assert.match(request.reminder, /K metal → Kymeta/);
   assert.ok(request.reminder.endsWith(TASK_REMINDER));
+});
+
+test("适配器自带 vocabularySupport 时按它的上限挑词并把词表透传给 generate", async () => {
+  const client = fakeClient(["好的"]);
+  client.vocabularySupport = vocabularySupport("hotwords", { maxTerms: 2 });
+  const { refiner } = refinerWith(client, { audioTypes: ["audio/webm"] });
+  await refiner.refine(Buffer.from("rec"), {
+    task: DICTATION,
+    mimeType: "audio/webm",
+    vocabulary: ["SpeakMax", "Gemini", "多余的词"],
+  });
+  assert.deepEqual(client.calls[0].vocabulary, ["SpeakMax", "Gemini"]);
 });

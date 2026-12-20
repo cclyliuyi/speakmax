@@ -53,13 +53,7 @@ describe("quality tracking and error categorization", () => {
 
     // 改末尾句号为逗号再续写新句：仍应识别为续写而非 ASR 漏词
     assert.equal(
-      locateObservedEdit(
-        "",
-        "这个方案整体不错。",
-        "这个方案整体不错，顺便看下日志",
-        "",
-        "这个方案整体不错",
-      ),
+      locateObservedEdit("", "这个方案整体不错。", "这个方案整体不错，顺便看下日志", "", "这个方案整体不错"),
       null,
     );
 
@@ -77,6 +71,18 @@ describe("quality tracking and error categorization", () => {
 
     // 拼音中间态不结算
     assert.equal(locateObservedEdit("", "用 Leo 写的", "用 ni'ao 写的", "", "用 Leo 写的"), null);
+
+    // 聊天软件失焦时读到的 UI 时间戳/按钮脏后缀（含对象占位符 \uFFFC）会被剥离，避免污染字词准确率
+    assert.equal(
+      locateObservedEdit(
+        "",
+        "有问题的话可以先搁置",
+        "有严重问题的话可以先搁置\n11:44 AM\nCopy message\nThinking\n\uFFFC\nLatest response",
+        "",
+        "有问题的话可以先搁置",
+      ),
+      "有严重问题的话可以先搁置",
+    );
   });
 
   it("attributes edits to asr, polish_drop, polish_alter, polish_extra, and both, and classifies word categories", () => {

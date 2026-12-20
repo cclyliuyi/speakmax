@@ -604,6 +604,21 @@ const PINYIN_ANCHORS = Object.freeze([
   ["zuo", "作"],
 ]);
 
+const PINYIN_SYLLABLE_SET = new Set(PINYIN_ANCHORS.map(([py]) => py));
+
+/**
+ * 判断纯小写 ASCII 串是否为合法普通话无声调音节（复用 PINYIN_ANCHORS 单一真相源）。
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isMandarinPinyinSyllable(text) {
+  return PINYIN_SYLLABLE_SET.has(
+    String(text ?? "")
+      .trim()
+      .toLowerCase(),
+  );
+}
+
 /** 超出最后一个汉语拼音桶（zuo）之后的罕见和制汉字上界 */
 const PINYIN_UPPER_EXCL = "瓧";
 const pinyinCache = new Map();
@@ -996,18 +1011,126 @@ export function parseTranscriptStructure(transcript) {
 // 2 字中文同音词典召回时的常见高频词保护表：无历史确认纠错且无上下文证据时，
 // 绝不把原文里原本通顺的高频中文词（如“设计”“开发”“测试”）改写为同音词典词（如“涉及/射击”）。
 const COMMON_HAN_TWO_CHAR = new Set([
-  "设计", "开发", "测试", "项目", "产品", "功能", "系统", "文件", "数据", "接口",
-  "版本", "服务", "用户", "客户", "会议", "记录", "通知", "方案", "计划", "进度",
-  "效果", "内容", "结果", "情况", "需求", "流程", "结构", "逻辑", "方式", "方法",
-  "原因", "目的", "目标", "规则", "标准", "平台", "工具", "页面", "界面", "按钮",
-  "状态", "配置", "参数", "环境", "架构", "模块", "组件", "代码", "脚本", "模型",
-  "引擎", "策略", "机制", "指标", "统计", "分析", "报告", "建议", "意见", "反馈",
-  "讨论", "确认", "处理", "优化", "修复", "改进", "提升", "调整", "更新", "发布",
-  "上线", "部署", "监控", "排查", "定位", "解决", "验证", "回归", "覆盖", "保护",
-  "限制", "过滤", "排序", "匹配", "检索", "召回", "索引", "缓存", "队列", "并发",
-  "串行", "异步", "同步", "离线", "本地", "云端", "隐私", "安全", "权限", "账号",
-  "密钥", "问题", "时间", "工作", "团队", "任务", "文档", "消息", "信息", "网络",
-  "地址", "路径", "目录", "窗口", "应用", "程序", "软件", "硬件", "内存", "磁盘",
+  "设计",
+  "开发",
+  "测试",
+  "项目",
+  "产品",
+  "功能",
+  "系统",
+  "文件",
+  "数据",
+  "接口",
+  "版本",
+  "服务",
+  "用户",
+  "客户",
+  "会议",
+  "记录",
+  "通知",
+  "方案",
+  "计划",
+  "进度",
+  "效果",
+  "内容",
+  "结果",
+  "情况",
+  "需求",
+  "流程",
+  "结构",
+  "逻辑",
+  "方式",
+  "方法",
+  "原因",
+  "目的",
+  "目标",
+  "规则",
+  "标准",
+  "平台",
+  "工具",
+  "页面",
+  "界面",
+  "按钮",
+  "状态",
+  "配置",
+  "参数",
+  "环境",
+  "架构",
+  "模块",
+  "组件",
+  "代码",
+  "脚本",
+  "模型",
+  "引擎",
+  "策略",
+  "机制",
+  "指标",
+  "统计",
+  "分析",
+  "报告",
+  "建议",
+  "意见",
+  "反馈",
+  "讨论",
+  "确认",
+  "处理",
+  "优化",
+  "修复",
+  "改进",
+  "提升",
+  "调整",
+  "更新",
+  "发布",
+  "上线",
+  "部署",
+  "监控",
+  "排查",
+  "定位",
+  "解决",
+  "验证",
+  "回归",
+  "覆盖",
+  "保护",
+  "限制",
+  "过滤",
+  "排序",
+  "匹配",
+  "检索",
+  "召回",
+  "索引",
+  "缓存",
+  "队列",
+  "并发",
+  "串行",
+  "异步",
+  "同步",
+  "离线",
+  "本地",
+  "云端",
+  "隐私",
+  "安全",
+  "权限",
+  "账号",
+  "密钥",
+  "问题",
+  "时间",
+  "工作",
+  "团队",
+  "任务",
+  "文档",
+  "消息",
+  "信息",
+  "网络",
+  "地址",
+  "路径",
+  "目录",
+  "窗口",
+  "应用",
+  "程序",
+  "软件",
+  "硬件",
+  "内存",
+  "磁盘",
 ]);
 
 /**
@@ -1228,4 +1351,592 @@ export function findPhoneticVocabularyHints(transcript, vocabulary, { limit = 10
     if (results.length >= limit) break;
   }
   return results;
+}
+
+const EXTRA_COMMON_EVERYDAY_CJK = new Set([
+  "继续",
+  "生成",
+  "审查",
+  "部署",
+  "研究",
+  "升级",
+  "删除",
+  "完美",
+  "老是",
+  "一个",
+  "一些",
+  "所有",
+  "当前",
+  "刚才",
+  "最近",
+  "之前",
+  "之后",
+  "里面",
+  "上面",
+  "下面",
+  "一下",
+  "一点",
+  "试试",
+  "看看",
+  "东西",
+  "应该",
+  "需要",
+  "可以",
+  "可能",
+  "因为",
+  "所以",
+  "但是",
+  "而且",
+  "或者",
+  "然后",
+  "现在",
+  "今天",
+  "明天",
+  "昨天",
+  "大家",
+  "我们",
+  "你们",
+  "他们",
+  "自己",
+  "怎么",
+  "什么",
+  "已经",
+  "还是",
+  "只是",
+  "不是",
+  "没有",
+  "如果",
+  "这样",
+  "那样",
+  "这里",
+  "那里",
+  "开始",
+  "结束",
+  "完成",
+  "执行",
+  "运行",
+  "打开",
+  "关闭",
+  "修改",
+  "改动",
+  "更改",
+  "替换",
+  "保留",
+  "增加",
+  "添加",
+  "减少",
+  "移除",
+  "检查",
+  "比较",
+  "支持",
+  "实现",
+  "提供",
+  "使用",
+  "利用",
+  "进行",
+  "通过",
+  "根据",
+  "按照",
+  "关于",
+  "对于",
+  "由于",
+  "因此",
+  "虽然",
+  "比如",
+  "例如",
+  "以及",
+  "包括",
+  "主要",
+  "重要",
+  "核心",
+  "基础",
+  "基本",
+  "常见",
+  "普通",
+  "简单",
+  "复杂",
+  "明显",
+  "直接",
+  "重新",
+  "自动",
+  "手动",
+  "默认",
+  "最新",
+  "原来",
+  "其他",
+  "另外",
+  "还有",
+  "同时",
+  "出来",
+  "过来",
+  "过去",
+  "起来",
+  "下去",
+  "下来",
+  "时候",
+  "地方",
+  "部分",
+  "方面",
+  "内容",
+  "意思",
+  "感觉",
+  "觉得",
+  "认为",
+  "知道",
+  "明白",
+  "清楚",
+  "准确",
+  "正常",
+  "合理",
+  "稳定",
+  "完整",
+  "干净",
+  "不错",
+  "很好",
+  "一般",
+  "特别",
+  "非常",
+  "完全",
+  "其实",
+  "确实",
+  "好像",
+  "大概",
+  "必须",
+]);
+
+const CHAPTER_COUNTER_PATTERN =
+  /^(?:第[一二三四五六七八九十百千万两\d]+[章节页条款步项次轮组个]|(?:(?:每|这|那|哪|各)[一二两几\d]?|几)[章节页条款步项次轮组个])$/u;
+
+/**
+ * 判断纯中文词是否属于日常高频通用词或章节序号（ASR 本身已认识，自动入窄窗反而易产生同音吸词）。
+ * @param {string} term
+ * @returns {boolean}
+ */
+export function isCommonEverydayCjkTerm(term) {
+  const clean = normalizeTerm(term);
+  if (!clean) return false;
+  const chars = [...clean];
+  if (!chars.every((ch) => HAN_CHAR.test(ch))) return false;
+  if (CHAPTER_COUNTER_PATTERN.test(clean)) return true;
+  if (COMMON_HAN_TWO_CHAR.has(clean) || EXTRA_COMMON_EVERYDAY_CJK.has(clean)) return true;
+  return false;
+}
+
+const STRIP_NON_CONTENT = /[\s\p{P}\p{S}]+/gu;
+const STRIP_CONTENT = (text) => normalizeTerm(text).replace(STRIP_NON_CONTENT, "");
+
+function splitInitialFinal(syllable) {
+  if (!syllable) return ["", ""];
+  for (const dig of ["zh", "ch", "sh"]) {
+    if (syllable.startsWith(dig)) return [dig, syllable.slice(2)];
+  }
+  if ("bpmfdtnlgkhjqxzcsryw".includes(syllable[0])) {
+    return [syllable[0], syllable.slice(1)];
+  }
+  return ["", syllable];
+}
+
+const NON_TRUNCATION_MODIFIER_SUFFIX = new Set("的得地了着过好吧啊呀吗呢系类版中型端页化性感者器法");
+
+const RETROFLEX_INITIALS = new Set(["zh", "ch", "sh", "r"]);
+const LABIAL_INITIALS = new Set(["b", "p", "m", "f"]);
+
+function areSyllablesClose(rawA, rawB) {
+  if (!rawA || !rawB) return false;
+  const [rawIa, rawRa] = splitInitialFinal(String(rawA).toLowerCase());
+  const [rawIb, rawRb] = splitInitialFinal(String(rawB).toLowerCase());
+  const fa = fuzzyPinyin(rawA);
+  const fb = fuzzyPinyin(rawB);
+  if (fa === fb) return true;
+  const [ia, ra] = splitInitialFinal(fa);
+  const [ib, rb] = splitInitialFinal(fb);
+  // 常见声母混淆：l/n、f/h、双唇音 b/p/m、平翘舌已在 fuzzyPinyin 归并
+  const sameOrConfusedInitial =
+    ia === ib ||
+    (ia === "l" && ib === "n") ||
+    (ia === "n" && ib === "l") ||
+    (ia === "f" && ib === "h") ||
+    (ia === "h" && ib === "f") ||
+    ((ia === "b" || ia === "p" || ia === "m") && (ib === "b" || ib === "p" || ib === "m"));
+  if (sameOrConfusedInitial) {
+    if (ra === rb) return true;
+    // 限定卷舌音组 e/uo 与唇音组 o/uo 互混（兼容 弱/热、烁/射），避免跨全声母放行 做/则、工/则
+    if (
+      RETROFLEX_INITIALS.has(rawIa) &&
+      RETROFLEX_INITIALS.has(rawIb) &&
+      (rawRa === "e" || rawRa === "uo") &&
+      (rawRb === "e" || rawRb === "uo")
+    ) {
+      return true;
+    }
+    if (
+      LABIAL_INITIALS.has(rawIa) &&
+      LABIAL_INITIALS.has(rawIb) &&
+      (rawRa === "o" || rawRa === "uo") &&
+      (rawRb === "o" || rawRb === "uo")
+    ) {
+      return true;
+    }
+    // 严格韵母近似：长度差 <= 1 且编辑距离 <= 1，且至少共享一个元音核（拦截 dai/da + ma/mi、bei/ben 等异韵母误配）
+    if (ra && rb && Math.abs(ra.length - rb.length) <= 1 && smallEditDistance(ra, rb) <= 1) {
+      const va = ra.replace(/[^aeiou]/g, "");
+      const vb = rb.replace(/[^aeiou]/g, "");
+      if (va && vb && [...va].some((v) => vb.includes(v))) {
+        // 避免短单韵母与双韵母如 a/ai、u/o、uo/u 仅靠声母相同就放行（如 苹果 ↔ 评估）
+        const shortDiffVowel =
+          (ra === "a" && rb === "ai") ||
+          (ra === "ai" && rb === "a") ||
+          (ra === "u" && rb === "o") ||
+          (ra === "o" && rb === "u") ||
+          (ra === "uo" && rb === "u") ||
+          (ra === "u" && rb === "uo");
+        if (!shortDiffVowel) return true;
+      }
+    }
+  }
+  // 韵母完全一致且声母同部位（如 dian/lian、mei/bei）
+  if (ra && ra === rb && ra.length >= 2) {
+    const alveolar = new Set(["d", "t", "n", "l"]);
+    const labial = new Set(["b", "p", "m", "f"]);
+    if ((alveolar.has(ia) && alveolar.has(ib)) || (labial.has(ia) && labial.has(ib))) return true;
+  }
+  return false;
+}
+
+function areSkeletonsCrossLingualClose(s1, s2, { enPart = "" } = {}) {
+  if (!s1 || !s2) return false;
+  // 2 音节跨语种骨架极易撞上常见小写英文词（如 开头 ↔ code 均为 KT），仅放行大写缩写/专名（如 奈构 ↔ LIGO）
+  if (s1.length === 2 && s2.length === 2 && /^[a-z]+$/.test(enPart)) return false;
+  if (s1 === s2) return true;
+  if (s1.length === s2.length && s1.length >= 2) {
+    let diff = 0;
+    for (let i = 0; i < s1.length; i += 1) {
+      if (s1[i] === s2[i]) continue;
+      if (isSonorantPair(s1[i], s2[i]) || isLabialPair(s1[i], s2[i])) {
+        diff += 1;
+      } else {
+        return false;
+      }
+    }
+    return diff <= 1 || (s1.length >= 4 && diff <= 2);
+  }
+  if (Math.min(s1.length, s2.length) >= 3 && s1[0] === s2[0] && smallEditDistance(s1, s2) <= 1) {
+    return true;
+  }
+  if (Math.min(s1.length, s2.length) >= 5 && smallEditDistance(s1, s2) <= 1) {
+    return true;
+  }
+  return false;
+}
+
+function charEditDistance(a, b) {
+  const x = [...a];
+  const y = [...b];
+  const m = x.length;
+  const n = y.length;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i += 1) {
+    const curr = [i];
+    for (let j = 1; j <= n; j += 1) {
+      const cost = x[i - 1] === y[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = curr;
+  }
+  return prev[n];
+}
+
+function isHanAcousticPair(fromClean, toClean) {
+  const a = toPinyinSyllables(fromClean);
+  const b = toPinyinSyllables(toClean);
+  if (a.length === 0 || b.length === 0) return false;
+  if (a.length === b.length) {
+    // 先剥离两头字面完全相同的汉字前缀/后缀，防止“有一个东西 ↔ 有一个情况”因共享前缀虚高相似度
+    const ca = [...fromClean];
+    const cb = [...toClean];
+    let p = 0;
+    while (p < ca.length && ca[p] === cb[p]) p += 1;
+    let s = 0;
+    while (s < ca.length - p && s < cb.length - p && ca[ca.length - 1 - s] === cb[cb.length - 1 - s]) s += 1;
+    const coreA = a.slice(p, a.length - s);
+    const coreB = b.slice(p, b.length - s);
+    if (coreA.length === 0 || coreB.length === 0) return true;
+
+    const fullFuzzyHits = a.filter((syl, idx) => fuzzyPinyin(syl) === fuzzyPinyin(b[idx])).length;
+    if (fullFuzzyHits === a.length) return true;
+    // 2 字词必须至少有 1 个音节严格/模糊同音，拦截 北京↔本机（两个音节同时发生不同元音漂移）
+    if (a.length === 2 && fullFuzzyHits < 1) return false;
+    // 4 字及以上复合词：仅当另有至少 1 处异字同音改错且改动核本身不是常见日常词（如 提炼解耦 ↔ 级联解耦，非 设计系统 ↔ 收集系统），才容忍 1 处异音误识
+    const charChangedSameSound = ca.filter(
+      (ch, idx) => ch !== cb[idx] && fuzzyPinyin(a[idx]) === fuzzyPinyin(b[idx]),
+    ).length;
+    const coreFromText = ca.slice(p, ca.length - s).join("");
+    const coreToText = cb.slice(p, cb.length - s).join("");
+    if (
+      a.length >= 4 &&
+      fullFuzzyHits >= a.length - 1 &&
+      charChangedSameSound >= 1 &&
+      !isCommonEverydayCjkTerm(coreFromText) &&
+      !isCommonEverydayCjkTerm(coreToText)
+    ) {
+      return true;
+    }
+
+    const coreClose = coreA.filter((syl, idx) => areSyllablesClose(syl, coreB[idx])).length;
+    if (coreClose === coreA.length) return true;
+    if (coreA.length >= 3 && coreClose >= coreA.length - 1) {
+      const strongHits = coreA.filter((syl, idx) => fuzzyPinyin(syl) === fuzzyPinyin(coreB[idx])).length;
+      if (strongHits >= Math.ceil(coreA.length * 0.6)) return true;
+    }
+    return false;
+  }
+
+  // 长度差 1：兼容吞尾音（细胞 ↔ 吸波体）或轻声虚词多字（锂的保原子 ↔ 里德堡原子），排除追加修饰后缀（星链 ↔ 星链系、写得 ↔ 写得好）
+  const shorter = a.length < b.length ? a : b;
+  const longer = a.length < b.length ? b : a;
+  if (longer.length - shorter.length === 1 && shorter.length >= 2) {
+    const longChars = [...(a.length < b.length ? toClean : fromClean)];
+    // 去虚词后等长比对
+    const strippedLong = [];
+    for (let i = 0; i < longChars.length; i += 1) {
+      if (!"的得地了着过".includes(longChars[i])) strippedLong.push(longer[i]);
+    }
+    if (strippedLong.length === shorter.length) {
+      const hits = shorter.filter((syl, i) => areSyllablesClose(syl, strippedLong[i])).length;
+      if (hits === shorter.length) return true;
+    }
+    // 吞尾音：多出的末字不得是常见后缀修饰字（系/版/好/的/吧等）
+    const extraTail = longChars[longChars.length - 1];
+    if (!NON_TRUNCATION_MODIFIER_SUFFIX.has(extraTail)) {
+      const prefixHits = shorter.filter((syl, i) => areSyllablesClose(syl, longer[i])).length;
+      if (prefixHits === shorter.length) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 核验两个词片段在声学/拼写上是否相似（覆盖中文同音与常见近音、吞尾字、英文拼写误差及中英音译）。
+ * 用于回改提词的声学门控及写入 corrections.json 前的安全锁，拦截纯语义改写。
+ * @param {string} fromText
+ * @param {string} toText
+ * @returns {boolean}
+ */
+export function areAcousticallySimilar(fromText, toText) {
+  const fromClean = STRIP_CONTENT(fromText);
+  const toClean = STRIP_CONTENT(toText);
+  if (!fromClean || !toClean) return false;
+  const fromLow = fromClean.toLowerCase();
+  const toLow = toClean.toLowerCase();
+  if (fromLow === toLow) return true;
+
+  const fromHasHan = [...fromClean].some((ch) => HAN_CHAR.test(ch));
+  const toHasHan = [...toClean].some((ch) => HAN_CHAR.test(ch));
+  const fromHasAlpha = /[A-Za-z]/.test(fromClean);
+  const toHasAlpha = /[A-Za-z]/.test(toClean);
+
+  // 1. 纯中文 ↔ 纯中文
+  if (fromHasHan && toHasHan && !fromHasAlpha && !toHasAlpha) {
+    return isHanAcousticPair(fromClean, toClean);
+  }
+
+  // 2. 纯英文/数字技术词 ↔ 纯英文/数字技术词
+  if (fromHasAlpha && toHasAlpha && !fromHasHan && !toHasHan) {
+    if (digitsOf(fromClean) !== digitsOf(toClean)) return false;
+    const rawFrom = normalizeTerm(fromText).toLowerCase();
+    const rawTo = normalizeTerm(toText).toLowerCase();
+    const dist = charEditDistance(rawFrom, rawTo);
+    const maxLen = Math.max(rawFrom.length, rawTo.length);
+    if (dist <= 1 && maxLen >= 4) return true;
+    if (maxLen >= 7 && dist <= 2 && rawFrom[0] === rawTo[0]) return true;
+    if (matchesShortEnglishTerm(fromClean, toClean)) return true;
+
+    const cFrom = englishPhoneticCode(fromText);
+    const cTo = englishPhoneticCode(toText);
+    if (cFrom && cTo) {
+      if (cFrom === cTo && (Math.min(cFrom.length, cTo.length) >= 2 || dist <= 2)) return true;
+      if (
+        Math.min(cFrom.length, cTo.length) >= 3 &&
+        cFrom[0] === cTo[0] &&
+        smallEditDistance(cFrom, cTo) <= 1 &&
+        Math.abs(fromClean.length - toClean.length) <= 2
+      ) {
+        return true;
+      }
+      // 兼容单首辅音缺失或清浊近似（如 BigMax ↔ SpeakMax：PKMKS vs SPKMKS）
+      if (
+        Math.min(cFrom.length, cTo.length) >= 4 &&
+        smallEditDistance(cFrom, cTo) <= 1 &&
+        (cFrom.endsWith(cTo.slice(1)) || cTo.endsWith(cFrom.slice(1)))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 3. 跨语种音译（中文 ↔ 英文，含混排残片如 奈构 ↔ LIGO、瑞艾克特 ↔ React）
+  if ((fromHasHan && toHasAlpha) || (fromHasAlpha && toHasHan)) {
+    const skFrom = crossLingualSkeleton(fromText);
+    const skTo = crossLingualSkeleton(toText);
+    const enPart = fromHasAlpha && !fromHasHan ? fromClean : toHasAlpha && !toHasHan ? toClean : "";
+    if (areSkeletonsCrossLingualClose(skFrom, skTo, { enPart })) return true;
+    // 兼顾 3 音节漂移（如 键盘来 ↔ Gemini）
+    if (fromHasHan && !fromHasAlpha && toHasAlpha && !toHasHan) {
+      const syls = toPinyinSyllables(fromClean);
+      if (matchesThreeSyllableDrift(syls, toClean, skTo)) return true;
+    } else if (toHasHan && !toHasAlpha && fromHasAlpha && !fromHasHan) {
+      const syls = toPinyinSyllables(toClean);
+      if (matchesThreeSyllableDrift(syls, fromClean, skFrom)) return true;
+    }
+    return false;
+  }
+
+  return false;
+}
+
+function countSubstr(haystack, needle) {
+  if (!haystack || !needle) return 0;
+  let count = 0;
+  let idx = haystack.indexOf(needle, 0);
+  while (idx !== -1) {
+    count += 1;
+    idx = haystack.indexOf(needle, idx + needle.length);
+  }
+  return count;
+}
+
+function extractDroppedChunksFromAsr(asrText, pastedText) {
+  const a = [...String(asrText ?? "")];
+  const b = [...String(pastedText ?? "")];
+  const m = a.length;
+  const n = b.length;
+  if (m === 0 || m > 600 || n > 600) return [];
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const chunks = [];
+  let i = 0;
+  let j = 0;
+  let cur = "";
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      if (cur) {
+        chunks.push(cur);
+        cur = "";
+      }
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      cur += a[i];
+      i += 1;
+    } else {
+      if (cur) {
+        chunks.push(cur);
+        cur = "";
+      }
+      j += 1;
+    }
+  }
+  while (i < m) cur += a[i++];
+  if (cur) chunks.push(cur);
+  return chunks.map((c) => c.trim()).filter((c) => STRIP_CONTENT(c).length >= 2);
+}
+
+/**
+ * 情况 1 反查：当二跳润色删掉了一跳听歪的词、用户手改补回 targetTerm 时，
+ * 在一跳 asrText 中定位“被二跳丢弃且与 targetTerm 声学相似”的原错词片段。
+ * 若 asrText 本身已包含 targetTerm（纯二跳误删）或无多出声学残片（事后补词），返回 null。
+ * @param {string | null | undefined} asrText
+ * @param {string} pastedText
+ * @param {string} targetTerm
+ * @returns {string | null}
+ */
+export function findDroppedAcousticSpanInAsr(asrText, pastedText, targetTerm) {
+  const asr = normalizeTerm(asrText ?? "");
+  const pasted = normalizeTerm(pastedText ?? "");
+  const target = normalizeTerm(targetTerm ?? "");
+  if (!asr || !target || STRIP_CONTENT(target).length < 2) return null;
+
+  const targetLow = normalizeTerm(target).toLowerCase();
+  const asrExactLow = asr.toLowerCase();
+  const pastedExactLow = pasted.toLowerCase();
+  // 一跳本身已经原样（含空格边界）识别对了且出现次数高于二跳 → 属纯二跳漏词，非一跳听错（保留空格以区分 type script 与 TypeScript）
+  if (countSubstr(asrExactLow, targetLow) > countSubstr(pastedExactLow, targetLow)) return null;
+  const asrLow = STRIP_CONTENT(asr).toLowerCase();
+  const pastedLow = STRIP_CONTENT(pasted).toLowerCase();
+
+  const droppedChunks = extractDroppedChunksFromAsr(asr, pasted);
+  const targetLen = [...STRIP_CONTENT(target)].length;
+  const targetIsHan = [...STRIP_CONTENT(target)].every((ch) => HAN_CHAR.test(ch));
+
+  for (const chunk of droppedChunks) {
+    const cleanChunk = normalizeTerm(chunk);
+    if (!cleanChunk) continue;
+    // 优先截取最紧凑且不含首尾虚词的同长滑窗（避免“洛特定理的”吞入助词“的”）
+    if (targetIsHan) {
+      for (const run of cleanChunk.matchAll(HAN_RUN)) {
+        const chars = [...run[0]];
+        for (const winLen of [targetLen, targetLen - 1, targetLen + 1]) {
+          if (winLen < 2 || winLen > chars.length) continue;
+          for (let i = 0; i <= chars.length - winLen; i += 1) {
+            const slice = chars.slice(i, i + winLen).join("");
+            if (CROSS_LINGUAL_EDGE_STOP.has(chars[i]) || CROSS_LINGUAL_EDGE_STOP.has(chars[i + winLen - 1])) {
+              if (![...target].includes(chars[i]) && ![...target].includes(chars[i + winLen - 1])) continue;
+            }
+            if (areAcousticallySimilar(slice, target)) {
+              const sk = slice.toLowerCase();
+              if (countSubstr(asrLow, sk) > countSubstr(pastedLow, sk)) return slice;
+            }
+          }
+        }
+      }
+    } else {
+      const latinMatches = [...cleanChunk.matchAll(LATIN_WORD)];
+      for (let i = 0; i < latinMatches.length; i += 1) {
+        const w1 = latinMatches[i][0];
+        if (areAcousticallySimilar(w1, target)) {
+          const wk = STRIP_CONTENT(w1).toLowerCase();
+          if (countSubstr(asrLow, wk) > countSubstr(pastedLow, wk)) return w1;
+        }
+        // 支持一跳拆开的英文双词（如 type script → TypeScript）
+        if (i + 1 < latinMatches.length) {
+          const m1 = latinMatches[i];
+          const m2 = latinMatches[i + 1];
+          const between = cleanChunk.slice(m1.index + m1[0].length, m2.index);
+          if (/^[ \t-]{1,2}$/.test(between)) {
+            const pairText = `${m1[0]}${between}${m2[0]}`;
+            if (areAcousticallySimilar(pairText, target)) {
+              const pk = STRIP_CONTENT(pairText).toLowerCase();
+              if (countSubstr(asrLow, pk) > countSubstr(pastedLow, pk)) return pairText;
+            }
+          }
+        }
+      }
+      // 跨语种音译：英文目标词对应一跳 dropped chunk 里的 2–6 字中文音译滑窗（如 克劳德 → Claude）
+      for (const run of cleanChunk.matchAll(HAN_RUN)) {
+        const chars = [...run[0]];
+        const maxWin = Math.min(6, chars.length);
+        for (let winLen = 2; winLen <= maxWin; winLen += 1) {
+          for (let i = 0; i <= chars.length - winLen; i += 1) {
+            if (CROSS_LINGUAL_EDGE_STOP.has(chars[i]) || CROSS_LINGUAL_EDGE_STOP.has(chars[i + winLen - 1])) continue;
+            const slice = chars.slice(i, i + winLen).join("");
+            if (areAcousticallySimilar(slice, target)) {
+              const sk = slice.toLowerCase();
+              if (countSubstr(asrLow, sk) > countSubstr(pastedLow, sk)) return slice;
+            }
+          }
+        }
+      }
+    }
+    const trimmedChunk = cleanChunk.replace(/^[的得地了着过是在]+|[的得地了着过是在]+$/gu, "").trim();
+    if (trimmedChunk && areAcousticallySimilar(trimmedChunk, target)) {
+      const ck = STRIP_CONTENT(trimmedChunk).toLowerCase();
+      if (countSubstr(asrLow, ck) > countSubstr(pastedLow, ck)) return trimmedChunk;
+    }
+  }
+  return null;
 }

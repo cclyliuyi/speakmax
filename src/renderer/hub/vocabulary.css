@@ -271,6 +271,21 @@
   user-select: text;
 }
 
+.vocab-term-badge {
+  flex: none;
+  margin-left: 0.5rem;
+  font-size: var(--text-micro);
+  color: var(--ink-2);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.vocab-term:is(:hover, :focus-within) .vocab-term-badge,
+.vocab-grid[data-selecting] .vocab-term-badge {
+  opacity: 0;
+}
+
 /* 多选时勾一直在右边：字给它让出地方 */
 .vocab-grid[data-selecting] .vocab-term-text {
   padding-right: 1.5rem;
@@ -436,6 +451,7 @@
   }
 
   .vocab-term,
+  .vocab-term-badge,
   .vocab-term-tools,
   .vocab-support-row {
     transition: none;

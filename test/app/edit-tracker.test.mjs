@@ -6,6 +6,7 @@ const quiet = { info() {}, warn() {} };
 
 function makeMemoryVocab(initial = []) {
   const list = [...initial];
+  const candidates = new Map();
   return {
     terms: () => [...list],
     add(term) {
@@ -23,6 +24,23 @@ function makeMemoryVocab(initial = []) {
       list.unshift(raw);
       return { term: raw, action: "promoted" };
     },
+    stageCandidate(raw, { audioId = null, from = "" } = {}) {
+      const key = raw.toLowerCase();
+      if (list.some((t) => t.toLowerCase() === key)) return { term: raw, action: "kept", count: 2 };
+      const prev = candidates.get(key) ?? { count: 0, audioIds: new Set(), from: "" };
+      if (audioId && prev.audioIds.has(audioId)) return { term: raw, action: "staged", count: prev.count };
+      const count = prev.count + 1;
+      const chosenFrom = from || prev.from;
+      if (count >= 2) {
+        candidates.delete(key);
+        list.unshift(raw);
+        return { term: raw, action: "added", count, from: chosenFrom };
+      }
+      const nextIds = new Set(prev.audioIds);
+      if (audioId) nextIds.add(audioId);
+      candidates.set(key, { count, audioIds: nextIds, from: chosenFrom });
+      return { term: raw, action: "staged", count };
+    },
   };
 }
 
@@ -36,7 +54,7 @@ const FAST = {
 };
 
 describe("edit tracker", () => {
-  it("learns edited names entirely on-device in two-hop mode", async () => {
+  it("calls configured polish LLM in local two-hop mode after local pre-screening passes", async () => {
     let stage = 0;
     const learnedEvents = [];
     const calls = [];
@@ -83,8 +101,43 @@ describe("edit tracker", () => {
 
     assert.deepEqual(vocab.terms(), ["张伟", "OpenAI"]);
     assert.deepEqual(learnedEvents, [["张伟"]]);
-    assert.equal(calls.length, 0);
+    assert.equal(calls.length, 1);
     assert.equal(tracker.isActive(), false);
+  });
+
+  it("skips LLM calls on pure semantic rewrites and non-acoustic asymmetric edits", async () => {
+    let chatCalls = 0;
+    const makeChat = async () => {
+      chatCalls += 1;
+      throw new Error("should not be called");
+    };
+
+    for (const [idx, from, to] of [
+      [1, "有一个东西要说", "有一个情况要说"],
+      [2, "把版本发布吧", "把版本发布到云端"],
+    ]) {
+      let stage = 0;
+      const vocab = makeMemoryVocab();
+      const tracker = createEditTracker({
+        readContext: async () => {
+          stage += 1;
+          return stage === 1
+            ? { app: "Code.exe", title: "chat", before: from }
+            : { app: "Code.exe", title: "chat", before: to };
+        },
+        isEnabled: () => true,
+        currentRoute: () => ({ mode: "local", polish: { vendor: "deepseek", model: "deepseek-flash" } }),
+        keyOf: () => ({ apiKey: "sk-test" }),
+        vocabulary: vocab,
+        createChat: makeChat,
+        log: quiet,
+        timings: FAST,
+      });
+      tracker.track({ audioId: `skip-${idx}`, text: from });
+      await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(vocab.terms(), []);
+    }
+    assert.equal(chatCalls, 0);
   });
 
   it("retries baseline capture when app lags pasting into UIA and rescues English fixes when LLM returns []", async () => {
@@ -416,73 +469,87 @@ describe("edit tracker", () => {
     assert.deepEqual(learnedEvents, [{ terms: ["张伟"], pairs: [{ from: "章伟", to: "张伟" }] }]);
   });
 
-  it("survives mid-sentence backspace + IME pause and rescues 次时代 -> 次世代 when LLM returns []", async () => {
-    let stage = 0;
+  it("survives mid-sentence backspace + IME pause and stages Chinese homophone until 2nd distinct hit", async () => {
     const vocab = makeMemoryVocab(["OpenAI"]);
     const recordedPairs = [];
     const learnedEvents = [];
-    const tracker = createEditTracker({
-      readContext: async () => {
-        stage += 1;
-        if (stage <= 1) return { app: "Code.exe", title: "输入框", before: "我们今天讨论次时代游戏技术" };
-        // 先删掉“次时代”，且在输入法选词期间停顿超过 idleSettleMs，随后才打上“次世代”
-        if (stage <= 6) return { app: "Code.exe", title: "输入框", before: "我们今天讨论游戏技术" };
-        return { app: "Code.exe", title: "输入框", before: "我们今天讨论次世代游戏技术" };
-      },
-      isEnabled: () => true,
-      currentRoute: () => ({ mode: "local", polish: { vendor: "deepseek", model: "deepseek-flash" } }),
-      keyOf: () => ({ apiKey: "sk-test" }),
-      vocabulary: vocab,
-      corrections: {
-        record(from, to) {
-          recordedPairs.push({ from, to });
-          return true;
-        },
-      },
-      onLearned: (terms, pairs) => learnedEvents.push({ terms, pairs }),
-      log: quiet,
-      createChat: async () => ({
-        endpoint: { id: "deepseek", name: "DeepSeek" },
-        client: {
-          async complete() {
-            return {
-              text: "[]",
-              problem: null,
-              usage: {
-                model: "deepseek-flash",
-                inputTokens: 12,
-                audioTokens: 0,
-                cachedTokens: 0,
-                outputTokens: 2,
-                thinkingTokens: 0,
-                costUsd: 0,
-              },
-            };
+    const makeTracker = (getCtx) =>
+      createEditTracker({
+        readContext: getCtx,
+        isEnabled: () => true,
+        currentRoute: () => ({ mode: "local", polish: { vendor: "deepseek", model: "deepseek-flash" } }),
+        keyOf: () => ({ apiKey: "sk-test" }),
+        vocabulary: vocab,
+        corrections: {
+          record(from, to) {
+            recordedPairs.push({ from, to });
+            return true;
           },
         },
-      }),
-      timings: { ...FAST, noEditTimeoutMs: 250, maxWindowMs: 400 },
+        onLearned: (terms, pairs) => learnedEvents.push({ terms, pairs }),
+        log: quiet,
+        createChat: async () => ({
+          endpoint: { id: "deepseek", name: "DeepSeek" },
+          client: {
+            async complete() {
+              return {
+                text: "[]",
+                problem: null,
+                usage: {
+                  model: "deepseek-flash",
+                  inputTokens: 12,
+                  audioTokens: 0,
+                  cachedTokens: 0,
+                  outputTokens: 2,
+                  thinkingTokens: 0,
+                  costUsd: 0,
+                },
+              };
+            },
+          },
+        }),
+        timings: { ...FAST, noEditTimeoutMs: 250, maxWindowMs: 400 },
+      });
+
+    // 第 1 句（含退格停顿）：只进观察池暂存，不进正式词典也不写 corrections
+    let stage1 = 0;
+    const t1 = makeTracker(async () => {
+      stage1 += 1;
+      if (stage1 <= 1) return { app: "Code.exe", title: "输入框", before: "我们今天讨论次时代游戏技术" };
+      if (stage1 <= 6) return { app: "Code.exe", title: "输入框", before: "我们今天讨论游戏技术" };
+      return { app: "Code.exe", title: "输入框", before: "我们今天讨论次世代游戏技术" };
     });
-
-    tracker.track({ audioId: "mid-del", text: "我们今天讨论次时代游戏技术" });
+    t1.track({ audioId: "mid-del-1", text: "我们今天讨论次时代游戏技术" });
     await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(vocab.terms(), ["OpenAI"]);
+    assert.deepEqual(recordedPairs, []);
+    assert.deepEqual(learnedEvents, []);
 
+    // 第 2 句（不同 audioId）：累计命中 2 次自动转正并写入纠错映射
+    let stage2 = 0;
+    const t2 = makeTracker(async () => {
+      stage2 += 1;
+      if (stage2 <= 1) return { app: "Code.exe", title: "输入框", before: "这个次时代方案不错" };
+      return { app: "Code.exe", title: "输入框", before: "这个次世代方案不错" };
+    });
+    t2.track({ audioId: "mid-del-2", text: "这个次时代方案不错" });
+    await new Promise((r) => setTimeout(r, 150));
     assert.deepEqual(vocab.terms(), ["次世代", "OpenAI"]);
     assert.deepEqual(recordedPairs, [{ from: "次时代", to: "次世代" }]);
     assert.deepEqual(learnedEvents, [{ terms: ["次世代"], pairs: [{ from: "次时代", to: "次世代" }] }]);
   });
 
-  it("keeps watching after first idle settle to catch subsequent edits within the window", async () => {
+  it("keeps watching after first idle settle to catch subsequent direct edits within the window", async () => {
     let stage = 0;
     const vocab = makeMemoryVocab();
     const recordedPairs = [];
     const tracker = createEditTracker({
       readContext: async () => {
         stage += 1;
-        if (stage === 1) return { app: "Code.exe", title: "对话", before: "请章伟看看次时代方案" };
-        // 先改完第一处“张伟”，停顿超过 idleSettleMs 结算第一轮，随后再改“次世代”
-        if (stage <= 6) return { app: "Code.exe", title: "对话", before: "请张伟看看次时代方案" };
-        return { app: "Code.exe", title: "对话", before: "请张伟看看次世代方案" };
+        if (stage === 1) return { app: "Code.exe", title: "对话", before: "请章伟看看 BigMax 方案" };
+        // 先改完第一处“张伟”，停顿超过 idleSettleMs 结算第一轮，随后再改“SpeakMax”
+        if (stage <= 6) return { app: "Code.exe", title: "对话", before: "请张伟看看 BigMax 方案" };
+        return { app: "Code.exe", title: "对话", before: "请张伟看看 SpeakMax 方案" };
       },
       isEnabled: () => true,
       currentRoute: () => ({ mode: "private" }),
@@ -498,13 +565,13 @@ describe("edit tracker", () => {
       timings: { ...FAST, noEditTimeoutMs: 200, maxWindowMs: 300 },
     });
 
-    tracker.track({ audioId: "multi-edit", text: "请章伟看看次时代方案" });
+    tracker.track({ audioId: "multi-edit", text: "请章伟看看 BigMax 方案" });
     await new Promise((r) => setTimeout(r, 160));
 
-    assert.deepEqual(vocab.terms(), ["次世代", "张伟"]);
+    assert.deepEqual(vocab.terms(), ["SpeakMax", "张伟"]);
     assert.deepEqual(recordedPairs, [
       { from: "章伟", to: "张伟" },
-      { from: "次时代", to: "次世代" },
+      { from: "BigMax", to: "SpeakMax" },
     ]);
   });
 
@@ -515,8 +582,8 @@ describe("edit tracker", () => {
       readContext: async () => ({
         app: "Code.exe",
         title: "短句",
-        // 首部“次时代->次世代”与尾部“老架构->新框架”同时在基线窗口内被快速改动，首尾锚点都失效，靠中段锚点命中
-        before: "次世代平台方案需要新框架",
+        // 首部“Speakmore->SpeakMax”与尾部“章伟->张伟”同时在基线窗口内被快速改动，首尾锚点都失效，靠中段锚点命中
+        before: "SpeakMax 与大家讨论平台方案需要张伟确认呀",
       }),
       isEnabled: () => true,
       currentRoute: () => ({ mode: "private" }),
@@ -532,11 +599,198 @@ describe("edit tracker", () => {
       timings: FAST,
     });
 
-    tracker.track({ audioId: "short-fuzzy", text: "次时代平台方案需要老架构" });
+    tracker.track({ audioId: "short-fuzzy", text: "Speakmore 与大家讨论平台方案需要章伟确认呀" });
     await new Promise((r) => setTimeout(r, 90));
 
-    assert.ok(vocab.terms().includes("次世代"));
-    assert.ok(recordedPairs.some((p) => p.from === "次时代" && p.to === "次世代"));
+    assert.ok(vocab.terms().includes("SpeakMax"));
+    assert.ok(vocab.terms().includes("张伟"));
+    assert.ok(recordedPairs.some((p) => p.from === "章伟" && p.to === "张伟"));
+  });
+
+  it("keeps pasted baseline immutable during IME pause, recovers Case 1 from asrText, and locks corrections to acoustic matches", async () => {
+    // 1. 拼音停顿后补齐成 16 字短语：绝不污染词典
+    let imeStage = 0;
+    const imeVocab = makeMemoryVocab();
+    const imeTracker = createEditTracker({
+      readContext: async () => {
+        imeStage += 1;
+        if (imeStage === 1) return { app: "Code.exe", title: "chat", before: "看看这段内容" };
+        if (imeStage <= 5) return { app: "Code.exe", title: "chat", before: "看看 gan 内容" };
+        return { app: "Code.exe", title: "chat", before: "看看刚才已发表的洞见里面的文章里面的内容" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "private" }),
+      keyOf: () => null,
+      vocabulary: imeVocab,
+      log: quiet,
+      timings: { ...FAST, noEditTimeoutMs: 250, maxWindowMs: 350 },
+    });
+    imeTracker.track({ audioId: "ime-drift", text: "看看这段内容" });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(imeVocab.terms(), []);
+
+    // 2. 情况 1 三方救回：一跳听歪 → 二跳删掉 → 用户补回
+    let c1Stage = 0;
+    const c1Vocab = makeMemoryVocab();
+    const c1Pairs = [];
+    let seenPrompt = "";
+    const c1Tracker = createEditTracker({
+      readContext: async () => {
+        c1Stage += 1;
+        return c1Stage === 1
+          ? { app: "Code.exe", title: "chat", before: "里面也要谈到发明时间" }
+          : { app: "Code.exe", title: "chat", before: "里面也要谈到诺特定理的发明时间" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local", polish: { vendor: "deepseek", model: "deepseek-flash" } }),
+      keyOf: () => ({ apiKey: "sk-test" }),
+      vocabulary: c1Vocab,
+      corrections: {
+        record(from, to, { hop } = {}) {
+          c1Pairs.push({ from, to, hop });
+          return true;
+        },
+      },
+      createChat: async () => ({
+        endpoint: { id: "deepseek", name: "DeepSeek" },
+        client: {
+          async complete({ user }) {
+            seenPrompt = user;
+            return {
+              text: '["诺特定理"]',
+              problem: null,
+              usage: {
+                model: "deepseek-flash",
+                inputTokens: 20,
+                audioTokens: 0,
+                cachedTokens: 0,
+                outputTokens: 4,
+                thinkingTokens: 0,
+                costUsd: 0,
+              },
+            };
+          },
+        },
+      }),
+      log: quiet,
+      timings: FAST,
+    });
+    c1Tracker.track({
+      audioId: "case1-asr",
+      text: "里面也要谈到发明时间",
+      asrText: "里面也要谈到洛特定理的发明时间",
+    });
+    await new Promise((r) => setTimeout(r, 120));
+    assert.match(seenPrompt, /<一跳转写初稿>/);
+    assert.deepEqual(c1Vocab.terms(), ["诺特定理"]);
+    assert.deepEqual(c1Pairs, [{ from: "洛特定理", to: "诺特定理", hop: "asr" }]);
+
+    // 3. 声学安全锁：Terrance Tao → 王虹 可入词库，但绝不写入非同音纠错映射
+    let lockStage = 0;
+    const lockVocab = makeMemoryVocab();
+    const lockPairs = [];
+    const lockTracker = createEditTracker({
+      readContext: async () => {
+        lockStage += 1;
+        return lockStage === 1
+          ? { app: "Code.exe", title: "chat", before: "刚才在论文综述里提到 Terrance Tao 的工作" }
+          : { app: "Code.exe", title: "chat", before: "刚才在论文综述里提到王虹的工作" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "private" }),
+      keyOf: () => null,
+      vocabulary: lockVocab,
+      corrections: {
+        record(from, to) {
+          lockPairs.push({ from, to });
+          return true;
+        },
+      },
+      log: quiet,
+      timings: FAST,
+    });
+    lockTracker.track({ audioId: "lock-pair", text: "刚才在论文综述里提到 Terrance Tao 的工作" });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(lockVocab.terms(), ["王虹"]);
+    assert.deepEqual(lockPairs, []);
+
+    // 4. 排在 20 名之后的已有中文词（哪怕属 staged 档）：再次改对时 1 次即提权回第 1 位
+    let promoStage = 0;
+    const promoVocab = makeMemoryVocab([...Array.from({ length: 24 }, (_, i) => `old${i}`), "次世代"]);
+    const promoEvents = [];
+    const promoTracker = createEditTracker({
+      readContext: async () => {
+        promoStage += 1;
+        return promoStage === 1
+          ? { app: "Code.exe", title: "chat", before: "我们讨论次时代架构" }
+          : { app: "Code.exe", title: "chat", before: "我们讨论次世代架构" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "private" }),
+      keyOf: () => null,
+      vocabulary: promoVocab,
+      onLearned: (terms) => promoEvents.push(terms),
+      log: quiet,
+      timings: FAST,
+    });
+    promoTracker.track({ audioId: "promo-old-cjk", text: "我们讨论次时代架构" });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(promoVocab.terms()[0], "次世代");
+    assert.deepEqual(promoEvents, [["次世代"]]);
+  });
+
+  it("does not launch duplicate LLM call when flush() fires while idle settle is already in flight", async () => {
+    let stage = 0;
+    let chatCalls = 0;
+    let resolveChat;
+    const vocab = makeMemoryVocab();
+    const tracker = createEditTracker({
+      readContext: async () => {
+        stage += 1;
+        return stage === 1
+          ? { app: "Code.exe", title: "chat", before: "请章伟看一下方案" }
+          : { app: "Code.exe", title: "chat", before: "请张伟看一下方案" };
+      },
+      isEnabled: () => true,
+      currentRoute: () => ({ mode: "local", polish: { vendor: "deepseek", model: "deepseek-flash" } }),
+      keyOf: () => ({ apiKey: "sk-test" }),
+      vocabulary: vocab,
+      createChat: async () => ({
+        endpoint: { id: "deepseek", name: "DeepSeek" },
+        client: {
+          complete() {
+            chatCalls += 1;
+            return new Promise((resolve) => {
+              resolveChat = resolve;
+            });
+          },
+        },
+      }),
+      log: quiet,
+      timings: { ...FAST, idleSettleMs: 20, maxWindowMs: 500 },
+    });
+
+    tracker.track({ audioId: "race-1", text: "请章伟看一下方案" });
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(chatCalls, 1);
+    tracker.flush("superseded");
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(chatCalls, 1);
+    resolveChat({
+      text: '["张伟"]',
+      problem: null,
+      usage: {
+        model: "deepseek-flash",
+        inputTokens: 10,
+        audioTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 2,
+        thinkingTokens: 0,
+        costUsd: 0,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.deepEqual(vocab.terms(), ["张伟"]);
   });
 
   it("reports clean, polish-dropped pure insertion, multi-step final diff, and baseline_missed via onObserved", async () => {
@@ -642,7 +896,12 @@ describe("edit tracker", () => {
         contStage += 1;
         if (contStage === 1) return { app: "Code.exe", title: "对话", before: "用 Leo 写" };
         if (contStage === 2) return { app: "Code.exe", title: "对话", before: "用 Neon 写" };
-        if (contStage === 3) return { app: "Code.exe", title: "对话", before: "用 Neon 写，顺便把后面一整段新需求也加上去测试一下超长续写" };
+        if (contStage === 3)
+          return {
+            app: "Code.exe",
+            title: "对话",
+            before: "用 Neon 写，顺便把后面一整段新需求也加上去测试一下超长续写",
+          };
         return { app: "Code.exe", title: "对话", before: "" };
       },
       isEnabled: () => true,
