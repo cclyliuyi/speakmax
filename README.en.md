@@ -25,6 +25,18 @@
 
 ---
 
+## Top Pick: On-Device ASR + Official DeepSeek API
+
+If you are setting up SpeakMax for the first time, we strongly recommend **Hybrid Mode: on-device `Qwen3-ASR 0.6B / 1.7B` (Hop 1) + official DeepSeek API `deepseek-flash` / `deepseek-v4-pro` (Hop 2)**:
+
+- **Signature Two-Hop Accuracy**: Combines dynamic context hotword injection, dynamic/static Prompt Cache decoupling, and post-paste self-learning to keep proper nouns and bilingual phrasing accurate, complete with live floating-bar preview while speaking.
+- **Blazing Fast Response**: Audio is segmented and transcribed locally as you speak; on key release, only text is sent straight to the official DeepSeek API (thinking disabled by default) for snappy turnaround without extra proxy hops.
+- **Ultra-Low Cost**: Hop 1 runs free on-device, and Hop 2 sends plain text while keeping the dictionary prefix static for Prompt Cache hits—costing a fraction of a cent per dictation, so heavy daily use stays pennies a day.
+
+**Quick Setup**: After installing, open **Engine › Voice → Hybrid → Transcribe: `Qwen3-ASR` → Refine: `DeepSeek`**, then paste your [DeepSeek API Key](https://platform.deepseek.com/api_keys).
+
+---
+
 ## Design Philosophy: Why SpeakMax Makes Two-Hop Recognition Unusually Accurate
 
 Many voice tools that combine a **small on-device ASR model (Hop 1) + a cloud LLM refiner (Hop 2)** hit the same fundamental wall: **once Hop 1 mishears a proper noun or bilingual term as a homophone, the original acoustic signal is gone**—leaving Hop 2 (e.g., DeepSeek) staring at garbled text with no reliable way to guess what you actually meant.
@@ -154,7 +166,7 @@ After a fresh install on a new machine, follow these 6 steps for the best out-of
    - **Choose Data Storage Location**: On Windows, pick your install/data directory in the setup wizard (default `~/.speakmax`). On macOS, first launch from *Applications* prompts for your storage folder (on-device ASR models take ~`0.2–1.6 GB`, so choose another drive if your system disk is tight).
    - **Grant OS Permissions**: Onboarding walks through features and tests your shortcuts. On **macOS**, grant **Microphone**, **Input Monitoring**, and **Accessibility** permissions (required for auto-pasting and selection lookup) during onboarding or under **Settings › Permissions**. **Windows** requires no manual permission grants.
 2. **Select Your Speech Pipeline & Add an API Key (`Engine` Page)**:
-   - **Option A — Hybrid Mode (Recommended Daily Driver)**: Under **Engine › Voice**, choose **Hybrid**—pick an on-device ASR model such as **Qwen3-ASR 0.6B / 1.7B** (or a cloud ASR) for **Transcribe**, and pair it with **DeepSeek / Kimi / Zhipu / MiniMax / Bailian / Custom OpenAI-compatible** for **Refine** along with your API key. Delivers low latency, minimal cost, strong bilingual accuracy, and live voice-bar preview.
+   - **Option A — Hybrid Mode (Top Pick: On-Device ASR + Official DeepSeek API)**: Under **Engine › Voice**, choose **Hybrid**—pick an on-device ASR model such as **Qwen3-ASR 0.6B / 1.7B** (free local transcription, or a cloud ASR) for **Transcribe**, and pair it with the **official DeepSeek API** (very fast direct response with thinking disabled and ultra-low per-dictation cost via Prompt Cache) for **Refine**—or optionally Kimi / Zhipu / MiniMax / Bailian / OpenAI / Custom OpenAI-compatible endpoints. Delivers low latency, minimal cost, strong bilingual accuracy, and live voice-bar preview.
    - **Option B — Direct Mode (Zero Local Model Download)**: Keep the default **Direct** mode, pick a **Gemini** or **OpenAI** model, and enter your API key to start immediately.
    - **Option C — Offline Mode (100% On-Device Privacy)**: Switch to **Offline** and download a local ASR model (e.g., Qwen3-ASR). Requires no API key and sends zero audio or text externally (LLM refinement and voice translation are unavailable in this mode).
    - *Tip*: Adjust model download mirrors, GPU/CPU acceleration, and memory residency (**Always keep loaded** vs idle unload after `1m / 5m / 10m / 30m`) under **Settings › General › On-device models**.
