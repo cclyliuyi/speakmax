@@ -149,6 +149,19 @@ export const CHAT_VENDORS = Object.freeze([
     prices: () => import("./prices/minimax.mjs"),
   }),
   Object.freeze({
+    id: "openai",
+    name: "OpenAI",
+    keyEnv: "OPENAI_API_KEY",
+    keyPage: "https://platform.openai.com/api-keys",
+    protocol: "openai-chat",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-6.1-terra",
+    // GPT-6.1 Terra 默认开启思考，润色用 reasoning_effort: "none" 关掉思考（实测 reasoning_tokens 为 0）
+    request: Object.freeze({ reasoning_effort: "none" }),
+    models: models([{ id: "gpt-6.1-terra", name: "GPT-6.1 Terra", maker: "openai" }]),
+    prices: () => import("./prices/openai.mjs"),
+  }),
+  Object.freeze({
     id: "custom",
     // 报错时说的是用户填的那个地址的主机名（chatEndpoint），这里的名字只在列清单时用
     name: "Custom",

@@ -22,6 +22,7 @@ export const PROVIDERS = Object.freeze([
     // tested：跑过成批真实录音的评测（scripts/dev/eval-prompt.mjs，60 条 × 12 遍）
     models: Object.freeze([
       Object.freeze({ id: "gemini-3.6-flash", name: "Gemini 3.6 Flash", maker: "gemini", tested: true }),
+      Object.freeze({ id: "gemini-transcribe-1", name: "Gemini Transcribe 1", maker: "gemini" }),
     ]),
     load: () => import("./gemini.mjs"),
     prices: () => import("./prices/gemini.mjs"),

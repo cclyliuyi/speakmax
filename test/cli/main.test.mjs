@@ -3133,7 +3133,7 @@ test("polish：自定义服务没给地址、写的是收音频的那家，以 2
   const { speakmax, output } = harness();
   assert.equal(await speakmax("polish", "custom/m"), 2);
   assert.match(output.err, /--url/);
-  assert.equal(await speakmax("polish", "openai"), 2);
+  assert.equal(await speakmax("polish", "gemini"), 2);
   // 说出能用的每一家
   assert.ok(output.err.includes(CHAT_VENDORS.map(({ id }) => id).join(" / ")), output.err);
 });

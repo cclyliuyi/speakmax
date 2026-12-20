@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createTranslator } from "../../../src/i18n/index.mjs";
 import { createClient } from "../../../src/server/asr/cloud/bailian.mjs";
 import * as minimax from "../../../src/server/asr/cloud/minimax.mjs";
+import * as openai from "../../../src/server/asr/cloud/openai.mjs";
 import { createCloudTranscriber } from "../../../src/server/asr/cloud/transcriber.mjs";
 import { CLOUD_TRANSCRIBERS, cloudModelOf, cloudTranscriberOf } from "../../../src/server/asr/cloud/vendors.mjs";
 import * as zhipu from "../../../src/server/asr/cloud/zhipu.mjs";
@@ -365,6 +366,7 @@ test("词典：清单里每个型号写明收法（不收的不写），2026-10-
     "bailian/fun-asr-flash-2026-06-15": null,
     "zhipu/glm-asr-2512": "hotwords",
     "minimax/asr-1.0": null,
+    "openai/gpt-transcribe": "hotwords",
   });
   for (const kind of Object.values(kinds)) assert.ok(kind === null || VOCABULARY_KINDS.includes(kind));
 });
@@ -494,4 +496,67 @@ test("云端长录音经完整 refiner 链路时由云端适配器统一分段�
   assert.equal(seq, 6);
   assert.ok(peak >= 2 && peak <= 4, `期望有界并发（2–4），实测峰值 ${peak}`);
   assert.equal(out.text, "段1段2段3段4段5段6");
+});
+
+test("OpenAI gpt-transcribe：走 /v1/audio/transcriptions，keywords[] 传热词，按 usage.seconds 计费，ping 发静音", async () => {
+  assert.deepEqual(cloudTranscriberOf("openai/gpt-transcribe"), { vendor: "openai", model: "gpt-transcribe" });
+  assert.deepEqual(cloudTranscriberOf("openai"), { vendor: "openai", model: "gpt-transcribe" });
+
+  const { fetch, requests } = fakeUpload(200, {
+    text: "今天下午三点开会，记得带上电脑。",
+    languages: [{ code: "zh" }],
+    usage: { type: "duration", seconds: 5 },
+  });
+  const transcriber = await createCloudTranscriber({
+    choice: { vendor: "openai", model: "gpt-transcribe" },
+    apiKey: "k",
+    log,
+    fetch,
+  });
+
+  await transcriber.warmUp();
+  assert.equal(requests[0].url, "https://api.openai.com/v1/audio/transcriptions");
+  assert.deepEqual(requests[0].fields, { model: "gpt-transcribe" });
+  assert.equal((requests[0].file.size - 44) / 2 / 16_000, 0.1);
+
+  const calls = [];
+  const withCalls = await createCloudTranscriber({
+    choice: { vendor: "openai", model: "gpt-transcribe" },
+    apiKey: "k",
+    log,
+    onCall: (call) => calls.push(call),
+    fetch,
+  });
+  const out = await withCalls.transcribe(new Float32Array(16_000).fill(0.1), {
+    vocabulary: ["SpeakMax", "Gemini"],
+  });
+  assert.equal(out.text, "今天下午三点开会，记得带上电脑。");
+  assert.deepEqual(
+    requests[1].entries.filter(([name]) => name === "keywords[]").map(([, value]) => value),
+    ["SpeakMax", "Gemini"],
+  );
+  assert.equal(calls.length, 1);
+  assert.ok(Math.abs(calls[0].costUsd - (5 * 0.0045) / 60) < 1e-12);
+});
+
+test("OpenAI gpt-transcribe：识别额度不足、地区拦截、模型不存在及通用 HTTP 状态码", async () => {
+  const said = (code, message) => ({ error: { code, message } });
+  const quota = await uploadFailure(openai, "gpt-transcribe", 429, said("insufficient_quota", "quota exceeded"));
+  assert.equal(quota.kind, "key");
+  assert.match(quota.problem, /额度/);
+  const region = await uploadFailure(
+    openai,
+    "gpt-transcribe",
+    403,
+    said("unsupported_country_region_territory", "Country not supported."),
+  );
+  assert.equal(region.kind, "unavailable");
+  const missing = await uploadFailure(openai, "gpt-transcribe-9", 404, said("model_not_found", "No such model"));
+  assert.equal(missing.kind, "other");
+  assert.match(missing.problem, /没有这个模型/);
+  assert.equal((await uploadFailure(openai, "gpt-transcribe", 401, said("invalid_api_key", "bad key"))).kind, "key");
+  assert.equal(
+    (await uploadFailure(openai, "gpt-transcribe", 429, said("rate_limit", "slow down"))).kind,
+    "unavailable",
+  );
 });

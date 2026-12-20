@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { msg } from "../../i18n/index.mjs";
+import { vocabularySupport } from "../../vocabulary/support.mjs";
 import { quote } from "./errors.mjs";
 import { cacheMissing, createPromptCache } from "./gemini-cache.mjs";
 import { costOf } from "./prices/gemini.mjs";
@@ -15,6 +16,12 @@ export const AUDIO_TYPES = ["audio/ogg", "audio/webm", "audio/wav"];
 
 const QUIET = { info() {}, warn() {}, error() {} };
 
+/** 专门的语音转写模型（如 gemini-transcribe-1）：走 v1beta interactions 接口，不认思考档位和系统提示词 */
+const TRANSCRIBE_MODEL = /(?:^|\/)gemini-(?:[\d.]+-)?transcribe(?:-[\w.-]+)?$/;
+/** 转写模型通过 custom_vocabulary 收热词，官方上限 1000 词 */
+const TRANSCRIBE_VOCABULARY = vocabularySupport("hotwords", { maxTerms: 1_000 });
+export const isTranscribeModel = (model) => TRANSCRIBE_MODEL.test(model);
+
 /**
  * @param {object} options
  * @param {string} options.apiKey
@@ -24,14 +31,48 @@ const QUIET = { info() {}, warn() {}, error() {} };
  * @param {() => Date} [options.now] 测试时换成固定的
  * @param {GoogleGenAI} [options.sdk] 测试时换成假的
  */
-export function createClient({
-  apiKey,
-  model,
-  thinkingLevel,
-  log = QUIET,
-  now = () => new Date(),
-  sdk: client = new GoogleGenAI({ apiKey }),
-}) {
+export function createClient({ apiKey, model, thinkingLevel, log = QUIET, now = () => new Date(), sdk }) {
+  const transcribe = isTranscribeModel(model);
+  const client = sdk ?? new GoogleGenAI({ apiKey, ...(transcribe ? { httpOptions: { apiVersion: "v1beta" } } : {}) });
+
+  if (transcribe) {
+    return {
+      vocabularySupport: TRANSCRIBE_VOCABULARY,
+
+      /** 专用转写模型不支持显式提示词缓存，直接跳过 */
+      prepare() {
+        return Promise.resolve(null);
+      },
+
+      /** 验证 key 和模型：不传 thinkingConfig（专用转写模型不支持，传了报 400） */
+      async ping({ signal }) {
+        const response = await client.models.generateContent({
+          model,
+          contents: "1",
+          config: { maxOutputTokens: 1, abortSignal: signal },
+        });
+        return { usage: replyOf(response, { model, at: now() }).usage };
+      },
+
+      /** 走 interactions API 的 smart 转写模式，热词通过 custom_vocabulary 偏置 */
+      async generate({ audio, mimeType, vocabulary = [], signal }) {
+        const transcription_config = {
+          mode: "smart",
+          ...(vocabulary.length > 0 ? { custom_vocabulary: vocabulary } : {}),
+        };
+        const response = await client.interactions.create(
+          {
+            model,
+            input: [{ type: "audio", data: audio.toString("base64"), mime_type: mimeType }],
+            generation_config: { transcription_config },
+          },
+          signal ? { signal } : undefined,
+        );
+        return interactionReplyOf(response, { model, at: now() });
+      },
+    };
+  }
+
   const promptCache = createPromptCache({ caches: client.caches, model, now, log });
 
   return {
@@ -129,6 +170,43 @@ export function replyOf(response, { model, at }) {
       ? msg("model.unfinished", { provider: "Gemini", reason: finishReason })
       : null;
   return { text: problem ? null : response.text, problem, usage };
+}
+
+/**
+ * Interactions API（gemini-transcribe-1 等专用转写模型）的回话 → 原文、原因、用量。
+ * 无人声时 output_text 是 undefined，按空字符串返回；非 completed 视作未正常结束。
+ */
+export function interactionReplyOf(response, { model, at }) {
+  const rawUsage = response.usage ?? {};
+  const input = rawUsage.total_input_tokens ?? 0;
+  const audio =
+    rawUsage.input_tokens_by_modality?.find((d) => String(d.modality).toLowerCase() === "audio")?.tokens ?? 0;
+  const cached = rawUsage.total_cached_tokens ?? 0;
+  const thinking = rawUsage.total_thought_tokens ?? 0;
+  const output = (rawUsage.total_output_tokens ?? 0) + thinking;
+  const billed = response.model ?? model;
+  const tokens = {
+    text: Math.max(0, input - audio),
+    audio,
+    cachedText: cached,
+    cachedAudio: 0,
+    output,
+  };
+  const usage = {
+    model: billed,
+    inputTokens: input,
+    audioTokens: audio,
+    cachedTokens: cached,
+    outputTokens: output,
+    thinkingTokens: thinking,
+    costUsd: costOf(billed, tokens, at) ?? costOf(model, tokens, at),
+  };
+
+  const problem =
+    response.status && response.status !== "completed"
+      ? msg("model.unfinished", { provider: "Gemini", reason: response.status })
+      : null;
+  return { text: problem ? null : (response.output_text ?? ""), problem, usage };
 }
 
 /** Gemini 的报错是一整段 JSON：{"error":{"code":503,"message":"…","status":"UNAVAILABLE"}}。不是这种形状时是 null */

@@ -108,6 +108,14 @@ export function createDaemon({
       const logFd = openSync(paths.logFile, "a");
       // 带着 ELECTRON_RUN_AS_NODE 的话 Electron 会把自己当成普通的 Node，窗口和热键都不会有
       const { ELECTRON_RUN_AS_NODE: _dropped, ...childEnv } = env;
+      // Electron / Node 内置 fetch（undici）默认忽略 HTTP(S)_PROXY，检测到代理环境且未显式指定时自动开启
+      const hasProxyEnv = Boolean(
+        childEnv.HTTP_PROXY?.trim() ||
+          childEnv.HTTPS_PROXY?.trim() ||
+          childEnv.http_proxy?.trim() ||
+          childEnv.https_proxy?.trim(),
+      );
+      const useEnvProxy = hasProxyEnv && !childEnv.NODE_USE_ENV_PROXY ? { NODE_USE_ENV_PROXY: "1" } : {};
       /** 我们启动的那个进程是怎么结束的；还在运行时是 null */
       let ended = null;
       // 在家目录里起：Windows 上工作目录是哪个文件夹，那个文件夹就删不掉。起它的命令可能正跑在
@@ -117,7 +125,7 @@ export function createDaemon({
         cwd: paths.home,
         windowsHide: true,
         stdio: ["ignore", logFd, logFd],
-        env: { ...childEnv, SPEAKMAX_CLI: "1" },
+        env: { ...childEnv, ...useEnvProxy, SPEAKMAX_CLI: "1" },
       });
       child.on("exit", (code, signal) => {
         ended = { code, reason: signal ? msg("cli.daemon.signal", { signal }) : msg("cli.daemon.exitCode", { code }) };

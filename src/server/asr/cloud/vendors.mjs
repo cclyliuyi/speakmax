@@ -104,6 +104,25 @@ export const CLOUD_TRANSCRIBERS = Object.freeze([
     load: () => import("./minimax.mjs"),
     prices: () => import("./prices/minimax.mjs"),
   }),
+  Object.freeze({
+    id: "openai",
+    name: "OpenAI",
+    keyEnv: "OPENAI_API_KEY",
+    keyPage: "https://platform.openai.com/api-keys",
+    defaultModel: "gpt-transcribe",
+    // 16 kHz 单声道 WAV 600 秒约 19.2 MB，安全落在 25 MB 单文件上限内；keywords[] 实测全量热词可用
+    models: Object.freeze([
+      Object.freeze({
+        id: "gpt-transcribe",
+        name: "GPT Transcribe",
+        maker: "openai",
+        maxSeconds: 600,
+        vocabulary: vocabularySupport("hotwords", { maxTerms: 1_000 }),
+      }),
+    ]),
+    load: () => import("./openai.mjs"),
+    prices: () => import("./prices/openai.mjs"),
+  }),
 ]);
 
 /** @returns {(typeof CLOUD_TRANSCRIBERS)[number] | null} 大小写不论；不认识的是 null */

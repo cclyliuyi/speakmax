@@ -285,3 +285,22 @@ test("卡住不答话时查状态：报的是“不答话”，不当成没在�
   await startHungApp();
   await assert.rejects(daemonWith({ statusTimeoutMs: 60 }).status(), TimeoutError);
 });
+
+test("存在系统代理环境变量时自动开启 NODE_USE_ENV_PROXY=1，且不覆盖显式设置", async () => {
+  const spawn = fakeSpawn(() => startFakeApp(() => RUNNING));
+  await daemonWith({ spawn, env: { PATH: "/usr/bin", HTTPS_PROXY: "http://127.0.0.1:10808" } }).start({
+    onProgress() {},
+  });
+  assert.equal(spawned[0].options.env.NODE_USE_ENV_PROXY, "1");
+
+  await app.close();
+  await daemonWith({
+    spawn,
+    env: { PATH: "/usr/bin", HTTPS_PROXY: "http://127.0.0.1:10808", NODE_USE_ENV_PROXY: "0" },
+  }).start({ onProgress() {} });
+  assert.equal(spawned[1].options.env.NODE_USE_ENV_PROXY, "0");
+
+  await app.close();
+  await daemonWith({ spawn, env: { PATH: "/usr/bin" } }).start({ onProgress() {} });
+  assert.equal("NODE_USE_ENV_PROXY" in spawned[2].options.env, false);
+});

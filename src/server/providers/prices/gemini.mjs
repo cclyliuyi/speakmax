@@ -34,6 +34,7 @@ export const PRICES = Object.freeze({
   "gemini-3.7-flash": FLASH,
   "gemini-3.6-flash": FLASH,
   "gemini-3.5-flash": FLASH,
+  "gemini-transcribe-1": [{ input: 1.25, output: 7.5, cached: 1.25 }],
   "gemini-3.5-flash-lite": [{ input: 0.3, output: 2.5, cached: 0.03, storage: 1 }],
   "gemini-3.1-flash-lite": [{ input: 0.25, audio: 0.5, output: 1.5, cached: 0.025, cachedAudio: 0.05, storage: 1 }],
   "gemini-3.1-pro-preview": PRO_3_1,

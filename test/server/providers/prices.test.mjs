@@ -44,6 +44,12 @@ test("Gemini 显式缓存的存储费：按缓存的 token 数和存多久算，
   assert.equal(storageCostOf("gemini-9-ultra", 1350, 1, OCT), null);
 });
 
+test("Gemini Transcribe 1：按标准输入/输出 token 计价，无显式缓存存储费", () => {
+  const tokens = { text: 1, audio: 112, cachedText: 0, cachedAudio: 0, output: 12 };
+  close(geminiCost("gemini-transcribe-1", tokens, OCT), (113 * 1.25 + 12 * 7.5) / 1e6);
+  assert.equal(storageCostOf("gemini-transcribe-1", 1000, 1, OCT), null);
+});
+
 test("OpenAI gpt-audio：文字和音频各一个价，输入输出分开；响应里带日期的快照名按型号查价", () => {
   // 实测：gpt-audio-mini 回的是 gpt-audio-mini-2025-12-15，1522 个文字 token、10 个音频 token，回了 4 个
   const tokens = { text: 1522, audio: 10, textOutput: 4, audioOutput: 0 };

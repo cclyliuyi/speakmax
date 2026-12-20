@@ -251,3 +251,27 @@ test("MiniMax：请求照官方文档发到 /chat/completions；万一带回了�
   assert.equal(result.usage.cachedTokens, 157);
   assert.ok(result.usage.costUsd > 0);
 });
+
+test("OpenAI：润色走官方 /v1/chat/completions，GPT-6.1 Terra 带 reasoning_effort=none 关思考并按缓存价计费", async () => {
+  assert.deepEqual(parseChatChoice("openai"), { vendor: "openai", model: "gpt-6.1-terra" });
+  assert.deepEqual(parseChatChoice("openai/gpt-6.1-terra"), { vendor: "openai", model: "gpt-6.1-terra" });
+  const openai = findChatVendor("openai");
+  assert.equal(openai.baseUrl, "https://api.openai.com/v1");
+  assert.deepEqual(requestFor(openai, "gpt-6.1-terra"), { reasoning_effort: "none" });
+
+  const { request, result } = await polishOnce("openai", "gpt-6.1-terra", {
+    model: "gpt-6.1-terra-2026-09-01",
+    choices: [{ finish_reason: "stop", message: { content: "今天下午三点开会，记得带上电脑" } }],
+    usage: {
+      prompt_tokens: 1500,
+      completion_tokens: 16,
+      prompt_tokens_details: { cached_tokens: 1000 },
+      completion_tokens_details: { reasoning_tokens: 0 },
+    },
+  });
+  assert.equal(request.url, "https://api.openai.com/v1/chat/completions");
+  assert.equal(request.body.reasoning_effort, "none");
+  assert.equal(result.text, "今天下午三点开会，记得带上电脑");
+  assert.equal(result.usage.cachedTokens, 1000);
+  assert.ok(Math.abs(result.usage.costUsd - (500 * 1 + 1000 * 0.05 + 16 * 5) / 1e6) < 1e-12);
+});

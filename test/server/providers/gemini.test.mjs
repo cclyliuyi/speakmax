@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTranslator } from "../../../src/i18n/index.mjs";
-import { AUDIO_TYPES, classifyError, createClient, replyOf } from "../../../src/server/providers/gemini.mjs";
+import {
+  AUDIO_TYPES,
+  classifyError,
+  createClient,
+  interactionReplyOf,
+  isTranscribeModel,
+  replyOf,
+} from "../../../src/server/providers/gemini.mjs";
 
 const zh = createTranslator("zh-CN");
 
@@ -440,4 +447,130 @@ test("一份提示词建不了（4xx，比如太短）只是那一份不再试�
   assert.equal(await client.prepare({ systemPrompt: "很短的提示词" }), null);
   assert.ok((await client.prepare({ systemPrompt: SYSTEM })).usage);
   assert.equal(calls.create.length, 2);
+});
+
+// ---------- 专用转写模型（gemini-transcribe-1）：interactions API + smart 模式 + custom_vocabulary ----------
+
+test("isTranscribeModel 仅匹配专用转写型号", () => {
+  assert.equal(isTranscribeModel("gemini-transcribe-1"), true);
+  assert.equal(isTranscribeModel("models/gemini-transcribe-1"), true);
+  assert.equal(isTranscribeModel("gemini-3.5-transcribe"), true);
+  assert.equal(isTranscribeModel("gemini-3.6-flash"), false);
+});
+
+test("interactionReplyOf：提取音频用量、正常文本、无人声空串与异常状态", () => {
+  const ok = interactionReplyOf(
+    {
+      model: "gemini-transcribe-1",
+      status: "completed",
+      output_text: "今天下午三点开会",
+      usage: {
+        total_input_tokens: 113,
+        total_output_tokens: 12,
+        total_cached_tokens: 0,
+        total_thought_tokens: 0,
+        input_tokens_by_modality: [
+          { modality: "text", tokens: 1 },
+          { modality: "audio", tokens: 112 },
+        ],
+      },
+    },
+    { model: "gemini-transcribe-1", at: OCT },
+  );
+  assert.equal(ok.text, "今天下午三点开会");
+  assert.equal(ok.problem, null);
+  assert.equal(ok.usage.audioTokens, 112);
+  assert.equal(ok.usage.inputTokens, 113);
+  assert.equal(ok.usage.outputTokens, 12);
+  close(ok.usage.costUsd, (113 * 1.25 + 12 * 7.5) / 1e6);
+
+  const silent = interactionReplyOf(
+    { model: "gemini-transcribe-1", status: "completed" },
+    {
+      model: "gemini-transcribe-1",
+      at: OCT,
+    },
+  );
+  assert.equal(silent.text, "");
+  assert.equal(silent.problem, null);
+
+  const failed = interactionReplyOf(
+    { model: "gemini-transcribe-1", status: "failed", usage: { total_input_tokens: 26, total_output_tokens: 0 } },
+    { model: "gemini-transcribe-1", at: OCT },
+  );
+  assert.equal(failed.text, null);
+  assert.equal(zh.text(failed.problem), "Gemini 没有正常结束：failed");
+});
+
+test("gemini-transcribe-1 客户端：跳过显式缓存、ping 不带 thinkingConfig、generate 走 interactions + smart + 热词", async () => {
+  const seen = { cacheCreate: 0, pings: [], interactions: [] };
+  const sdk = {
+    caches: {
+      async create() {
+        seen.cacheCreate += 1;
+        return {};
+      },
+    },
+    models: {
+      async generateContent(params) {
+        seen.pings.push(params);
+        return { modelVersion: "gemini-transcribe-1", usageMetadata: { promptTokenCount: 2 } };
+      },
+    },
+    interactions: {
+      async create(body, options) {
+        seen.interactions.push({ body, options });
+        return {
+          model: "gemini-transcribe-1",
+          status: "completed",
+          output_text: "测试结果",
+          usage: {
+            total_input_tokens: 26,
+            total_output_tokens: 4,
+            input_tokens_by_modality: [
+              { modality: "text", tokens: 1 },
+              { modality: "audio", tokens: 25 },
+            ],
+          },
+        };
+      },
+    },
+  };
+
+  const client = createClient({
+    apiKey: "k",
+    model: "gemini-transcribe-1",
+    thinkingLevel: "MINIMAL",
+    sdk,
+    now: () => OCT,
+  });
+
+  assert.equal(client.vocabularySupport.kind, "hotwords");
+  assert.equal(client.vocabularySupport.maxTerms, 1000);
+  assert.equal(await client.prepare({ systemPrompt: SYSTEM }), null);
+  assert.equal(seen.cacheCreate, 0);
+
+  const signal = new AbortController().signal;
+  await client.ping({ signal });
+  assert.equal(seen.pings[0].config.thinkingConfig, undefined);
+  assert.equal(seen.pings[0].config.abortSignal, signal);
+
+  const reply = await client.generate({
+    audio: Buffer.from("abc"),
+    mimeType: "audio/ogg",
+    vocabulary: ["SpeakMax", "Gemini"],
+    signal,
+  });
+  assert.equal(reply.text, "测试结果");
+  assert.deepEqual(seen.interactions[0].body, {
+    model: "gemini-transcribe-1",
+    input: [{ type: "audio", data: Buffer.from("abc").toString("base64"), mime_type: "audio/ogg" }],
+    generation_config: {
+      transcription_config: {
+        mode: "smart",
+        custom_vocabulary: ["SpeakMax", "Gemini"],
+      },
+    },
+  });
+  assert.equal(seen.interactions[0].options.signal, signal);
 });
