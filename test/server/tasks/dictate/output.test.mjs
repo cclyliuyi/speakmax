@@ -146,10 +146,7 @@ test("checkPolishedDictation：防止普通口语绕过保护，覆盖无前缀�
   assert.equal(checkPolishedDictation("一共付 1.5 元", "一共付 15 元"), "literal_changed");
   assert.equal(checkPolishedDictation("温度是 5 度", "温度是 -5 度"), "literal_changed");
   assert.equal(checkPolishedDictation("占比 12.5%", "占比 15.5%"), "literal_changed");
-  assert.equal(
-    checkPolishedDictation("09:30 开会讨论方案", "09:30 和 09:30 两场会议都要准时参加"),
-    "literal_changed",
-  );
+  assert.equal(checkPolishedDictation("09:30 开会讨论方案", "09:30 和 09:30 两场会议都要准时参加"), "literal_changed");
   // 明确改口时，被撤回的旧值允许删掉，但改口后的最终值仍受保护
   assert.equal(checkPolishedDictation("明天 19:30 发布", "明天 18:30 发布，不对，改成 19:30"), null);
   assert.equal(checkPolishedDictation("明天 20:30 发布", "明天 18:30 发布，不对，改成 19:30"), "literal_changed");
@@ -158,10 +155,7 @@ test("checkPolishedDictation：防止普通口语绕过保护，覆盖无前缀�
     checkPolishedDictation("请删除今天上午的所有会议记录", "请不要删除今天上午的所有会议记录"),
     "polarity_changed",
   );
-  assert.equal(
-    checkPolishedDictation("别删除今天上午的所有会议记录", "请不要删除今天上午的所有会议记录"),
-    null,
-  );
+  assert.equal(checkPolishedDictation("别删除今天上午的所有会议记录", "请不要删除今天上午的所有会议记录"), null);
   // 长语音末尾完整缺失拦截（即使整体留存率超过 48%）
   assert.equal(
     checkPolishedDictation(

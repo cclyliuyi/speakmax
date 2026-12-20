@@ -124,7 +124,11 @@ export function createQuality({ onCleared } = {}) {
     setMetric($("quality-exact-rate"), exactPct, exactPct === null ? "" : "%");
 
     const polishCount = bucket.polishIssues ?? 0;
-    setMetric($("quality-polish-issues"), bucket.tracked === 0 ? null : String(polishCount), t("home.quality.countUnit"));
+    setMetric(
+      $("quality-polish-issues"),
+      bucket.tracked === 0 ? null : String(polishCount),
+      t("home.quality.countUnit"),
+    );
 
     // 副指标：已跟踪句数、免改数、未读到输入框数（如实展示，不虚报）
     const trackedSub =
@@ -204,11 +208,7 @@ export function createQuality({ onCleared } = {}) {
     const hopWrap = $("quality-hops");
     hopWrap.replaceChildren(
       ...hopItems.map((item) =>
-        h(
-          "span",
-          { class: "quality-pill", "data-hop": item.id },
-          `${t(`home.quality.hops.${item.id}`)} ${item.count}`,
-        ),
+        h("span", { class: "quality-pill", "data-hop": item.id }, `${t(`home.quality.hops.${item.id}`)} ${item.count}`),
       ),
     );
     hopWrap.hidden = hopItems.length === 0;

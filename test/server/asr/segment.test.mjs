@@ -222,7 +222,11 @@ test("trimSilence 与 splitSpeechClauses：裁掉首尾空白、按 >=1.2s 长�
     return i % 8 < 2 ? 0.008 * Math.sin((2 * Math.PI * 440 * i) / RATE) : 0;
   });
   const keptSoft = trimSilence(softNegationPrefix, RATE);
-  assert.equal(keptSoft.length, softNegationPrefix.length, "轻声起音（如“请不要”）与轻声句尾单位绝不能被 trimSilence 裁掉");
+  assert.equal(
+    keptSoft.length,
+    softNegationPrefix.length,
+    "轻声起音（如“请不要”）与轻声句尾单位绝不能被 trimSilence 裁掉",
+  );
 
   // 增量扫描也不应把低 RMS 但有明确峰值的轻声起音当成前导静音跳过
   const incSoft = scanIncrementalClauses(softNegationPrefix, 0, RATE);

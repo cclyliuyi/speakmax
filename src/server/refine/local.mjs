@@ -672,7 +672,8 @@ export function createLocalRefiner({
         stableVocabulary && stableVocabulary.length > 0 ? orderTermsForPrompt(vocabulary, stableVocabulary) : null;
       const hasStableOverflow = Boolean(fittedStable && fittedStable.length < stableVocabulary.length);
       const preserveDraft = interactive && task.id === "dictate" && transcript.trim() !== "";
-      const validatePolish = (checkPolicy === "fallback" || checkPolicy === "throw") && task.id === "dictate" && transcript.trim() !== "";
+      const validatePolish =
+        (checkPolicy === "fallback" || checkPolicy === "throw") && task.id === "dictate" && transcript.trim() !== "";
       const budget = preserveDraft ? AbortSignal.timeout(polishBudgetFor(transcript)) : null;
       const polishSignal = budget && signal ? AbortSignal.any([signal, budget]) : (budget ?? signal);
       let refined;

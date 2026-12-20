@@ -35,7 +35,8 @@ const BENIGN_NEGATION_IDIOMS =
   /是不是|要不要|能不能|可不可以|行不行|对不对|好不好|不用谢|不要紧|没关系|没问题|不客气|不好意思|不管|不论|不仅|不但|不只|不过|不然|否则|不得不|不能不/gu;
 const EXPLICIT_PROHIBITION =
   /(?:请不要|千万不要|千万别|绝对不要|绝对不能|一定不要|一定不能|不要|别把|别删|别关|别发|禁止|切勿|严禁|不可|不能)/u;
-const ANY_NEGATION = /[不别没无非勿禁免]|停止|取消|拒绝|禁止|严禁|\b(?:not|no|never|don't|do not|cannot|can't|avoid|stop)\b/iu;
+const ANY_NEGATION =
+  /[不别没无非勿禁免]|停止|取消|拒绝|禁止|严禁|\b(?:not|no|never|don't|do not|cannot|can't|avoid|stop)\b/iu;
 const NEGATIVE_NUMBER = /(?<![\w\d.-])-\d+(?:\.\d+)?/g;
 const SPOKEN_MINUS = /负|零下|\b(?:minus|negative)\b/iu;
 
@@ -59,7 +60,9 @@ function lastRepairEnd(transcript) {
 }
 
 function extractProtectedLiterals(value) {
-  const normalized = String(value ?? "").normalize("NFKC").toLowerCase();
+  const normalized = String(value ?? "")
+    .normalize("NFKC")
+    .toLowerCase();
   return (normalized.match(PROTECTED_LITERAL) ?? []).map((raw) =>
     raw
       .replace(/\s+/g, "")
@@ -88,7 +91,9 @@ function hasDroppedTail(text, transcript) {
   const spokenTokens = extractContentTokens(transcript);
   if (spokenTokens.length < MIN_TAIL_CHECK_UNITS) return false;
   const tail = spokenTokens.slice(-12);
-  const writtenNorm = String(text ?? "").normalize("NFKC").toLowerCase();
+  const writtenNorm = String(text ?? "")
+    .normalize("NFKC")
+    .toLowerCase();
   let matched = 0;
   for (const token of tail) {
     if (writtenNorm.includes(token)) matched += 1;
@@ -152,8 +157,15 @@ export function checkPolishedDictation(text, transcript) {
     }
   }
   if (!hasRepair && !SPOKEN_MINUS.test(transcript)) {
-    const spokenNegs = new Set(String(transcript ?? "").normalize("NFKC").match(NEGATIVE_NUMBER) ?? []);
-    const writtenNegs = String(text ?? "").normalize("NFKC").match(NEGATIVE_NUMBER) ?? [];
+    const spokenNegs = new Set(
+      String(transcript ?? "")
+        .normalize("NFKC")
+        .match(NEGATIVE_NUMBER) ?? [],
+    );
+    const writtenNegs =
+      String(text ?? "")
+        .normalize("NFKC")
+        .match(NEGATIVE_NUMBER) ?? [];
     if (writtenNegs.some((neg) => !spokenNegs.has(neg))) return "literal_changed";
   }
   return null;
